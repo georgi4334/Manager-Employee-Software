@@ -187,6 +187,7 @@ describe('dashboard', () => {
     expect(screen.getByRole('button', { name: 'Move Roles up' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Move Roles down' }));
     await user.click(screen.getByRole('button', { name: 'Remove Latest notifications' }));
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
     await user.click(screen.getByRole('button', { name: 'Add People' }));
     await user.click(screen.getByRole('button', { name: 'Save layout' }));
     await waitFor(() =>
@@ -240,7 +241,11 @@ describe('dashboard', () => {
       { 'admin.tenant.settings': 'all' },
     );
     await renderApp('/');
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Customize' }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    // no tile at the end of the grid, and the picker says so
+    expect(screen.queryByRole('button', { name: /^Add a widget/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
     expect(screen.getByText('Every widget is already on the dashboard.')).toBeInTheDocument();
   });
 
@@ -399,10 +404,11 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     await user.click(await screen.findByRole('button', { name: 'Customize' }));
     await user.click(button('Remove Organization'));
     const toast = screen.getByRole('status');
-    expect(toast).toHaveTextContent('Organization removed');
+    expect(toast).toHaveTextContent('Organization');
+    expect(toast).toHaveTextContent('Removed. Nothing is saved until you press Save layout.');
     expect(within(toast).getByRole('button', { name: 'Undo' })).toHaveFocus();
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    expect(screen.queryByText('Organization removed')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is saved until/)).not.toBeInTheDocument();
     expect(button('Remove Organization')).toHaveFocus();
 
     // removed again and saved: the toast goes with the edit mode
@@ -411,7 +417,44 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     await waitFor(() =>
       expect(state.puts).toEqual([{ widgets: ['roles', 'notifications'], spans: [1, 2] }]),
     );
-    expect(screen.queryByText('Organization removed')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is saved until/)).not.toBeInTheDocument();
+  });
+
+  it('adds from a grouped, searchable picker and lands on the new widget', async () => {
+    restore = wideScreen();
+    const state = dashboard(
+      { widgets: ['roles'], spans: [1], canEdit: true },
+      { 'admin.tenant.settings': 'all', 'admin.role.view': 'all' },
+    );
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    // the tile at the end of the grid opens the same picker
+    await user.click(screen.getByRole('button', { name: /^Add a widget/ }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Add a widget' }));
+    expect(dialog.getByRole('heading', { name: 'Figures' })).toBeInTheDocument();
+    expect(dialog.getByRole('heading', { name: 'Charts' })).toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Add Roles' })).not.toBeInTheDocument();
+    // widgets the administrator cannot use still can be placed, and say so
+    expect(dialog.getByRole('button', { name: 'Add In today' })).toHaveTextContent(
+      'hidden for you',
+    );
+    await user.type(dialog.getByRole('searchbox', { name: 'Search widgets' }), 'peop');
+    const found = dialog.getAllByRole('button', { name: /^Add / });
+    expect(found.length).toBeLessThan(5);
+    for (const item of found) expect(item).toHaveAccessibleName(/peop/i);
+    await user.click(dialog.getByRole('button', { name: 'Add People' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // focus lands on the new widget's toolbar
+    expect(button('Width of People: Quarter')).toHaveFocus();
+    await user.click(button('Add widget'));
+    await user.type(screen.getByRole('searchbox', { name: 'Search widgets' }), 'zzz');
+    expect(screen.getByText('No widget matches “zzz”.')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([{ widgets: ['roles', 'employees'], spans: [1, 1] }]),
+    );
   });
 
   it('a removed widget takes its width along; an added one starts at its default', async () => {
@@ -425,6 +468,7 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Customize' }));
     await user.click(button('Remove Roles'));
+    await user.click(button('Add widget'));
     await user.click(button('Add People'));
     await user.click(button('Save layout'));
     await waitFor(() =>

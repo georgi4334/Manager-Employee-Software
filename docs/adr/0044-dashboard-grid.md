@@ -72,3 +72,18 @@ one. Widgets should be able to show more when they have more room.
   - The widget acted on gets a short primary ring after it lands, so the eye finds it.
 - Transform and opacity only, no layout animation. Nothing plays with reduced motion, in tests or without
   `element.animate`; `flipDelta` is pure and tested.
+
+## Amendment (2026-12-22): adding from a picker, a clearer undo, slower motion
+
+- **Adding** no longer sits below the grid. "Add widget" in the sticky edit bar and a dashed "Add a widget" tile at the
+  end of the grid (with how many are available) open `WidgetPicker` (`Modal`, a bottom sheet on phones): a search
+  (accent- and case-insensitive) and the widgets not on the dashboard grouped Figures / Charts / Lists and cards
+  (`pickerGroup` by id), each with its icon, default width (`SpanGlyph` and words) and "hidden for you" when the
+  editor cannot use it. Choosing one closes the picker, adds it at the end, scrolls to it, fades it in with the ring
+  and focuses its toolbar.
+- **Undo toast**: inverse colours (`bg-foreground` / `text-background`), the widget's name, "Removed. Nothing is saved
+  until you press Save layout.", a filled Undo button and a countdown line (`.toast-countdown`, transform only, hidden
+  with reduced motion); 8 s, centred at the bottom on every screen.
+- **Edit bar** sticks 1rem below the top bar (`top-20`), not against it.
+- **Timings**: a move or fade-in ≈ `--dur-base` × 1.3 (≈ 400 ms), a removal `--dur-base`, the width box ≈ 500 ms, the
+  ring about 1 s after the card lands.

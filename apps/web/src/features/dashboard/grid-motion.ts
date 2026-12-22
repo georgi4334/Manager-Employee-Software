@@ -98,6 +98,7 @@ export function useGridMotion(
     const frameRect = outer.getBoundingClientRect();
     const boxes = new Map<string, Box>();
     let ghost: Snapshot['ghost'] = null;
+
     for (const el of cards(grid)) {
       const box = relative(el.getBoundingClientRect(), frameRect);
       boxes.set(el.dataset.widget!, box);
@@ -112,8 +113,9 @@ export function useGridMotion(
     const grid = list.current;
     const outer = frame.current;
     if (!shot || !grid || !outer) return;
-    const move = token('--dur-base', 300) * 0.85;
-    const quick = token('--dur-fast', 180);
+    // slow enough to follow, never sluggish: about 400 ms for a move, 300 ms for a removal
+    const move = token('--dur-base', 300) * 1.3;
+    const quick = token('--dur-base', 300);
     const frameRect = outer.getBoundingClientRect();
 
     if (shot.ghost) {
@@ -137,6 +139,22 @@ export function useGridMotion(
         );
     }
 
+    const ring = (box: Box, delay: number) => {
+      const el = overlay(
+        outer,
+        box,
+        'rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background',
+      );
+      el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], {
+        duration: move + 700,
+        delay,
+        fill: 'both',
+      }).finished.then(
+        () => el.remove(),
+        () => el.remove(),
+      );
+    };
+
     for (const el of cards(grid)) {
       const id = el.dataset.widget!;
       const after = relative(el.getBoundingClientRect(), frameRect);
@@ -149,6 +167,7 @@ export function useGridMotion(
           ],
           { duration: move, easing: EASE },
         );
+        if (id === shot.focus) ring(after, move * 0.5);
         continue;
       }
       const d = flipDelta(before, after);
@@ -171,30 +190,14 @@ export function useGridMotion(
               { opacity: 1, transform: 'none', offset: 0.8 },
               { opacity: 0, transform: 'none' },
             ],
-            { duration: move * 1.25, easing: EASE, fill: 'forwards' },
+            { duration: move * 1.3, easing: EASE, fill: 'forwards' },
           )
           .finished.then(
             () => box.remove(),
             () => box.remove(),
           );
       }
-      if (id === shot.focus) {
-        const ring = overlay(
-          outer,
-          after,
-          'rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background',
-        );
-        ring
-          .animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], {
-            duration: move + 450,
-            delay: d.kind === 'none' ? 0 : move * 0.6,
-            fill: 'both',
-          })
-          .finished.then(
-            () => ring.remove(),
-            () => ring.remove(),
-          );
-      }
+      if (id === shot.focus) ring(after, d.kind === 'none' ? 0 : move * 0.6);
     }
     // plays once per layout change
     // eslint-disable-next-line react-hooks/exhaustive-deps

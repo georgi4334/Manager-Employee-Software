@@ -399,6 +399,19 @@
   transform-origin: center bottom;
   animation: motion-grow-y var(--dur-count) var(--ease-count) both;
 }
+/* The time an undo toast has left (transform only); hidden with reduced motion. */
+.toast-countdown {
+  animation: toast-countdown linear forwards;
+}
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes motion-grow-x {
   from {
     transform: scaleX(0);
@@ -460,6 +473,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .toast-countdown {
+    display: none;
+  }
   *,
   ::before,
   ::after {

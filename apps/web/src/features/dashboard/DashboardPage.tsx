@@ -19,6 +19,8 @@ import { Button } from '@/shared/ui/button';
 import { SkeletonCard, SkeletonGroup, SkeletonStatCard } from '@/shared/ui/skeleton';
 import { UndoToast, WidgetToolbar } from './edit-toolbar';
 import { useGridMotion } from './grid-motion';
+import { WidgetPicker } from './widget-picker';
+import { motionEnabled } from '@/shared/lib/motion';
 import { useDashboardLayout, useResetLayout, useSaveLayout } from './hooks';
 import { GRID_CLASS, renderedSpan, SPAN_CLASS, useGridColumns, WidgetSpanProvider } from './grid';
 import { canUse, WIDGETS } from './widgets';
@@ -47,7 +49,8 @@ export function DashboardPage() {
   const [draft, setDraftState] = useState<Draft | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const focusAfterUndo = useRef<DashboardWidget | null>(null);
+  const focusAfter = useRef<{ id: DashboardWidget; first: boolean } | null>(null);
+  const [picking, setPicking] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const editing = draft !== null;
@@ -59,13 +62,18 @@ export function DashboardPage() {
     }
   };
 
-  // After Undo, focus goes back to the restored widget's toolbar.
+  // After Undo or adding, the widget is brought into view and focus goes to its toolbar.
   useEffect(() => {
-    const id = focusAfterUndo.current;
-    if (!id) return;
-    focusAfterUndo.current = null;
-    const buttons = document.querySelectorAll<HTMLButtonElement>(`[data-toolbar="${id}"] button`);
-    buttons[buttons.length - 1]?.focus();
+    const target = focusAfter.current;
+    if (!target) return;
+    focusAfter.current = null;
+    const toolbar = document.querySelector<HTMLElement>(`[data-toolbar="${target.id}"]`);
+    toolbar?.closest('li')?.scrollIntoView?.({
+      block: 'center',
+      behavior: motionEnabled() ? 'smooth' : 'auto',
+    });
+    const buttons = toolbar?.querySelectorAll<HTMLButtonElement>('button');
+    (target.first ? buttons?.[0] : buttons?.[buttons.length - 1])?.focus({ preventScroll: true });
   }, [draft]);
   const granted = user?.permissions as GrantedPermissions | undefined;
 
@@ -106,9 +114,11 @@ export function DashboardPage() {
     capture(removed.id);
     setDraft(removed.draft);
     setRemoved(null);
-    focusAfterUndo.current = removed.id;
+    focusAfter.current = { id: removed.id, first: false };
   };
   const addWidget = (id: DashboardWidget) => {
+    setPicking(false);
+    focusAfter.current = { id, first: true };
     capture(id);
     setDraft({ widgets: [...ids, id], spans: [...spans, WIDGET_DEFAULT_SPAN[id]] });
   };
@@ -143,10 +153,14 @@ export function DashboardPage() {
       {editing && (
         <section
           aria-label={t('editing')}
-          className="motion-enter sticky top-16 z-[5] flex flex-wrap items-center justify-between gap-3 rounded-xl glass border-primary/30 p-3"
+          className="motion-enter sticky top-20 z-[5] flex flex-wrap items-center justify-between gap-3 rounded-xl glass border-primary/30 p-3"
         >
           <p className="max-w-prose text-sm text-muted-foreground">{t('editHint')}</p>
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setPicking(true)}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t('addWidget')}
+            </Button>
             <Button
               variant="ghost"
               onClick={() => finish(reset.mutateAsync())}
@@ -233,8 +247,30 @@ export function DashboardPage() {
               </li>
             );
           })}
+          {editing && missing.length > 0 && (
+            <li>
+              <button
+                type="button"
+                onClick={() => setPicking(true)}
+                className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-primary/40 p-4 text-sm font-medium text-primary transition-colors hover:border-primary hover:bg-primary/5"
+              >
+                <Plus className="size-6" aria-hidden="true" />
+                {t('addTile')}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t('available', { count: missing.length })}
+                </span>
+              </button>
+            </li>
+          )}
         </ul>
       </div>
+      <WidgetPicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        missing={missing}
+        granted={granted}
+        onAdd={addWidget}
+      />
 
       {editing && (
         <p aria-live="polite" className="sr-only">
@@ -242,38 +278,11 @@ export function DashboardPage() {
         </p>
       )}
       <UndoToast
-        message={removed ? t('removed', { name: title(removed.id) }) : null}
+        name={removed ? title(removed.id) : null}
         stamp={removed?.stamp ?? 0}
         onUndo={undoRemove}
         onDismiss={() => setRemoved(null)}
       />
-
-      {editing && (
-        <section aria-labelledby="dashboard-add" className="space-y-3">
-          <h2 id="dashboard-add" className="text-base font-semibold">
-            {t('addTitle')}
-          </h2>
-          {missing.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('allAdded')}</p>
-          ) : (
-            <ul className="flex flex-wrap gap-2">
-              {missing.map((id) => {
-                const Icon = WIDGETS[id].icon;
-                return (
-                  <li key={id}>
-                    <Button variant="secondary" onClick={() => addWidget(id)}>
-                      <Plus className="size-4" aria-hidden="true" />
-                      <Icon className="size-4" aria-hidden="true" />
-                      <span className="sr-only">{t('add', { name: title(id) })}</span>
-                      <span aria-hidden="true">{title(id)}</span>
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
     </div>
   );
 }

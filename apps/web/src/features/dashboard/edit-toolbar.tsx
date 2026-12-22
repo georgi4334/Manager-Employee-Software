@@ -7,6 +7,8 @@ import {
   Check,
   ChevronDown,
   Move,
+  Trash2,
+  Undo2,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -343,61 +345,75 @@ export function WidgetToolbar({
   );
 }
 
-const UNDO_MS = 6000;
+const UNDO_MS = 8000;
 
-/** "In today removed · Undo": only the last removal, for a few seconds (nothing is saved until Save). */
+/**
+ * "In today · Removed … Undo": only the last removal, for a few seconds (nothing is saved until Save). Inverse colours,
+ * a filled Undo and a countdown line, so it is seen at once.
+ */
 export function UndoToast({
-  message,
+  name,
   stamp,
   onUndo,
   onDismiss,
 }: {
-  /** null hides the toast. */
-  message: string | null;
+  /** The removed widget's name; null hides the toast. */
+  name: string | null;
   /** Changes with every removal, so the countdown restarts. */
   stamp: number;
   onUndo: () => void;
   onDismiss: () => void;
 }) {
   const { t } = useTranslation('dashboard');
-  const presence = usePresence(message !== null);
+  const presence = usePresence(name !== null);
   const undo = useRef<HTMLButtonElement>(null);
-  const [shown, setShown] = useState(message);
-  if (message !== null && message !== shown) setShown(message);
+  const [shown, setShown] = useState(name);
+  if (name !== null && name !== shown) setShown(name);
 
   useEffect(() => {
-    if (message === null) return;
+    if (name === null) return;
     // the remove button is gone: focus goes to Undo so it is one key away
     undo.current?.focus();
     const timer = setTimeout(onDismiss, UNDO_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [message, stamp]);
+  }, [name, stamp]);
 
   if (!presence.mounted) return null;
   return (
     <div
       role="status"
       data-state={presence.state}
-      className="motion-toast fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl glass p-2 pl-4 md:inset-x-auto md:bottom-6 md:right-6"
+      className="motion-toast fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 overflow-hidden rounded-2xl bg-foreground p-3 text-background shadow-2xl md:bottom-8"
     >
-      <p className="min-w-0 flex-1 truncate text-sm font-medium">{shown}</p>
-      <button
-        ref={undo}
-        type="button"
-        onClick={onUndo}
-        className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-primary hover:bg-surface-muted"
+      <span
+        aria-hidden="true"
+        className="grid size-10 shrink-0 place-items-center rounded-xl bg-background/15"
       >
+        <Trash2 className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold">{shown}</p>
+        <p className="text-xs text-background/80">{t('removedNote')}</p>
+      </div>
+      <Button ref={undo} onClick={onUndo} className="shrink-0">
+        <Undo2 className="size-4" aria-hidden="true" />
         {t('undo')}
-      </button>
+      </Button>
       <button
         type="button"
         aria-label={t('dismiss')}
         onClick={onDismiss}
-        className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-surface-muted"
+        className="flex size-11 shrink-0 items-center justify-center rounded-md text-background/80 hover:bg-background/10"
       >
         <X className="size-4" aria-hidden="true" />
       </button>
+      <span
+        key={stamp}
+        aria-hidden="true"
+        className="toast-countdown absolute inset-x-0 bottom-0 h-1 origin-left bg-primary"
+        style={{ animationDuration: `${UNDO_MS}ms` }}
+      />
     </div>
   );
 }

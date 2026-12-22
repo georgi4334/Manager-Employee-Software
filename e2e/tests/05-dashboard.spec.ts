@@ -10,6 +10,7 @@ test('an administrator arranges the dashboard for everybody', async ({ page }) =
 
   await page.getByRole('button', { name: 'Customize' }).click();
   await page.getByRole('button', { name: 'Remove Latest notifications' }).click();
+  await page.getByRole('button', { name: 'Add widget', exact: true }).click();
   await page.getByRole('button', { name: 'Add People' }).click();
   await page.getByRole('button', { name: 'Move People', exact: true }).click();
   await page.getByRole('button', { name: 'Move People up' }).click();
