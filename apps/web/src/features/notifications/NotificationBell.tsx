@@ -145,6 +145,7 @@ function NotificationPanel({
       role="dialog"
       aria-labelledby={headingId}
       data-state={state}
+      data-bell-panel
       className="motion-pop menu-panel fixed inset-x-2 top-16 z-20 flex max-h-[min(34rem,calc(100dvh-5rem))] flex-col p-0 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem]"
     >
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">

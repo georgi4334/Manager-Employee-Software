@@ -150,6 +150,11 @@ describe('notification drop-down', () => {
     await renderApp('/');
     const { bell, panel } = await openPanel(1);
     expect(bell).toHaveAttribute('aria-expanded', 'true');
+    // the header rises above the phone bottom bar while the panel is open
+    const header = screen.getByRole('banner');
+    expect(panel).toHaveAttribute('data-bell-panel');
+    expect(header).toHaveClass('has-[[data-bell-panel]]:z-40');
+    expect(header.matches(':has([data-bell-panel])')).toBe(true);
     const p = within(panel);
     expect(await p.findAllByRole('listitem')).toHaveLength(2);
     expect(p.getByText('1 unread')).toBeInTheDocument();

@@ -333,8 +333,8 @@
     },
     "chart_budgets": {
       "title": "Projektbudgets",
-      "period": "Verbrauchtes Budget aller bisher erfassten Stunden",
-      "empty": "Kein Projekt mit Budget.",
+      "period": "Projekte mit Stunden in den letzten 12 Monaten; Budget verbraucht durch alle bisher erfassten Stunden",
+      "empty": "Kein Projekt mit Budget hatte in den letzten 12 Monaten Stunden.",
       "level": {
         "ok": "Im Budget",
         "warning": "Nahe am Budget",

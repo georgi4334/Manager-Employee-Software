@@ -333,8 +333,8 @@
     },
     "chart_budgets": {
       "title": "Project budgets",
-      "period": "Budget used by all hours logged so far",
-      "empty": "No project with a budget.",
+      "period": "Projects with hours in the last 12 months; budget used by all hours logged so far",
+      "empty": "No budgeted project had hours in the last 12 months.",
       "level": {
         "ok": "Within budget",
         "warning": "Near the budget",

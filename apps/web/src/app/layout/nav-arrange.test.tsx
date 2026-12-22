@@ -152,6 +152,22 @@ describe('arranging the menu groups', () => {
     expect(within(menu()).queryByRole('button', { name: /^Move / })).toBeNull();
   });
 
+  it('ends when the profile drawer collapses the menu, and leaves the focus in the drawer', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(within(menu()).getByRole('button', { name: 'Arrange menu' }));
+    await user.click(screen.getByRole('button', { name: 'Profile and settings' }));
+    const drawer = within(await screen.findByRole('dialog', { name: /@/ }));
+    const compact = drawer.getByRole('switch', { name: /Compact side menu/ });
+    await user.click(compact);
+    await user.click(compact);
+    expect(compact).toHaveAttribute('aria-checked', 'false');
+    expect(compact).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    expect(within(menu()).queryByRole('button', { name: /^Move / })).toBeNull();
+  });
+
   it('is not offered with a single group', async () => {
     server.use(...signedInHandlers(userWithPermissions({ 'leave.request': 'own' })));
     await renderApp('/');

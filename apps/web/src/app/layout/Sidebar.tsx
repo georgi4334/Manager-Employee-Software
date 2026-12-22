@@ -65,6 +65,8 @@ export function Sidebar() {
   const moveGroup = useNavOrderStore((s) => s.move);
   const resetOrder = useNavOrderStore((s) => s.reset);
   const [arranging, setArranging] = useState(false);
+  // Collapsing ends arranging, whoever collapsed the menu (its own button or the switch in the profile drawer).
+  if (collapsed && arranging) setArranging(false);
   const [announcement, setAnnouncement] = useState('');
   const editing = arranging && !collapsed;
   const groups = groupNavItems(useNavItems(), order);
@@ -75,11 +77,15 @@ export function Sidebar() {
   const arrangeButton = useRef<HTMLButtonElement>(null);
   const doneButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
+  const aside = useRef<HTMLElement>(null);
 
   // Starting moves the focus to Done (the button pressed is replaced by move arrows); finishing gives it back.
   useEffect(() => {
     if (editing === wasEditing.current) return;
     wasEditing.current = editing;
+    // Only when the focus is in the menu: never pull it out of a dialog that is open above it.
+    const active = document.activeElement;
+    if (active && active !== document.body && !aside.current?.contains(active)) return;
     (editing ? doneButton : arrangeButton).current?.focus();
   }, [editing]);
 
@@ -103,6 +109,7 @@ export function Sidebar() {
   const toggleLabel = t(collapsed ? 'common:sidebar.expand' : 'common:sidebar.collapse');
   return (
     <aside
+      ref={aside}
       data-collapsed={collapsed ? 'true' : undefined}
       className="hidden bg-sidebar text-sidebar-foreground scrollbar-subtle md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overflow-x-hidden"
     >

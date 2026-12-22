@@ -1,5 +1,7 @@
 import {
   addDays,
+  daysBetween,
+  MAX_REPORT_DAYS,
   type Analytics,
   type DashboardLayout,
   type DashboardWidget,
@@ -327,16 +329,28 @@ describe('dashboard chart widgets', () => {
       budgetMinutes: budget,
       loggedMinutes: logged,
     });
+    const periods: { from: string | null; to: string | null }[] = [];
     server.use(
-      http.get(`${API}/time/reports`, () =>
-        HttpResponse.json({
+      http.get(`${API}/time/reports`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        periods.push({ from: params.get('from'), to: params.get('to') });
+        return HttpResponse.json({
           rows: [row(1, 600, 1000), row(2, 1200, 1000), row(3, 500, null)],
           totals: {},
-        }),
-      ),
+        });
+      }),
     );
     await renderApp('/');
     const budgets = await card('Project budgets');
+    // a whole year (the longest report), so a project that went quiet after running over still shows
+    await waitFor(() => expect(periods).toHaveLength(1));
+    const [{ from, to }] = periods as [{ from: string; to: string }];
+    expect(daysBetween(from, to)).toBe(MAX_REPORT_DAYS - 1);
+    expect(
+      within(budgets).getByText(
+        'Projects with hours in the last 12 months; budget used by all hours logged so far',
+      ),
+    ).toBeInTheDocument();
     expect(await within(budgets).findByText('120 %')).toBeInTheDocument();
     expect(within(budgets).getByText('Over budget')).toBeInTheDocument();
     expect(within(budgets).getByText('60 %')).toBeInTheDocument();

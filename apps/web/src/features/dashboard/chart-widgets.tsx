@@ -4,6 +4,7 @@ import {
   budgetUsage,
   formatDuration,
   GOAL_STATUSES,
+  MAX_REPORT_DAYS,
   SYSTEM_LEAVE_TYPE_KEYS,
   TASK_STATUSES,
   timeWeekChart,
@@ -427,8 +428,10 @@ function BudgetsCard() {
   const { t } = useLang();
   const span = useWidgetSpan();
   const today = useToday();
+  // The report lists only projects with hours in its period, so look back as far as it allows (a year): a project that
+  // went quiet after running over its budget must still show. Usage is always against everything ever logged.
   const query = useReport(
-    { from: addDays(today, -29), to: today, groupBy: 'project', projectId: '' },
+    { from: addDays(today, -(MAX_REPORT_DAYS - 1)), to: today, groupBy: 'project', projectId: '' },
     true,
   );
   const rows = (query.data?.rows ?? [])
