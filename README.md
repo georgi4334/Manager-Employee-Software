@@ -88,7 +88,7 @@ Everything in the roadmap is built; the next steps are the first deployment on f
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/sidebar-collapsed.webp" alt="The task board with the side menu folded to icons"><br><sub><b>Collapsible menu:</b> more room for boards and calendars</sub></td>
-    <td width="50%"><img src="docs/screenshots/phone.webp" alt="The dashboard and Waiting for me on a phone"><br><sub><b>On a phone:</b> Waiting for me sits in the bottom bar</sub></td>
+    <td width="50%"><img src="docs/screenshots/workspace.webp" alt="The Workspace settings page with name, time zone, language and country"><br><sub><b>Workspace settings:</b> name, time zone, default language and country</sub></td>
   </tr>
 </table>
 
@@ -96,6 +96,7 @@ Everything in the roadmap is built; the next steps are the first deployment on f
 - **Search** opens with Ctrl+K / ⌘K or the Search button. It finds pages and their sections, common actions (request leave, log time, new event…) and, after two letters, people, projects and tasks you may see. Nothing you type is stored.
 - **Onboarding and offboarding checklists** copy their steps from a template when a person joins or leaves. Each step is given to the person, their manager or HR, and has a due date counted from the start or leaving date. The person a step is given to is reminded the day before and on the day it is due. The employee profile shows the person's checklists.
 - **Audit log viewer** (Administration → Audit log): entries grouped by day, filters by area, dates, one record or one person. HR sees the HR areas and never the workspace settings. Entries hold ids and field names only, never personal data.
+- **Workspace settings** (Administration → Workspace): the administrator changes the workspace name, time zone, default language and default holiday country. The address name stays fixed.
 - **Collapsible side menu:** fold the desktop menu to an icon rail and back; the choice is remembered, and each icon shows its name on hover and keyboard focus.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
