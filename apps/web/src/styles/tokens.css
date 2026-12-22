@@ -40,14 +40,21 @@
   --sidebar-active-from: #2f2623;
   --sidebar-active-to: #231a18;
 
-  --chart-1: #c43c1a;
-  --chart-2: #0891b2;
-  --chart-3: #16a34a;
-  --chart-4: #d97706;
-  --chart-5: #dc2626;
-  --chart-6: #9333ea;
-  --chart-7: #db2777;
+  /* Categorical chart hues in a fixed, validated order (docs/adr/0045-dashboard-charts.md): adjacent pairs stay
+     apart for colour-blind readers; chart-8 is the neutral "other / not billable". Never cycle past 7. */
+  --chart-1: #f47230;
+  --chart-2: #257de0;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
   --chart-8: #78716c;
+  /* One-hue sequential ramp (blue), near zero first: heatmaps. */
+  --chart-seq-1: #cce3fd;
+  --chart-seq-2: #84b9f3;
+  --chart-seq-3: #2370cd;
+  --chart-seq-4: #0f4a96;
 
   /* Motion: iOS-style sheet curve, a soft spring for pops, and the One UI ease-out. */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
@@ -128,14 +135,18 @@
   --sidebar-active-from: #2a201d;
   --sidebar-active-to: #1c1412;
 
-  --chart-1: #ff7a59;
-  --chart-2: #22d3ee;
-  --chart-3: #4ade80;
-  --chart-4: #fbbf24;
-  --chart-5: #f87171;
-  --chart-6: #c084fc;
-  --chart-7: #f472b6;
+  --chart-1: #e76624;
+  --chart-2: #338ced;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
   --chart-8: #a8a29e;
+  --chart-seq-1: #0e3d7e;
+  --chart-seq-2: #1b64be;
+  --chart-seq-3: #519ced;
+  --chart-seq-4: #b6d5f8;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
 
@@ -199,6 +210,10 @@
   --color-chart-6: var(--chart-6);
   --color-chart-7: var(--chart-7);
   --color-chart-8: var(--chart-8);
+  --color-chart-seq-1: var(--chart-seq-1);
+  --color-chart-seq-2: var(--chart-seq-2);
+  --color-chart-seq-3: var(--chart-seq-3);
+  --color-chart-seq-4: var(--chart-seq-4);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
