@@ -18,6 +18,7 @@ import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { SkeletonCard, SkeletonGroup, SkeletonStatCard } from '@/shared/ui/skeleton';
 import { UndoToast, WidgetToolbar } from './edit-toolbar';
+import { useGridMotion } from './grid-motion';
 import { useDashboardLayout, useResetLayout, useSaveLayout } from './hooks';
 import { GRID_CLASS, renderedSpan, SPAN_CLASS, useGridColumns, WidgetSpanProvider } from './grid';
 import { canUse, WIDGETS } from './widgets';
@@ -47,6 +48,8 @@ export function DashboardPage() {
   const [removed, setRemoved] = useState<Removed | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const focusAfterUndo = useRef<DashboardWidget | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const editing = draft !== null;
   const setDraft = (next: Draft | null) => {
     setDraftState(next);
@@ -68,20 +71,26 @@ export function DashboardPage() {
 
   const ids = draft?.widgets ?? layout.data?.widgets ?? [];
   const spans = draft?.spans ?? layout.data?.spans ?? [];
+  // a change of order or width while arranging plays the grid motion (FLIP)
+  const capture = useGridMotion(frame, list, editing ? `${ids.join()}|${spans.join()}` : '');
   const spanOf = (id: DashboardWidget) => spans[ids.indexOf(id)] ?? WIDGET_DEFAULT_SPAN[id];
   // While arranging every widget is placed (moves follow what is on screen); otherwise only the usable ones.
   const shown = editing ? ids : ids.filter((id) => canUse(WIDGETS[id], granted));
   const move = (index: number, direction: GridDirection) => {
     const id = ids[index]!;
+    capture(id);
     const next = moveInGrid(ids, spans, index, direction, columns);
     setDraft({ widgets: next.list, spans: next.spans });
     setAnnouncement(
       t('moved', { name: title(id), position: next.list.indexOf(id) + 1, count: next.list.length }),
     );
   };
-  const resize = (index: number, span: DashboardSpan) =>
+  const resize = (index: number, span: DashboardSpan) => {
+    capture(ids[index]!);
     setDraft({ widgets: ids, spans: spans.map((s, i) => (i === index ? span : s)) });
+  };
   const removeAt = (index: number) => {
+    capture(null, ids[index]);
     setRemoved({
       draft: { widgets: ids, spans },
       id: ids[index]!,
@@ -94,12 +103,15 @@ export function DashboardPage() {
   };
   const undoRemove = () => {
     if (!removed) return;
+    capture(removed.id);
     setDraft(removed.draft);
     setRemoved(null);
     focusAfterUndo.current = removed.id;
   };
-  const addWidget = (id: DashboardWidget) =>
+  const addWidget = (id: DashboardWidget) => {
+    capture(id);
     setDraft({ widgets: [...ids, id], spans: [...spans, WIDGET_DEFAULT_SPAN[id]] });
+  };
   const missing = DASHBOARD_WIDGETS.filter((id) => !ids.includes(id));
   const title = (id: DashboardWidget) => t(`widgets.${id}.title`);
   const failed = save.error ?? reset.error;
@@ -170,54 +182,59 @@ export function DashboardPage() {
         </p>
       )}
 
-      <ul className={GRID_CLASS} aria-label={t('title')}>
-        {shown.map((id, index) => {
-          const widget = WIDGETS[id];
-          const usable = canUse(widget, granted);
-          const { Component } = widget;
-          const span = spanOf(id);
-          return (
-            <li
-              key={id}
-              className={cn(
-                // minmax(0, 1fr): a card's longest unbreakable line must never widen its column
-                'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1',
-                editing ? 'grid-rows-[auto_1fr]' : 'grid-rows-1',
-                SPAN_CLASS[span],
-                editing &&
-                  'rounded-xl outline-2 outline-offset-2 outline-dashed outline-primary/40',
-              )}
-            >
-              {editing && (
-                <WidgetToolbar
-                  id={id}
-                  name={title(id)}
-                  icon={widget.icon}
-                  span={span}
-                  position={index}
-                  canMove={(direction) => gridMoveTarget(spans, index, direction, columns) !== null}
-                  onMove={(direction) => move(index, direction)}
-                  onResize={(option) => resize(index, option)}
-                  onRemove={() => removeAt(index)}
-                />
-              )}
-              {/* While arranging, the widgets are a preview: their links must not navigate away. */}
-              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-1" inert={editing}>
-                {usable ? (
-                  <WidgetSpanProvider value={renderedSpan(span, columns)}>
-                    <Component />
-                  </WidgetSpanProvider>
-                ) : (
-                  <section className="flex min-h-36 flex-col gap-1 rounded-xl glass border-dashed p-4">
-                    <h2 className="text-base font-semibold">{title(id)}</h2>
-                    <p className="text-sm text-muted-foreground">{t('hiddenForYou')}</p>
-                  </section>
+      <div ref={frame} className="relative">
+        <ul ref={list} className={GRID_CLASS} aria-label={t('title')}>
+          {shown.map((id, index) => {
+            const widget = WIDGETS[id];
+            const usable = canUse(widget, granted);
+            const { Component } = widget;
+            const span = spanOf(id);
+            return (
+              <li
+                key={id}
+                data-widget={id}
+                className={cn(
+                  // minmax(0, 1fr): a card's longest unbreakable line must never widen its column
+                  'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1',
+                  editing ? 'grid-rows-[auto_1fr]' : 'grid-rows-1',
+                  SPAN_CLASS[span],
+                  editing &&
+                    'rounded-xl outline-2 outline-offset-2 outline-dashed outline-primary/40',
                 )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+              >
+                {editing && (
+                  <WidgetToolbar
+                    id={id}
+                    name={title(id)}
+                    icon={widget.icon}
+                    span={span}
+                    position={index}
+                    canMove={(direction) =>
+                      gridMoveTarget(spans, index, direction, columns) !== null
+                    }
+                    onMove={(direction) => move(index, direction)}
+                    onResize={(option) => resize(index, option)}
+                    onRemove={() => removeAt(index)}
+                  />
+                )}
+                {/* While arranging, the widgets are a preview: their links must not navigate away. */}
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-1" inert={editing}>
+                  {usable ? (
+                    <WidgetSpanProvider value={renderedSpan(span, columns)}>
+                      <Component />
+                    </WidgetSpanProvider>
+                  ) : (
+                    <section className="flex min-h-36 flex-col gap-1 rounded-xl glass border-dashed p-4">
+                      <h2 className="text-base font-semibold">{title(id)}</h2>
+                      <p className="text-sm text-muted-foreground">{t('hiddenForYou')}</p>
+                    </section>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       {editing && (
         <p aria-live="polite" className="sr-only">

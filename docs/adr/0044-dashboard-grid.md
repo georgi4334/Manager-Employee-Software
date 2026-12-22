@@ -59,3 +59,16 @@ one. Widgets should be able to show more when they have more room.
   and a polite live region says "X: position 3 of 12".
 - Remove is red on hover and focus. The last removal can be undone from a toast ("X removed · Undo", 6 s, focus on
   Undo) until the next removal, Save or Cancel; Undo restores place and width.
+
+## Amendment (2026-12-22): motion while arranging
+
+- Every change in edit mode plays a short FLIP (`features/dashboard/grid-motion.ts`, `useGridMotion`): the page
+  calls `capture(focus, removing)` before it changes the draft, the hook measures the cards (relative to a `relative`
+  frame around the grid, so scrolling does not count) and plays after React has laid out the new order.
+  - Moved cards slide from their old place (`--dur-base` × 0.85, `--ease-ios`).
+  - A card that changed width does not stretch: it fades in at its new size while a tinted box (`bg-primary/15`)
+    grows or shrinks from the old size to the new one.
+  - A removed card fades and shrinks where it was (a copy, `--dur-fast`); an added or restored card fades in.
+  - The widget acted on gets a short primary ring after it lands, so the eye finds it.
+- Transform and opacity only, no layout animation. Nothing plays with reduced motion, in tests or without
+  `element.animate`; `flipDelta` is pure and tested.
