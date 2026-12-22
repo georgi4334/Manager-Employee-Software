@@ -221,7 +221,7 @@ describe('header', () => {
   it('keeps only the notifications and the profile button in the header', async () => {
     await renderApp('/');
     const header = within(screen.getByRole('banner'));
-    expect(header.getByRole('link', { name: /Notifications/ })).toBeInTheDocument();
+    expect(header.getByRole('button', { name: /Notifications, / })).toBeInTheDocument();
     expect(header.getByRole('button', { name: 'Profile and settings' })).toBeInTheDocument();
     for (const name of [/^Theme/, 'Sign out', 'My profile', 'Language']) {
       expect(header.queryByRole('button', { name })).not.toBeInTheDocument();

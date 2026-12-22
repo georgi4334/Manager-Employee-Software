@@ -75,6 +75,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - A feature notifies by adding a type to `packages/contracts/src/notifications.ts` (params schema, defaults, locked channels) + web/email translations, and calling `OutboxService.publish(tx, type, params)` inside the same transaction as its change. Params: ids and non-sensitive labels only; emails never carry details.
 - The queue is the `outbox_event` table (no pg-boss). The worker runs after commit, at startup and in sweeps only while the API is active; `WORKER_ENABLED=false` disables it (tests). Time-based features will need an external pinger.
 - Inbox routes are `@Authenticated()` and scoped to the caller; every notification type needs an en/de/bg text in `notifications.json`.
+- Web: the header bell (`NotificationBell`) is a button that opens a drop-down (non-modal dialog, `.menu-panel`) with the first page of the inbox, Mark all as read, Mark as read per unread item, a settings link and "See all notifications"; it closes on Escape, an outside click and navigation. `/notifications` keeps the full history.
 
 ## Employees (docs/adr/0006-employees.md)
 
