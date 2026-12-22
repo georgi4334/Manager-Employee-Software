@@ -37,8 +37,6 @@
   --sidebar-foreground: #ece5e2;
   --sidebar-muted: #a89f9b;
   --sidebar-border: #2e2421;
-  --sidebar-active-from: #2f2623;
-  --sidebar-active-to: #231a18;
 
   /* Categorical chart hues in a fixed, validated order (docs/adr/0045-dashboard-charts.md): adjacent pairs stay
      apart for colour-blind readers; chart-8 is the neutral "other / not billable". Never cycle past 7. */
@@ -132,8 +130,6 @@
   --sidebar-foreground: #ece5e2;
   --sidebar-muted: #a89f9b;
   --sidebar-border: #2a1f1c;
-  --sidebar-active-from: #2a201d;
-  --sidebar-active-to: #1c1412;
 
   --chart-1: #e76624;
   --chart-2: #338ced;
