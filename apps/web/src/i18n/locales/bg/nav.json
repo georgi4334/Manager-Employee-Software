@@ -40,5 +40,6 @@
   "moveGroupUp": "Премести {{group}} нагоре",
   "moveGroupDown": "Премести {{group}} надолу",
   "groupMoved": "{{group}} вече е на позиция {{position}} от {{count}}",
-  "menuOrderReset": "Менюто е отново в подредбата по подразбиране"
+  "menuOrderReset": "Менюто е отново в подредбата по подразбиране",
+  "workspace": "Работно пространство"
 }

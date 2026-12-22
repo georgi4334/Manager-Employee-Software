@@ -40,5 +40,6 @@
   "moveGroupUp": "Move {{group}} up",
   "moveGroupDown": "Move {{group}} down",
   "groupMoved": "{{group}} is now in position {{position}} of {{count}}",
-  "menuOrderReset": "The menu is back in its default order"
+  "menuOrderReset": "The menu is back in its default order",
+  "workspace": "Workspace"
 }

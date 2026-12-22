@@ -40,5 +40,6 @@
   "moveGroupUp": "{{group}} nach oben",
   "moveGroupDown": "{{group}} nach unten",
   "groupMoved": "{{group}} steht jetzt an Position {{position}} von {{count}}",
-  "menuOrderReset": "Das Menü hat wieder die Standardreihenfolge"
+  "menuOrderReset": "Das Menü hat wieder die Standardreihenfolge",
+  "workspace": "Arbeitsbereich"
 }
