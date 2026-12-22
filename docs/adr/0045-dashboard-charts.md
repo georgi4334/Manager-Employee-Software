@@ -66,3 +66,25 @@ were not checked: two neighbouring hues were too close for normal vision in ligh
 - **Latest notifications**: a feed grouped Today / Yesterday / Earlier (`groupByDay`, the user's time zone), an icon
   per area (`notificationArea`), unread marked in weight and words, relative time (`formatRelative`), opening marks
   read (`useOpenNotification`, shared with the page), "Mark all read"; wide adds counts by area over 14 days.
+
+## Amendment (2026-12-22): a donut for work mode, and figure cards with small charts
+
+- **Donut**: `PieChart` takes `hole` (0–0.7 of the radius; ring geometry `pieArcs(values, hole)`, `ringPath`) and
+  children for its centre. The same rule as the pie: one whole of at most three parts, beside a legend; the centre
+  writes the whole (e.g. "40 records"). "Where people work" is a donut, 128px at a quarter, 160px wider.
+- **Figure cards** (`features/dashboard/stat-widgets.tsx`): `StatCard` takes a `chart` slot under the figure; with
+  it the card link is named by title, value and note only (`aria-labelledby`), so the chart's words do not become the
+  link name. Small columns are `MiniColumns`: every column sits in a faint full-height slot, a day **not reached yet is
+  an empty dashed slot, never a zero bar**, today is outlined, `over` / `warning` use the status fills, an optional
+  dashed reference line (8 h, 100 %).
+  - In today: in (working + done) of everybody, a segmented bar and counts by state (`presenceSplit`); from a half
+    the initials of who is working and the office/remote/field split of the people in; wide adds who is on leave.
+  - Pending approvals: the inbox's own query (`LEAVE_PARAMS`, pending and `canApprove`), how many start within a week
+    (warning word), how long the oldest has waited, columns by waiting time under 2 / 2–5 / over 5 days (the last in
+    warning) (`approvalUrgency`); from a half the next requests by start date.
+  - My hours this week: billable share as the note, logged of the week's target with a `TargetBar` and "on pace" or
+    the hours expected by now (`weekPace`: the targets of the days before today), Monday–Sunday columns billable /
+    not billable with the 8-hour line; wide adds the top three projects.
+  - Team workload: over-booked and free people in words (names from a half), Monday–Friday columns of planned against
+    available with the 100 % line, over-booked days in danger (`workdayLoad`; weekends only when somebody works),
+    planned of available hours (bar from a half).

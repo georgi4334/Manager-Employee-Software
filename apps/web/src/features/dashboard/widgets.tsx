@@ -38,7 +38,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiStatus } from '@/features/assistant/hooks';
-import { useAttendanceStatus, usePresence } from '@/features/attendance/hooks';
+import { useAttendanceStatus } from '@/features/attendance/hooks';
 import { userHasPermission, type PermissionRequirement } from '@/features/auth/permissions';
 import { useEvents } from '@/features/calendar/hooks';
 import { useCapacity } from '@/features/capacity/hooks';
@@ -69,15 +69,22 @@ import { useReviews } from '@/features/reviews/hooks';
 import { useRoles } from '@/features/roles/hooks';
 import { usePerson } from '@/features/skills/hooks';
 import { useTasks } from '@/features/tasks/hooks';
-import { useWeek } from '@/features/time/hooks';
 import { CHART_WIDGETS, TimeChartCard } from './chart-widgets';
+import {
+  ApprovalsStat,
+  HoursStat,
+  loadPercent,
+  PresenceStat,
+  Stat,
+  WorkloadStat,
+} from './stat-widgets';
 import { useWidgetSpan } from './grid';
 import { cn } from '@/shared/lib/cn';
 import { formatDate, formatDay, formatNumber, formatRelative } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { byDueDate, dueChip, shares, slotOf } from './chart-data';
 import { HBars, Legend, SegmentBar } from './charts';
-import { Bars, Meter, Muted, Pill, Row, Rows, StatCard, WidgetCard, type Tone } from './ui';
+import { Bars, Meter, Muted, Pill, Row, Rows, WidgetCard } from './ui';
 import {
   Card,
   State,
@@ -96,130 +103,7 @@ export interface WidgetDef {
   Component: () => ReactNode;
 }
 
-/* ---------- figures on top ---------- */
-
-function Stat({
-  id,
-  icon,
-  tone,
-  to,
-  query,
-  value,
-  note,
-  trend,
-}: {
-  id: DashboardWidget;
-  icon: LucideIcon;
-  tone: Tone;
-  to: string;
-  query: { isPending: boolean; isError: boolean };
-  value: ReactNode;
-  note?: ReactNode;
-  trend?: number[];
-}) {
-  const { t } = useLang();
-  const shown = query.isPending ? '…' : query.isError ? '–' : value;
-  return (
-    <StatCard
-      title={t(`widgets.${id}.title`)}
-      icon={icon}
-      tone={tone}
-      to={to}
-      value={shown}
-      note={query.isPending || query.isError ? undefined : note}
-      trend={query.isPending || query.isError ? undefined : trend}
-    />
-  );
-}
-
-function PresenceStat() {
-  const { t } = useLang();
-  const query = usePresence();
-  const items = query.data?.items ?? [];
-  const working = items.filter((i) => i.state === 'working').length;
-  const away = items.filter((i) => i.state === 'leave').length;
-  return (
-    <Stat
-      id="stat_presence"
-      icon={UserCheck}
-      tone="success"
-      to="/attendance?tab=team"
-      query={query}
-      value={formatNumber(working, 'en')}
-      note={t('widgets.stat_presence.note', { count: away })}
-    />
-  );
-}
-
-function ApprovalsStat() {
-  const { t } = useLang();
-  const query = useLeaveRequests({ status: 'pending', approvable: true, page: 1, pageSize: 1 });
-  return (
-    <Stat
-      id="stat_approvals"
-      icon={Inbox}
-      tone="warning"
-      to="/leave?tab=approvals"
-      query={query}
-      value={query.data?.total ?? 0}
-      note={t('widgets.stat_approvals.note')}
-    />
-  );
-}
-
-function HoursStat() {
-  const { t } = useLang();
-  const today = useToday();
-  const query = useWeek(weekStartOf(today));
-  const week = query.data;
-  return (
-    <Stat
-      id="stat_hours"
-      icon={Timer}
-      tone="primary"
-      to="/time"
-      query={query}
-      value={formatDuration(week?.totalMinutes ?? 0)}
-      note={t('widgets.stat_hours.note', { billable: formatDuration(week?.billableMinutes ?? 0) })}
-      trend={week?.days.map((d) => d.minutes)}
-    />
-  );
-}
-
-/** Planned share of the available time, in whole percent (0 when nothing is available). */
-const loadPercent = (planned: number, available: number) =>
-  available > 0 ? Math.round((planned / available) * 100) : 0;
-
-function WorkloadStat() {
-  const { t } = useLang();
-  const today = useToday();
-  const from = weekStartOf(today);
-  const query = useCapacity({ from, to: addDays(from, 6), projectId: '', q: '', page: 1 });
-  const people = query.data?.items ?? [];
-  const available = people.reduce((s, p) => s + p.availableMinutes, 0);
-  const planned = people.reduce((s, p) => s + p.plannedMinutes, 0);
-  const percent = loadPercent(planned, available);
-  const level =
-    available === 0 ? 'none' : percent > 100 ? 'over' : percent >= 85 ? 'busy' : 'balanced';
-  const days = people[0]?.days.map((_, i) =>
-    loadPercent(
-      people.reduce((s, p) => s + (p.days[i]?.plannedMinutes ?? 0), 0),
-      people.reduce((s, p) => s + (p.days[i]?.availableMinutes ?? 0), 0),
-    ),
-  );
-  return (
-    <Stat
-      id="stat_workload"
-      icon={Gauge}
-      tone="info"
-      to="/capacity"
-      query={query}
-      value={`${percent} %`}
-      note={t(`widgets.stat_workload.level.${level}`)}
-      trend={days}
-    />
-  );
-}
+/* ---------- figures on top (the others are in stat-widgets.tsx) ---------- */
 
 function TasksStat() {
   const { t } = useLang();

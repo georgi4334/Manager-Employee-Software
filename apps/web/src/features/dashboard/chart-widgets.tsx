@@ -140,10 +140,13 @@ function PieSplit({
   parts,
   valueText,
   stacked,
+  center,
 }: {
   parts: { key: string; label: string; value: number; slot: number }[];
   valueText: (value: number) => string;
   stacked: boolean;
+  /** The whole, written in the donut's hole. */
+  center?: ReactNode;
 }) {
   const { t } = useLang();
   const percents = shares(parts.map((p) => p.value));
@@ -161,7 +164,9 @@ function PieSplit({
   }));
   return (
     <div className={stacked ? 'space-y-3' : 'flex items-center gap-5'}>
-      <PieChart slices={slices} className={stacked ? 'mx-auto w-24' : 'w-32'} />
+      <PieChart slices={slices} hole={0.62} className={stacked ? 'mx-auto w-32' : 'w-40'}>
+        {center}
+      </PieChart>
       <div className="min-w-0 flex-1">
         <Legend items={legend} />
       </div>
@@ -738,6 +743,16 @@ function WorkModeCard() {
                   })
                 }
                 stacked={span === 1}
+                center={
+                  <span className="leading-tight">
+                    <span className="block text-xl font-semibold tabular-nums">
+                      {formatNumber(attendance.records, language)}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t('widgets.chart_work_mode.recordsWord', { count: attendance.records })}
+                    </span>
+                  </span>
+                }
               />
             </div>
           ))}

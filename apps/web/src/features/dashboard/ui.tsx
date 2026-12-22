@@ -1,6 +1,6 @@
 import type { DashboardSpan } from '@intime/contracts';
 import { ArrowRight, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from '@/shared/lib/cn';
@@ -39,13 +39,25 @@ interface StatCardProps {
   value: ReactNode;
   note?: ReactNode;
   trend?: number[];
+  /** Extra content under the figure (a small chart, its words); it replaces `trend` and sits at the bottom. */
+  chart?: ReactNode;
   /** Without a link the card is a plain figure. */
   to?: string;
 }
 
-/** A coloured figure card: icon tile, value, a short note and an optional trend line. */
-export function StatCard({ title, icon: Icon, tone, value, note, trend, to }: StatCardProps) {
+/** A coloured figure card: icon tile, value, a short note and an optional trend line or small chart. */
+export function StatCard({
+  title,
+  icon: Icon,
+  tone,
+  value,
+  note,
+  trend,
+  chart,
+  to,
+}: StatCardProps) {
   const style = TONES[tone];
+  const id = useId();
   const className = cn(
     'flex min-h-40 flex-col gap-3 rounded-xl glass bg-gradient-to-br to-transparent p-4',
     to && 'glass-hover transition-transform active:scale-[0.99]',
@@ -58,24 +70,42 @@ export function StatCard({ title, icon: Icon, tone, value, note, trend, to }: St
           <Icon className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-sm font-medium">{title}</h2>
-          <p className="text-2xl font-semibold leading-tight">
+          <h2 id={`${id}-t`} className="text-sm font-medium">
+            {title}
+          </h2>
+          <p id={`${id}-v`} className="text-2xl font-semibold leading-tight">
             <CountUp value={value} />
           </p>
-          {note && <p className="text-xs text-muted-foreground">{note}</p>}
+          {note && (
+            <p id={`${id}-n`} className="text-xs text-muted-foreground">
+              {note}
+            </p>
+          )}
         </div>
       </div>
-      {trend && trend.length > 1 && (
-        <Sparkline
-          key={trend.join(',')}
-          values={trend}
-          className={cn('motion-grow-y mt-auto h-8', style.line)}
-        />
+      {chart ? (
+        <div className="mt-auto space-y-2">{chart}</div>
+      ) : (
+        trend &&
+        trend.length > 1 && (
+          <Sparkline
+            key={trend.join(',')}
+            values={trend}
+            className={cn('motion-grow-y mt-auto h-8', style.line)}
+          />
+        )
       )}
     </>
   );
   return to ? (
-    <Link to={to} className={className}>
+    // with a chart inside, the link is named by its figure only; the chart's words stay readable in the card
+    <Link
+      to={to}
+      className={className}
+      aria-labelledby={
+        chart ? [`${id}-t`, `${id}-v`, note && `${id}-n`].filter(Boolean).join(' ') : undefined
+      }
+    >
       {content}
     </Link>
   ) : (

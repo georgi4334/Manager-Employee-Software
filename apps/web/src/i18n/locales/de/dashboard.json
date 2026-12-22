@@ -68,16 +68,52 @@
   "widgets": {
     "stat_presence": {
       "title": "Heute anwesend",
-      "note_one": "{{count}} im Urlaub",
-      "note_other": "{{count}} im Urlaub"
+      "of_one": "von {{total}} Person heute da",
+      "of_other": "von {{total}} Personen heute da",
+      "state": {
+        "working": "Arbeitet",
+        "done": "Feierabend",
+        "leave": "Abwesend",
+        "none": "Noch nicht da"
+      },
+      "workingNow": "Arbeitet gerade",
+      "more": "+{{count}}",
+      "modes": "Wo sie arbeiten",
+      "onLeave": "Abwesend: {{names}}"
     },
     "stat_approvals": {
       "title": "Offene Genehmigungen",
-      "note": "Abwesenheitsanträge warten auf Sie"
+      "note": "Abwesenheitsanträge warten auf Sie",
+      "none": "Nichts wartet auf Sie",
+      "soon_one": "{{count}} beginnt innerhalb einer Woche",
+      "soon_other": "{{count}} beginnen innerhalb einer Woche",
+      "oldest_one": "Der älteste wartet seit {{count}} Tag",
+      "oldest_other": "Der älteste wartet seit {{count}} Tagen",
+      "oldestToday": "Alle sind heute eingegangen",
+      "age": {
+        "fresh": "Wartet unter 2 Tage",
+        "waiting": "Wartet 2–5 Tage",
+        "late": "Wartet über 5 Tage"
+      },
+      "ageShort": {
+        "fresh": "< 2 T",
+        "waiting": "2–5 T",
+        "late": "> 5 T"
+      },
+      "ages": "Anträge nach Wartezeit",
+      "range": "{{from}} – {{to}}",
+      "days_one": "{{formatted}} Tag",
+      "days_other": "{{formatted}} Tage"
     },
     "stat_hours": {
       "title": "Meine Stunden diese Woche",
-      "note": "{{billable}} abrechenbar"
+      "share": "{{percent}} % abrechenbar",
+      "ofTarget": "{{logged}} von {{target}}",
+      "onPace": "Im Plan",
+      "behind": "{{expected}} bis jetzt erwartet",
+      "dayLine": "8 Std.",
+      "values": "Stunden pro Tag",
+      "notYet": "{{day}}: noch nicht"
     },
     "stat_workload": {
       "title": "Team-Auslastung",
@@ -86,7 +122,13 @@
         "balanced": "Gut verteilt",
         "busy": "Ausgelastet",
         "over": "Überlastet"
-      }
+      },
+      "over_one": "{{count}} überbucht",
+      "over_other": "{{count}} überbucht",
+      "free_one": "{{count}} mit freier Zeit",
+      "free_other": "{{count}} mit freier Zeit",
+      "plannedOf": "{{planned}} geplant von {{available}}",
+      "values": "Geplant pro Arbeitstag"
     },
     "stat_tasks": {
       "title": "Meine offenen Aufgaben",
@@ -308,7 +350,9 @@
       "records_one": "{{formattedCount}} Eintrag",
       "records_other": "{{formattedCount}} Einträge",
       "summary_one": "{{records}} Eintrag, {{hours}} gearbeitet",
-      "summary_other": "{{records}} Einträge, {{hours}} gearbeitet"
+      "summary_other": "{{records}} Einträge, {{hours}} gearbeitet",
+      "recordsWord_one": "Eintrag",
+      "recordsWord_other": "Einträge"
     },
     "chart_workload_heatmap": {
       "title": "Auslastung diese Woche",

@@ -157,7 +157,7 @@ export interface PieArc {
   /** Degrees clockwise from 12 o'clock. */
   start: number;
   end: number;
-  /** SVG path on a 100 × 100 view box centred at 50,50 with radius 50. */
+  /** SVG path on a 100 × 100 view box centred at 50,50 with radius 50 (a ring segment when there is a hole). */
   path: string;
 }
 
@@ -166,36 +166,41 @@ const point = (degrees: number, r = 50) => {
   return `${(50 + r * Math.cos(rad)).toFixed(3)} ${(50 + r * Math.sin(rad)).toFixed(3)}`;
 };
 
+/** The full ring (or disc without a hole); drawn with `fill-rule="evenodd"` so the hole stays open. */
+export function ringPath(hole = 0): string {
+  const disc = 'M 50 0 A 50 50 0 1 1 50 100 A 50 50 0 1 1 50 0 Z';
+  const r = Math.round(50 * clampHole(hole) * 1000) / 1000;
+  return r > 0
+    ? `${disc} M 50 ${50 - r} A ${r} ${r} 0 1 0 50 ${50 + r} A ${r} ${r} 0 1 0 50 ${50 - r} Z`
+    : disc;
+}
+
+const clampHole = (hole: number) => (Number.isFinite(hole) ? Math.min(0.7, Math.max(0, hole)) : 0);
+
 /**
- * Slices of one whole, clockwise from 12 o'clock in the given order (docs/adr/0045: a pie only for at most 3 parts).
- * Zero and negative values get no slice; a single slice is the full circle; the angles add up to 360.
+ * Slices of one whole, clockwise from 12 o'clock in the given order (docs/adr/0045: a pie or donut only for at most
+ * 3 parts). `hole` (0–0.7 of the radius) makes ring segments. Zero and negative values get no slice; a single slice is
+ * the full circle (ring); the angles add up to 360.
  */
-export function pieArcs(values: readonly number[]): PieArc[] {
+export function pieArcs(values: readonly number[], hole = 0): PieArc[] {
   const total = values.reduce((sum, v) => sum + Math.max(0, v), 0);
   if (total <= 0) return [];
   const shown = values.flatMap((value, index) => (value > 0 ? [{ value, index }] : []));
   if (shown.length === 1) {
-    return [
-      {
-        index: shown[0]!.index,
-        start: 0,
-        end: 360,
-        path: 'M 50 0 A 50 50 0 1 1 50 100 A 50 50 0 1 1 50 0 Z',
-      },
-    ];
+    return [{ index: shown[0]!.index, start: 0, end: 360, path: ringPath(hole) }];
   }
+  const inner = Math.round(50 * clampHole(hole) * 1000) / 1000;
   let at = 0;
   return shown.map(({ value, index }, i) => {
     const start = at;
     const end = i === shown.length - 1 ? 360 : at + (value / total) * 360;
     at = end;
     const large = end - start > 180 ? 1 : 0;
-    return {
-      index,
-      start,
-      end,
-      path: `M 50 50 L ${point(start)} A 50 50 0 ${large} 1 ${point(end)} Z`,
-    };
+    const path =
+      inner > 0
+        ? `M ${point(start)} A 50 50 0 ${large} 1 ${point(end)} L ${point(end, inner)} A ${inner} ${inner} 0 ${large} 0 ${point(start, inner)} Z`
+        : `M 50 50 L ${point(start)} A 50 50 0 ${large} 1 ${point(end)} Z`;
+    return { index, start, end, path };
   });
 }
 
@@ -222,3 +227,126 @@ export function dueChip(dueDate: string | null, today: string): DueChip {
 /** Sort key for "next due": overdue and soonest first, undated last. */
 export const byDueDate = <T extends { dueDate: string | null }>(a: T, b: T): number =>
   (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31');
+
+/* ---------- figure cards ---------- */
+
+export interface PresenceSplit {
+  working: number;
+  done: number;
+  leave: number;
+  none: number;
+  /** In today (working or done for the day). */
+  in: number;
+  /** Where the people who are in today work, by mode; records without a mode are left out. */
+  modes: { office: number; remote: number; field: number };
+}
+
+/** Counts of today's presence list by state, and by work mode for the people who are in. */
+export function presenceSplit(
+  items: readonly { state: string; mode: string | null }[],
+): PresenceSplit {
+  const split: PresenceSplit = {
+    working: 0,
+    done: 0,
+    leave: 0,
+    none: 0,
+    in: 0,
+    modes: { office: 0, remote: 0, field: 0 },
+  };
+  for (const item of items) {
+    if (item.state === 'working' || item.state === 'done') {
+      split[item.state] += 1;
+      split.in += 1;
+      if (item.mode === 'office' || item.mode === 'remote' || item.mode === 'field') {
+        split.modes[item.mode] += 1;
+      }
+    } else if (item.state === 'leave') split.leave += 1;
+    else split.none += 1;
+  }
+  return split;
+}
+
+/** Days a request has waited: under 2, 2 to 5, more than 5 (the last one is the one to act on). */
+export const WAIT_BUCKETS = ['fresh', 'waiting', 'late'] as const;
+export type WaitBucket = (typeof WAIT_BUCKETS)[number];
+
+export const waitBucket = (days: number): WaitBucket =>
+  days < 2 ? 'fresh' : days <= 5 ? 'waiting' : 'late';
+
+export interface ApprovalUrgency {
+  /** Requests whose leave starts within the next 7 days (or already started). */
+  soon: number;
+  /** Whole days the oldest request has waited; null without requests. */
+  oldestDays: number | null;
+  buckets: Record<WaitBucket, number>;
+}
+
+/** How urgent the pending requests are: starting soon, and how long they have waited (`now` in ms). */
+export function approvalUrgency(
+  requests: readonly { startDate: string; createdAt: string }[],
+  today: string,
+  now: number,
+): ApprovalUrgency {
+  const buckets: Record<WaitBucket, number> = { fresh: 0, waiting: 0, late: 0 };
+  let soon = 0;
+  let oldestDays: number | null = null;
+  for (const r of requests) {
+    if (dayNumber(r.startDate) - dayNumber(today) <= 7) soon += 1;
+    const created = Date.parse(r.createdAt);
+    const days = Number.isFinite(created) ? Math.max(0, Math.floor((now - created) / 864e5)) : 0;
+    buckets[waitBucket(days)] += 1;
+    oldestDays = Math.max(oldestDays ?? 0, days);
+  }
+  return { soon, oldestDays, buckets };
+}
+
+export interface WeekPace {
+  /** The week's target: the days' targets summed (8 hours a weekday). */
+  target: number;
+  /** What the days before today add up to; today still counts as open. */
+  expected: number;
+  onPace: boolean;
+}
+
+/** Logged time against the week so far (informational: nothing is required or approved here). */
+export function weekPace(
+  total: number,
+  days: readonly { date: string; target: number }[],
+  today: string,
+): WeekPace {
+  const target = days.reduce((sum, d) => sum + d.target, 0);
+  const expected = days.filter((d) => d.date < today).reduce((sum, d) => sum + d.target, 0);
+  return { target, expected, onPace: total >= expected };
+}
+
+export interface WorkdayLoad {
+  date: string;
+  planned: number;
+  available: number;
+  /** Planned as a whole percent of available; 0 when nothing is available. */
+  percent: number;
+}
+
+const isWeekend = (date: string) => {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
+};
+
+/**
+ * Planned against available time per day, summed over the people; weekends are left out unless somebody works then.
+ * Days come from the first person's list (the capacity answer gives everybody the same days).
+ */
+export function workdayLoad(
+  people: readonly {
+    days: readonly { date: string; plannedMinutes: number; availableMinutes: number }[];
+  }[],
+): WorkdayLoad[] {
+  const dates = people[0]?.days.map((d) => d.date) ?? [];
+  return dates.flatMap((date, i) => {
+    const planned = people.reduce((sum, p) => sum + (p.days[i]?.plannedMinutes ?? 0), 0);
+    const available = people.reduce((sum, p) => sum + (p.days[i]?.availableMinutes ?? 0), 0);
+    if (isWeekend(date) && available === 0) return [];
+    const percent = available > 0 ? Math.round((planned / available) * 100) : 0;
+    return [{ date, planned, available, percent }];
+  });
+}

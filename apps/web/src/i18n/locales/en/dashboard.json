@@ -68,16 +68,52 @@
   "widgets": {
     "stat_presence": {
       "title": "In today",
-      "note_one": "{{count}} on leave",
-      "note_other": "{{count}} on leave"
+      "of_one": "of {{total}} person in today",
+      "of_other": "of {{total}} people in today",
+      "state": {
+        "working": "Working",
+        "done": "Done for the day",
+        "leave": "On leave",
+        "none": "Not in yet"
+      },
+      "workingNow": "Working now",
+      "more": "+{{count}}",
+      "modes": "Where they work",
+      "onLeave": "On leave: {{names}}"
     },
     "stat_approvals": {
       "title": "Pending approvals",
-      "note": "Leave requests waiting for you"
+      "note": "Leave requests waiting for you",
+      "none": "Nothing waiting for you",
+      "soon_one": "{{count}} starts within a week",
+      "soon_other": "{{count}} start within a week",
+      "oldest_one": "Oldest waits {{count}} day",
+      "oldest_other": "Oldest waits {{count}} days",
+      "oldestToday": "All came in today",
+      "age": {
+        "fresh": "Waiting under 2 days",
+        "waiting": "Waiting 2–5 days",
+        "late": "Waiting over 5 days"
+      },
+      "ageShort": {
+        "fresh": "< 2 d",
+        "waiting": "2–5 d",
+        "late": "> 5 d"
+      },
+      "ages": "Requests by waiting time",
+      "range": "{{from}} – {{to}}",
+      "days_one": "{{formatted}} day",
+      "days_other": "{{formatted}} days"
     },
     "stat_hours": {
       "title": "My hours this week",
-      "note": "{{billable}} billable"
+      "share": "{{percent}} % billable",
+      "ofTarget": "{{logged}} of {{target}}",
+      "onPace": "On pace",
+      "behind": "{{expected}} expected by now",
+      "dayLine": "8 h",
+      "values": "Hours per day",
+      "notYet": "{{day}}: not yet"
     },
     "stat_workload": {
       "title": "Team workload",
@@ -86,7 +122,13 @@
         "balanced": "Well balanced",
         "busy": "Busy",
         "over": "Over capacity"
-      }
+      },
+      "over_one": "{{count}} over-booked",
+      "over_other": "{{count}} over-booked",
+      "free_one": "{{count}} with free time",
+      "free_other": "{{count}} with free time",
+      "plannedOf": "{{planned}} planned of {{available}}",
+      "values": "Planned per workday"
     },
     "stat_tasks": {
       "title": "My open tasks",
@@ -308,7 +350,9 @@
       "records_one": "{{formattedCount}} record",
       "records_other": "{{formattedCount}} records",
       "summary_one": "{{records}} record, {{hours}} worked",
-      "summary_other": "{{records}} records, {{hours}} worked"
+      "summary_other": "{{records}} records, {{hours}} worked",
+      "recordsWord_one": "record",
+      "recordsWord_other": "records"
     },
     "chart_workload_heatmap": {
       "title": "Workload this week",

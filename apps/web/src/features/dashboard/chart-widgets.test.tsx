@@ -412,7 +412,7 @@ describe('dashboard widgets with better views', () => {
     restore = undefined;
   });
 
-  it('where people work is a pie of the modes, colour by mode, values in the legend', async () => {
+  it('where people work is a donut of the modes with the total inside, colour by mode, values in the legend', async () => {
     restore = wideScreen();
     show(['chart_work_mode'], [2], team);
     server.use(http.get(`${API}/analytics`, () => HttpResponse.json(analytics())));
@@ -423,6 +423,9 @@ describe('dashboard widgets with better views', () => {
     expect(slices).toHaveLength(2);
     expect(slices[0]).toHaveAttribute('fill', 'var(--chart-1)');
     expect(slices[1]).toHaveAttribute('fill', 'var(--chart-2)');
+    expect(slices[0]).toHaveAttribute('fill-rule', 'evenodd');
+    expect(within(mode).getByText('40')).toBeInTheDocument();
+    expect(within(mode).getByText('records')).toBeInTheDocument();
   });
 
   it('waiting for me shows the total, one bar per kind, longest first, and what is late', async () => {

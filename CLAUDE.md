@@ -336,11 +336,12 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 
 ## Dashboard charts (docs/adr/0045-dashboard-charts.md)
 
-- No chart library: pieces in `features/dashboard/charts.tsx` (`SegmentBar`, `Legend`, `StackedColumns`, `TrendLine`, `HBars`, `Heatmap`, `Timeline`, `PieChart`, `ChartValues`), pure shaping in `chart-data.ts` (`shares` adds up to 100, `foldOthers`, `slotOf`, `niceMax`, `timelineSpans`, `heatLevel`). Graphics are `aria-hidden`; every value is also text (legend, tip value, `ChartValues` list); hover titles name the mark.
-- Forms by job: a split into parts is a segmented bar with a legend (no donuts; a pie only for one whole of at most 3 parts, `PieChart`), one ratio per row a meter list (no rings/gauges), change over time a line with a dashed average, people × days a heatmap. One axis per chart.
+- No chart library: pieces in `features/dashboard/charts.tsx` (`SegmentBar`, `Legend`, `StackedColumns`, `TrendLine`, `HBars`, `Heatmap`, `Timeline`, `PieChart` (a donut with `hole`), `MiniColumns`, `ChartValues`), pure shaping in `chart-data.ts` (`shares` adds up to 100, `foldOthers`, `slotOf`, `niceMax`, `timelineSpans`, `heatLevel`, `pieArcs`, and for the figure cards `presenceSplit`, `approvalUrgency`, `weekPace`, `workdayLoad`). Graphics are `aria-hidden`; every value is also text (legend, tip value, `ChartValues` list); hover titles name the mark.
+- Forms by job: a split into parts is a segmented bar with a legend (a pie or donut only for one whole of at most 3 parts, `PieChart`, the donut's centre writes the whole), one ratio per row a meter list (no rings/gauges), change over time a line with a dashed average, people × days a heatmap. One axis per chart.
 - Colours: `--chart-1 … 7` (fixed, validated order, assigned by entity never by rank, more parts fold into "Other"), `--chart-8` neutral ("other", "not billable"), `--chart-seq-1 … 4` heatmap ramp; status meaning uses `warning`/`danger` plus a word. Changing a hue needs a run of the dataviz palette validator on `#fbf8f7` (light) and `#2b211f` (dark).
 - The twelve `chart_*` widgets are in `DEFAULT_DASHBOARD` in pairs of halves (keep pairs so rows stay full; a contracts test checks it). Workspaces with a stored layout keep theirs.
 - Each chart widget has three views by `useWidgetSpan()`: quarter = figure + smallest mark, half = chart, three quarters/full = chart + every value + more data. Data comes only from existing scoped endpoints; withheld figures (small groups) say so in words.
+- Figure cards (`stat-widgets.tsx`) lead with one number and add a small chart through `StatCard`'s `chart` slot (the link is then named by title, value and note only). Days not reached yet are empty slots, never zero bars; Pending approvals reuses the inbox query (`LEAVE_PARAMS`).
 
 ## Deployment (docs/adr/0005-deployment.md, docs/deployment.md)
 

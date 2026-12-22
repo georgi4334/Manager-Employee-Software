@@ -5,6 +5,7 @@ import {
   Heatmap,
   HBars,
   Legend,
+  MiniColumns,
   PieChart,
   SegmentBar,
   StackedColumns,
@@ -208,5 +209,55 @@ describe('chart pieces', () => {
     expect(paths[0]).toHaveAttribute('fill', 'var(--chart-1)');
     expect(paths[1]).toHaveAttribute('fill', 'var(--chart-3)');
     expect(paths[1]!.querySelector('title')).toHaveTextContent('Field: 10');
+  });
+
+  it('a donut draws ring slices with the total in its centre', () => {
+    const { container, getByText } = render(
+      <PieChart
+        hole={0.6}
+        slices={[
+          { key: 'office', value: 30, slot: 1, title: 'Office: 30' },
+          { key: 'remote', value: 10, slot: 2, title: 'Remote: 10' },
+        ]}
+      >
+        <span>40 records</span>
+      </PieChart>,
+    );
+    const paths = container.querySelectorAll('svg path');
+    expect(paths).toHaveLength(2);
+    expect(paths[0]).toHaveAttribute('fill-rule', 'evenodd');
+    expect(paths[0]!.getAttribute('d')).not.toContain('M 50 50');
+    expect(getByText('40 records')).toBeVisible();
+  });
+
+  it('mini columns: future days are empty slots, over days carry the status fill, today is marked', () => {
+    const { container } = render(
+      <MiniColumns
+        max={600}
+        reference={{ value: 480, label: '8 h' }}
+        columns={[
+          { key: 'mon', label: 'M', title: 'Monday: 8:00', value: 480 },
+          {
+            key: 'tue',
+            label: 'T',
+            title: 'Tuesday: 10:00',
+            value: 600,
+            state: 'over',
+            today: true,
+          },
+          { key: 'wed', label: 'W', title: 'Wednesday: not yet', value: 300, state: 'future' },
+        ]}
+      />,
+    );
+    const root = container.firstElementChild!;
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    const cols = container.querySelectorAll('[data-state]');
+    expect(cols).toHaveLength(3);
+    expect(cols[1]).toHaveAttribute('data-today', 'true');
+    expect(cols[1]!.querySelector('.bg-danger')).not.toBeNull();
+    // the future day has no fill, whatever its value
+    expect(cols[2]!.querySelector('.motion-grow-y')).toBeNull();
+    expect(cols[0]!.querySelector('.motion-grow-y')).not.toBeNull();
+    expect(root).toHaveTextContent('8 h');
   });
 });

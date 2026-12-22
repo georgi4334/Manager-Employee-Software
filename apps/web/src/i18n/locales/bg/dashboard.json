@@ -68,16 +68,52 @@
   "widgets": {
     "stat_presence": {
       "title": "Днес на работа",
-      "note_one": "{{count}} в отпуск",
-      "note_other": "{{count}} в отпуск"
+      "of_one": "от {{total}} човек днес",
+      "of_other": "от {{total}} души днес",
+      "state": {
+        "working": "Работят",
+        "done": "Приключили за деня",
+        "leave": "В отпуск",
+        "none": "Още не са дошли"
+      },
+      "workingNow": "Работят сега",
+      "more": "+{{count}}",
+      "modes": "Къде работят",
+      "onLeave": "В отпуск: {{names}}"
     },
     "stat_approvals": {
       "title": "Чакащи одобрения",
-      "note": "Заявки за отпуск чакат вас"
+      "note": "Заявки за отпуск чакат вас",
+      "none": "Нищо не ви чака",
+      "soon_one": "{{count}} започва до седмица",
+      "soon_other": "{{count}} започват до седмица",
+      "oldest_one": "Най-старата чака {{count}} ден",
+      "oldest_other": "Най-старата чака {{count}} дни",
+      "oldestToday": "Всички са подадени днес",
+      "age": {
+        "fresh": "Чакат под 2 дни",
+        "waiting": "Чакат 2–5 дни",
+        "late": "Чакат над 5 дни"
+      },
+      "ageShort": {
+        "fresh": "< 2 д",
+        "waiting": "2–5 д",
+        "late": "> 5 д"
+      },
+      "ages": "Заявки по време на чакане",
+      "range": "{{from}} – {{to}}",
+      "days_one": "{{formatted}} ден",
+      "days_other": "{{formatted}} дни"
     },
     "stat_hours": {
       "title": "Моите часове тази седмица",
-      "note": "{{billable}} за фактуриране"
+      "share": "{{percent}} % за фактуриране",
+      "ofTarget": "{{logged}} от {{target}}",
+      "onPace": "В график",
+      "behind": "{{expected}} очаквани досега",
+      "dayLine": "8 ч",
+      "values": "Часове по дни",
+      "notYet": "{{day}}: още не"
     },
     "stat_workload": {
       "title": "Натовареност на екипа",
@@ -86,7 +122,13 @@
         "balanced": "Добре разпределено",
         "busy": "Натоварено",
         "over": "Претоварено"
-      }
+      },
+      "over_one": "{{count}} претоварен",
+      "over_other": "{{count}} претоварени",
+      "free_one": "{{count}} със свободно време",
+      "free_other": "{{count}} със свободно време",
+      "plannedOf": "{{planned}} планирани от {{available}}",
+      "values": "Планирано по работни дни"
     },
     "stat_tasks": {
       "title": "Моите отворени задачи",
@@ -308,7 +350,9 @@
       "records_one": "{{formattedCount}} запис",
       "records_other": "{{formattedCount}} записа",
       "summary_one": "{{records}} запис, {{hours}} отработени",
-      "summary_other": "{{records}} записа, {{hours}} отработени"
+      "summary_other": "{{records}} записа, {{hours}} отработени",
+      "recordsWord_one": "запис",
+      "recordsWord_other": "записа"
     },
     "chart_workload_heatmap": {
       "title": "Натовареност тази седмица",

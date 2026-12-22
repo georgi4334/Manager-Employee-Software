@@ -98,7 +98,7 @@ describe('dashboard', () => {
     expect(within(list).getAllByRole('link', { name: 'View all' })).toHaveLength(2);
   });
 
-  it('a figure card shows the value, a note and a trend line, and links to its page', async () => {
+  it('a figure card shows the value, a note, its progress and day columns, and links to its page', async () => {
     dashboard({ widgets: ['stat_hours'] }, { 'time.log': 'own' });
     server.use(
       http.get(`${API}/time/week`, () =>
@@ -119,12 +119,16 @@ describe('dashboard', () => {
         }),
       ),
     );
-    const { container } = await renderApp('/');
+    await renderApp('/');
     const card = await screen.findByRole('link', { name: /My hours this week/ });
     expect(card).toHaveAttribute('href', '/time');
     expect(await within(card).findByText('15:30')).toBeInTheDocument();
-    expect(within(card).getByText('10:00 billable')).toBeInTheDocument();
-    expect(container.querySelector('svg polyline')).not.toBeNull();
+    expect(within(card).getByText('65 % billable')).toBeInTheDocument();
+    // three weekdays of 8 hours, all in the past
+    expect(within(card).getByText('15:30 of 24:00')).toBeInTheDocument();
+    expect(within(card).getByText('24:00 expected by now')).toBeInTheDocument();
+    expect(card.querySelectorAll('[data-state]')).toHaveLength(3);
+    expect(within(card).getByRole('list', { name: 'Hours per day' }).children).toHaveLength(3);
   });
 
   it('shows placeholder cards while the layout loads, then the widgets', async () => {
