@@ -131,7 +131,10 @@ describe('signing out', () => {
     expect(within(screen.getByRole('banner')).queryByText('maria@acme.eu')).not.toBeInTheDocument();
     const drawer = await openAccountMenu();
     expect(drawer.getByText('maria@acme.eu')).toBeInTheDocument();
-    expect(drawer.getByText('Acme GmbH · Employee')).toBeInTheDocument();
+    expect(drawer.getByText('Acme GmbH')).toBeInTheDocument();
+    expect(
+      within(drawer.getByRole('list', { name: 'Your roles' })).getByText('Employee'),
+    ).toBeInTheDocument();
   });
 });
 

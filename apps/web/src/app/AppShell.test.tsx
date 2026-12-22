@@ -6,6 +6,7 @@ import { API, server, signedInHandlers, userWithRole } from '@/tests/server';
 import { initTestI18n } from '@/tests/i18n';
 import { openAccountMenu, renderApp } from '@/tests/utils';
 import navEn from '@/i18n/locales/en/nav.json';
+import { useSidebarStore } from '@/shared/stores/sidebar.store';
 import { NAV_ITEMS } from './nav';
 
 describe('AppShell navigation', () => {
@@ -238,7 +239,7 @@ describe('profile drawer', () => {
     const drawer = await openAccountMenu(user);
     expect(drawer.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
     expect(drawer.getByLabelText('Language')).toBeInTheDocument();
-    expect(drawer.getByRole('button', { name: 'Theme System' })).toBeInTheDocument();
+    expect(drawer.getByRole('radio', { name: 'System' })).toBeChecked();
     expect(drawer.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     // the focus moves into the drawer
     expect(drawer.getByRole('button', { name: 'Close' })).toHaveFocus();
@@ -289,82 +290,112 @@ describe('profile drawer', () => {
   });
 });
 
-describe('theme menu', () => {
-  const trigger = () => screen.getByRole('button', { name: /^Theme (System|Light|Dark)$/ });
-
-  it('shows the current theme as icon and text, and lists all choices with text', async () => {
+describe('drawer sections', () => {
+  it('groups account, preferences and the settings pages the person may open', async () => {
     const user = userEvent.setup();
     await renderApp('/');
     const drawer = await openAccountMenu(user);
-    const button = drawer.getByRole('button', { name: 'Theme System' });
-    expect(button).toHaveAttribute('aria-haspopup', 'menu');
-    expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button.querySelector('svg')).not.toBeNull();
-    await user.click(button);
-    const menu = drawer.getByRole('menu', { name: 'Theme' });
-    const options = within(menu).getAllByRole('menuitemradio');
-    expect(options.map((o) => o.textContent)).toEqual(['Light', 'Dark', 'System']);
-    for (const option of options) expect(option.querySelector('svg')).not.toBeNull();
-    expect(within(menu).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
-      'aria-checked',
-      'true',
+    expect(
+      drawer.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Account', 'Preferences', 'Settings']);
+    expect(drawer.getByRole('link', { name: 'Notifications' })).toHaveAttribute(
+      'href',
+      '/notifications/settings',
+    );
+    expect(drawer.getByRole('link', { name: 'Notifications' })).toHaveAccessibleDescription(
+      'What you hear about, in the app and by email',
+    );
+    expect(drawer.queryByRole('link', { name: 'Roles' })).not.toBeInTheDocument();
+    expect(drawer.getByRole('list', { name: 'Your roles' })).toBeInTheDocument();
+  });
+
+  it('shows the workspace settings an administrator may open', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    const user = userEvent.setup();
+    await renderApp('/');
+    const drawer = await openAccountMenu(user);
+    const workspace = within(drawer.getByRole('region', { name: 'Workspace' }));
+    expect(workspace.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/leave?tab=settings',
+      '/roles',
+      '/retention',
+      '/audit-log',
+    ]);
+    expect(drawer.getByRole('link', { name: 'Assistant' })).toHaveAttribute(
+      'href',
+      '/assistant?tab=settings',
     );
   });
 
-  it('applies the chosen theme at once, remembers it and closes the menu', async () => {
+  it('closes when a settings link is followed', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderApp('/');
+    const drawer = await openAccountMenu(user);
+    await user.click(drawer.getByRole('link', { name: 'Notifications' }));
+    expect(router.state.location.pathname).toBe('/notifications/settings');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('switches the side menu to icons only and back', async () => {
     const user = userEvent.setup();
     await renderApp('/');
     const drawer = await openAccountMenu(user);
-    await user.click(drawer.getByRole('button', { name: 'Theme System' }));
-    await user.click(drawer.getByRole('menuitemradio', { name: 'Dark' }));
+    const toggle = drawer.getByRole('switch', { name: /Compact side menu/ });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(useSidebarStore.getState().collapsed).toBe(true);
+    await user.click(toggle);
+    expect(useSidebarStore.getState().collapsed).toBe(false);
+  });
+});
+
+describe('theme choice', () => {
+  it('shows every theme side by side with the current one chosen', async () => {
+    const user = userEvent.setup();
+    await renderApp('/');
+    const drawer = await openAccountMenu(user);
+    const group = within(drawer.getByRole('radiogroup', { name: 'Theme' }));
+    expect(group.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual(
+      ['Light', 'Dark', 'System'],
+    );
+    expect(group.getByRole('radio', { name: 'System' })).toBeChecked();
+  });
+
+  it('applies the chosen theme at once and keeps the drawer open', async () => {
+    const user = userEvent.setup();
+    await renderApp('/');
+    const drawer = await openAccountMenu(user);
+    await user.click(drawer.getByRole('radio', { name: 'Dark' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(drawer.queryByRole('menu')).not.toBeInTheDocument();
-    expect(trigger()).toHaveTextContent('Dark');
-    expect(trigger()).toHaveFocus();
-    await user.click(trigger());
-    await user.click(drawer.getByRole('menuitemradio', { name: 'Light' }));
+    expect(drawer.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(drawer.getByRole('radio', { name: 'Light' }));
     expect(document.documentElement.dataset.theme).toBe('light');
-    await user.click(trigger());
-    await user.click(drawer.getByRole('menuitemradio', { name: 'System' }));
-    expect(trigger()).toHaveTextContent('System');
+    await user.click(drawer.getByRole('radio', { name: 'System' }));
+    expect(drawer.getByRole('radio', { name: 'System' })).toBeChecked();
   });
 
-  it('works with the keyboard: arrows move, Enter chooses, Escape closes only the menu', async () => {
+  it('works with the arrow keys', async () => {
     const user = userEvent.setup();
     await renderApp('/');
     const drawer = await openAccountMenu(user);
-    trigger().focus();
-    await user.keyboard('{ArrowDown}');
-    expect(drawer.getByRole('menuitemradio', { name: 'System' })).toHaveFocus();
-    await user.keyboard('{ArrowUp}');
-    expect(drawer.getByRole('menuitemradio', { name: 'Dark' })).toHaveFocus();
-    await user.keyboard('{Home}');
-    expect(drawer.getByRole('menuitemradio', { name: 'Light' })).toHaveFocus();
-    await user.keyboard('{End}');
-    expect(drawer.getByRole('menuitemradio', { name: 'System' })).toHaveFocus();
-    await user.keyboard('{Enter}');
-    expect(drawer.queryByRole('menu')).not.toBeInTheDocument();
-
-    await user.click(trigger());
-    await user.keyboard('{Escape}');
-    expect(drawer.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toBeInTheDocument(); // the drawer stays
-    expect(trigger()).toHaveFocus();
+    drawer.getByRole('radio', { name: 'System' }).focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(drawer.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    await user.keyboard('{ArrowRight}');
+    expect(drawer.getByRole('radio', { name: 'System' })).toBeChecked();
   });
 
-  it('closes when something else is clicked, and shows the texts in German and Bulgarian', async () => {
-    const user = userEvent.setup();
+  it('shows the texts in German', async () => {
     await initTestI18n('de');
+    const user = userEvent.setup();
     await renderApp('/');
     await user.click(screen.getByRole('button', { name: 'Profil und Einstellungen' }));
     const drawer = within(await screen.findByRole('dialog'));
-    await user.click(drawer.getByRole('button', { name: 'Design System' }));
-    expect(drawer.getAllByRole('menuitemradio').map((o) => o.textContent)).toEqual([
-      'Hell',
-      'Dunkel',
-      'System',
-    ]);
-    await user.click(drawer.getByRole('heading', { name: 'maria@acme.eu' }));
-    await waitFor(() => expect(drawer.queryByRole('menu')).not.toBeInTheDocument());
+    expect(drawer.getByRole('radiogroup', { name: 'Design' })).toBeInTheDocument();
+    expect(
+      drawer.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent),
+    ).toEqual(['Hell', 'Dunkel', 'System']);
   });
 });

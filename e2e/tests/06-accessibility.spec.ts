@@ -98,13 +98,10 @@ for (const variant of variants) {
         await settle(page, path);
         found.push(...(await scan(page, path)));
       }
-      // the profile drawer and its theme menu
+      // the profile drawer (sections, theme choice, compact menu switch)
       await settle(page, '/');
       await page.getByRole('button', { name: 'Profile and settings' }).click();
       found.push(...(await scan(page, '/ (profile drawer)')));
-      await page.getByRole('button', { name: /^Theme / }).click();
-      found.push(...(await scan(page, '/ (profile drawer, theme menu open)')));
-      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       // the dashboard while it is being arranged
       await settle(page, '/');
