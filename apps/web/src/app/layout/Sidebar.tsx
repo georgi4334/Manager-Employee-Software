@@ -111,7 +111,7 @@ export function Sidebar() {
     <aside
       ref={aside}
       data-collapsed={collapsed ? 'true' : undefined}
-      className="sidebar-focus hidden bg-sidebar text-sidebar-foreground scrollbar-subtle md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overflow-x-hidden"
+      className="hidden bg-sidebar text-sidebar-foreground scrollbar-subtle md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overflow-x-hidden"
     >
       <div
         className={cn(

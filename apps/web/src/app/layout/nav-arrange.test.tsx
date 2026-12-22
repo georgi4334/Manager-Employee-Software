@@ -185,10 +185,3 @@ describe('arranging the menu groups', () => {
     expect(screen.getByRole('button', { name: moveUp })).toBeInTheDocument();
   });
 });
-
-describe('side menu focus', () => {
-  it('uses the side menu focus ring (an inner glow instead of the app-wide outline)', async () => {
-    await renderApp('/');
-    expect(menu().closest('aside')).toHaveClass('sidebar-focus');
-  });
-});

@@ -30,12 +30,3 @@ usual answer; it must keep the menu fully usable by keyboard and screen reader.
 - The axe scan covers the collapsed menu with a tooltip open on desktop; `e2e/tests/05-sidebar.spec.ts` checks
   width, tooltip, navigation and that the choice survives a reload.
 - Keyboard shortcut for the toggle, per-workspace defaults and a hover-to-peek menu are out of scope.
-
-## Amendment (2026-12-22): focus ring in the side menu
-
-Keyboard focus inside the side menu (`.sidebar-focus` on the `<aside>`, `styles/globals.css`) is a 2px `--brand`
-ring inside the item's own rounded shape, a soft orange glow and a slightly lighter fill, instead of the app-wide
-outline 2px away from the item. Brand against the menu background is 6.2:1 (light) and 7.8:1 (dark). The rule sits
-outside the CSS layers so it wins over the items' background utilities; a transparent outline keeps focus visible in
-forced-colours mode. The current page keeps its gradient, so focus and "current" never look alike. Mouse clicks show
-nothing (`:focus-visible`).
