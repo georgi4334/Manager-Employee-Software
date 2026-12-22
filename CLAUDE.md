@@ -304,6 +304,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - Phones: the bottom bar keeps its four entries; "More" shows the rest as tiles under the same group headings.
 - Tests that query lists, list items or texts by name should scope to `main` (the menu has lists and headings too).
 - The desktop menu can collapse to an icon rail (docs/adr/0042-collapsible-sidebar.md): `useSidebarStore` (`localStorage` `intime.sidebar`, try/catch), `--sidebar-w` on the shell for anything fixed beside the menu, labels stay as `sr-only` link names plus a hover/focus tooltip (`data-rail-tip`), sections hidden on the rail. Width is never animated.
+- People can arrange the headed groups (docs/adr/0043-menu-group-order.md): "Arrange menu" in the expanded desktop menu gives each of My workday, Work, People, Growth, Insights move up/down buttons (`aria-disabled` at the ends, a live region says the new position) plus "Reset to default order" and "Done"; top block and Administration never move. Kept in the browser (`useNavOrderStore`, `localStorage` `intime.navOrder`; pure `normalizeGroupOrder`/`moveNavGroup`/`navGroupOrder` in `app/nav.ts`, moves skip groups the person cannot see). `groupNavItems(items, order)`; the phone "More" sheet follows the order.
 
 ## Waiting for me (docs/adr/0038-waiting-for-me.md)
 

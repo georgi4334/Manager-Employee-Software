@@ -31,5 +31,12 @@
   "inbox": "Waiting for me",
   "inboxShort": "Waiting",
   "checklists": "Checklists",
-  "auditLog": "Audit log"
+  "auditLog": "Audit log",
+  "arrangeMenu": "Arrange menu",
+  "arrangeDone": "Done arranging",
+  "resetMenuOrder": "Reset to default order",
+  "moveGroupUp": "Move {{group}} up",
+  "moveGroupDown": "Move {{group}} down",
+  "groupMoved": "{{group}} is now in position {{position}} of {{count}}",
+  "menuOrderReset": "The menu is back in its default order"
 }

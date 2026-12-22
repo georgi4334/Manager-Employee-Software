@@ -31,5 +31,12 @@
   "inbox": "Wartet auf mich",
   "inboxShort": "Wartet",
   "checklists": "Checklisten",
-  "auditLog": "Protokoll"
+  "auditLog": "Protokoll",
+  "arrangeMenu": "Menü anordnen",
+  "arrangeDone": "Anordnen beenden",
+  "resetMenuOrder": "Standardreihenfolge wiederherstellen",
+  "moveGroupUp": "{{group}} nach oben",
+  "moveGroupDown": "{{group}} nach unten",
+  "groupMoved": "{{group}} steht jetzt an Position {{position}} von {{count}}",
+  "menuOrderReset": "Das Menü hat wieder die Standardreihenfolge"
 }

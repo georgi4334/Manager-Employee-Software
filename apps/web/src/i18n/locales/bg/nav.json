@@ -31,5 +31,12 @@
   "inbox": "Чака мен",
   "inboxShort": "Чака",
   "checklists": "Чеклисти",
-  "auditLog": "Одитен дневник"
+  "auditLog": "Одитен дневник",
+  "arrangeMenu": "Подреди менюто",
+  "arrangeDone": "Готово с подреждането",
+  "resetMenuOrder": "Върни подредбата по подразбиране",
+  "moveGroupUp": "Премести {{group}} нагоре",
+  "moveGroupDown": "Премести {{group}} надолу",
+  "groupMoved": "{{group}} вече е на позиция {{position}} от {{count}}",
+  "menuOrderReset": "Менюто е отново в подредбата по подразбиране"
 }

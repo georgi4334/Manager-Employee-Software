@@ -1,12 +1,31 @@
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RotateCcw,
+  type LucideIcon,
+} from 'lucide-react';
 import { useId, useState, type FocusEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router';
 import { cn } from '@/shared/lib/cn';
+import { useNavOrderStore } from '@/shared/stores/nav-order.store';
 import { useSidebarStore } from '@/shared/stores/sidebar.store';
 import { Logo, LogoMark } from '@/shared/ui/logo';
-import { GROUP_LABEL, groupNavItems, type NavItem } from '../nav';
+import {
+  GROUP_LABEL,
+  groupNavItems,
+  isDefaultGroupOrder,
+  MOVABLE_NAV_GROUPS,
+  navGroupOrder,
+  type MovableNavGroup,
+  type NavGroup,
+  type NavItem,
+} from '../nav';
 import { InboxBadge } from '@/features/inbox/InboxBadge';
 import { useSectionCounts } from '../section-counts';
 import { PAGE_SECTIONS, sectionHref, useVisibleSections, type SectionPage } from '../sections';
@@ -33,9 +52,33 @@ export function Sidebar() {
   const collapsed = useSidebarStore((s) => s.collapsed);
   const toggle = useSidebarStore((s) => s.toggle);
   const navId = useId();
-  const groups = groupNavItems(useNavItems());
+  const order = useNavOrderStore((s) => s.order);
+  const moveGroup = useNavOrderStore((s) => s.move);
+  const resetOrder = useNavOrderStore((s) => s.reset);
+  const [arranging, setArranging] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const editing = arranging && !collapsed;
+  const groups = groupNavItems(useNavItems(), order);
   const main = groups.filter((g) => g.group !== 'admin');
   const admin = groups.find((g) => g.group === 'admin');
+  const movable = main.map((g) => g.group).filter(isMovable);
+
+  const move = (group: MovableNavGroup, direction: 'up' | 'down') => {
+    moveGroup(group, direction, movable);
+    const shown = navGroupOrder(useNavOrderStore.getState().order).filter(isMovable);
+    const visible = shown.filter((g) => movable.includes(g));
+    setAnnouncement(
+      t('nav:groupMoved', {
+        group: t(`nav:${GROUP_LABEL[group]}`),
+        position: visible.indexOf(group) + 1,
+        count: visible.length,
+      }),
+    );
+  };
+  const reset = () => {
+    resetOrder();
+    setAnnouncement(t('nav:menuOrderReset'));
+  };
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = t(collapsed ? 'common:sidebar.expand' : 'common:sidebar.collapse');
   return (
@@ -59,7 +102,10 @@ export function Sidebar() {
         )}
         <button
           type="button"
-          onClick={toggle}
+          onClick={() => {
+            setArranging(false);
+            toggle();
+          }}
           aria-controls={navId}
           title={toggleLabel}
           className="flex size-11 shrink-0 items-center justify-center rounded-xl text-sidebar-muted transition-colors hover:bg-sidebar-border/60 hover:text-sidebar-foreground"
@@ -86,9 +132,48 @@ export function Sidebar() {
               label={t(`nav:${GROUP_LABEL[group]}`)}
               items={items}
               collapsed={collapsed}
+              arrange={
+                editing && isMovable(group)
+                  ? {
+                      first: movable.indexOf(group) === 0,
+                      last: movable.indexOf(group) === movable.length - 1,
+                      onMove: (direction) => move(group, direction),
+                    }
+                  : undefined
+              }
             />
           ),
         )}
+        {!collapsed && movable.length > 1 && (
+          <div className="mt-3 flex flex-col gap-1">
+            {editing ? (
+              <>
+                <MenuButton
+                  icon={RotateCcw}
+                  label={t('nav:resetMenuOrder')}
+                  disabled={isDefaultGroupOrder(order)}
+                  onClick={reset}
+                />
+                <MenuButton
+                  icon={Check}
+                  label={t('nav:arrangeDone')}
+                  aria-expanded={true}
+                  onClick={() => setArranging(false)}
+                />
+              </>
+            ) : (
+              <MenuButton
+                icon={ArrowUpDown}
+                label={t('nav:arrangeMenu')}
+                aria-expanded={false}
+                onClick={() => setArranging(true)}
+              />
+            )}
+          </div>
+        )}
+        <p aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
         {admin && (
           <div className="mt-auto border-t border-sidebar-border pt-2">
             <Group
@@ -103,35 +188,130 @@ export function Sidebar() {
   );
 }
 
+function isMovable(group: NavGroup): group is MovableNavGroup {
+  return (MOVABLE_NAV_GROUPS as readonly NavGroup[]).includes(group);
+}
+
+interface ArrangeControls {
+  first: boolean;
+  last: boolean;
+  onMove: (direction: 'up' | 'down') => void;
+}
+
 function Group({
   label,
   items,
   collapsed,
+  arrange,
 }: {
   label: string;
   items: NavItem[];
   collapsed: boolean;
+  /** Move buttons beside the heading while the menu is being arranged (docs/adr/0043-menu-group-order.md). */
+  arrange?: ArrangeControls;
 }) {
+  const { t } = useTranslation('nav');
   const id = useId();
+  const headingClass =
+    'px-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-sidebar-muted';
   return (
     // On the rail a thin line stands for the heading, which stays as the list's name.
     <div className={collapsed ? 'mt-2 border-t border-sidebar-border/70 pt-2' : 'mt-3'}>
-      <p
-        id={id}
-        className={
-          collapsed
-            ? 'sr-only'
-            : 'px-3 pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-sidebar-muted'
-        }
-      >
-        {label}
-      </p>
+      {arrange ? (
+        <div className="flex items-center gap-1 pb-1">
+          <p id={id} className={cn(headingClass, 'flex-1')}>
+            {label}
+          </p>
+          <MoveButton
+            icon={ArrowUp}
+            label={t('moveGroupUp', { group: label })}
+            disabled={arrange.first}
+            onClick={() => arrange.onMove('up')}
+          />
+          <MoveButton
+            icon={ArrowDown}
+            label={t('moveGroupDown', { group: label })}
+            disabled={arrange.last}
+            onClick={() => arrange.onMove('down')}
+          />
+        </div>
+      ) : (
+        <p id={id} className={collapsed ? 'sr-only' : cn(headingClass, 'pb-1.5')}>
+          {label}
+        </p>
+      )}
       <ul aria-labelledby={id} className="flex flex-col gap-1">
         {items.map((item) => (
           <Entry key={item.path} item={item} collapsed={collapsed} />
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Buttons at a limit stay focusable (`aria-disabled`): a disabled button would drop the keyboard focus right after the
+ * move that reached the end.
+ */
+function MoveButton({
+  icon: Icon,
+  label,
+  disabled,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-disabled={disabled || undefined}
+      onClick={() => !disabled && onClick()}
+      title={label}
+      className={cn(
+        'flex size-11 shrink-0 items-center justify-center rounded-xl text-sidebar-muted transition-colors',
+        disabled
+          ? 'cursor-not-allowed opacity-40'
+          : 'hover:bg-sidebar-border/60 hover:text-sidebar-foreground',
+      )}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
+function MenuButton({
+  icon: Icon,
+  label,
+  disabled = false,
+  onClick,
+  ...aria
+}: {
+  icon: LucideIcon;
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  'aria-expanded'?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-disabled={disabled || undefined}
+      onClick={() => !disabled && onClick()}
+      {...aria}
+      className={cn(
+        'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-sidebar-muted transition-colors',
+        disabled
+          ? 'cursor-not-allowed opacity-40'
+          : 'hover:bg-sidebar-border/60 hover:text-sidebar-foreground',
+      )}
+    >
+      <Icon className="size-5" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
   );
 }
 
