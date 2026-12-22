@@ -206,7 +206,18 @@
       background-color: var(--glass-solid);
     }
   }
+  /* The dimmed layer behind a drawer or dialog: a light blur keeps the eye on what was opened. */
+  .scrim {
+    background-color: color-mix(in oklab, var(--foreground) 35%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
   @media (prefers-reduced-transparency: reduce) {
+    .scrim {
+      background-color: color-mix(in oklab, var(--foreground) 45%, transparent);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
     .glass {
       background-color: var(--glass-solid);
       -webkit-backdrop-filter: none;

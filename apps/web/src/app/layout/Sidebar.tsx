@@ -8,7 +8,16 @@ import {
   RotateCcw,
   type LucideIcon,
 } from 'lucide-react';
-import { useId, useState, type FocusEvent, type MouseEvent } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router';
@@ -62,6 +71,17 @@ export function Sidebar() {
   const main = groups.filter((g) => g.group !== 'admin');
   const admin = groups.find((g) => g.group === 'admin');
   const movable = main.map((g) => g.group).filter(isMovable);
+  const canArrange = !collapsed && movable.length > 1;
+  const arrangeButton = useRef<HTMLButtonElement>(null);
+  const doneButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  // Starting moves the focus to Done (the button pressed is replaced by move arrows); finishing gives it back.
+  useEffect(() => {
+    if (editing === wasEditing.current) return;
+    wasEditing.current = editing;
+    (editing ? doneButton : arrangeButton).current?.focus();
+  }, [editing]);
 
   const move = (group: MovableNavGroup, direction: 'up' | 'down') => {
     moveGroup(group, direction, movable);
@@ -121,11 +141,48 @@ export function Sidebar() {
       >
         {main.map(({ group, items }) =>
           group === 'top' ? (
-            <ul key={group} className="flex flex-col gap-1">
-              {items.map((item) => (
-                <Entry key={item.path} item={item} collapsed={collapsed} />
-              ))}
-            </ul>
+            <Fragment key={group}>
+              <ul className="flex flex-col gap-1">
+                {items.map((item) => (
+                  <Entry key={item.path} item={item} collapsed={collapsed} />
+                ))}
+              </ul>
+              {editing && (
+                <div
+                  role="group"
+                  aria-labelledby={`${navId}-arranging`}
+                  className="mt-3 rounded-xl border border-primary/60 bg-sidebar-border/50 p-2.5"
+                >
+                  <p
+                    id={`${navId}-arranging`}
+                    className="flex items-center gap-2 px-1 text-sm font-semibold text-sidebar-foreground"
+                  >
+                    <ArrowUpDown className="size-4 text-primary" aria-hidden="true" />
+                    {t('nav:arranging')}
+                  </p>
+                  <p className="px-1 pb-2 text-xs text-sidebar-muted">{t('nav:arrangingHint')}</p>
+                  <div className="flex gap-2">
+                    <MenuButton
+                      icon={RotateCcw}
+                      label={t('nav:resetMenuOrder')}
+                      disabled={isDefaultGroupOrder(order)}
+                      onClick={reset}
+                      className="flex-1 justify-center px-2 text-xs"
+                    />
+                    <button
+                      ref={doneButton}
+                      type="button"
+                      aria-expanded={true}
+                      onClick={() => setArranging(false)}
+                      className="btn-ring flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-2 text-xs font-semibold text-primary-foreground [--btn-bg:var(--primary)] hover:brightness-110"
+                    >
+                      <Check className="size-4" aria-hidden="true" />
+                      {t('nav:arrangeDone')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </Fragment>
           ) : (
             <Group
               key={group}
@@ -141,35 +198,28 @@ export function Sidebar() {
                     }
                   : undefined
               }
+              trigger={
+                canArrange && !editing && group === movable[0] ? (
+                  <button
+                    ref={arrangeButton}
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => setArranging(true)}
+                    title={t('nav:arrangeMenu')}
+                    className="group -my-3 flex size-11 shrink-0 items-center justify-center rounded-xl text-sidebar-muted"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="grid size-8 place-items-center rounded-lg border border-sidebar-border bg-sidebar-border/40 transition-colors group-hover:border-primary/70 group-hover:text-sidebar-foreground group-focus-visible:border-primary/70 group-focus-visible:text-sidebar-foreground"
+                    >
+                      <ArrowUpDown className="size-4" />
+                    </span>
+                    <span className="sr-only">{t('nav:arrangeMenu')}</span>
+                  </button>
+                ) : undefined
+              }
             />
           ),
-        )}
-        {!collapsed && movable.length > 1 && (
-          <div className="mt-3 flex flex-col gap-1">
-            {editing ? (
-              <>
-                <MenuButton
-                  icon={RotateCcw}
-                  label={t('nav:resetMenuOrder')}
-                  disabled={isDefaultGroupOrder(order)}
-                  onClick={reset}
-                />
-                <MenuButton
-                  icon={Check}
-                  label={t('nav:arrangeDone')}
-                  aria-expanded={true}
-                  onClick={() => setArranging(false)}
-                />
-              </>
-            ) : (
-              <MenuButton
-                icon={ArrowUpDown}
-                label={t('nav:arrangeMenu')}
-                aria-expanded={false}
-                onClick={() => setArranging(true)}
-              />
-            )}
-          </div>
         )}
         <p aria-live="polite" className="sr-only">
           {announcement}
@@ -203,10 +253,13 @@ function Group({
   items,
   collapsed,
   arrange,
+  trigger,
 }: {
   label: string;
   items: NavItem[];
   collapsed: boolean;
+  /** The "Arrange menu" button beside the heading of the first movable group. */
+  trigger?: ReactNode;
   /** Move buttons beside the heading while the menu is being arranged (docs/adr/0043-menu-group-order.md). */
   arrange?: ArrangeControls;
 }) {
@@ -216,7 +269,15 @@ function Group({
     'px-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-sidebar-muted';
   return (
     // On the rail a thin line stands for the heading, which stays as the list's name.
-    <div className={collapsed ? 'mt-2 border-t border-sidebar-border/70 pt-2' : 'mt-3'}>
+    <div
+      className={
+        collapsed
+          ? 'mt-2 border-t border-sidebar-border/70 pt-2'
+          : arrange
+            ? 'mt-3 rounded-xl border border-dashed border-sidebar-muted/50 p-1'
+            : 'mt-3'
+      }
+    >
       {arrange ? (
         <div className="flex items-center gap-1 pb-1">
           <p id={id} className={cn(headingClass, 'flex-1')}>
@@ -234,6 +295,13 @@ function Group({
             disabled={arrange.last}
             onClick={() => arrange.onMove('down')}
           />
+        </div>
+      ) : trigger ? (
+        <div className="flex items-center pb-1.5">
+          <p id={id} className={cn(headingClass, 'flex-1')}>
+            {label}
+          </p>
+          {trigger}
         </div>
       ) : (
         <p id={id} className={collapsed ? 'sr-only' : cn(headingClass, 'pb-1.5')}>
@@ -288,6 +356,7 @@ function MenuButton({
   label,
   disabled = false,
   onClick,
+  className,
   ...aria
 }: {
   icon: LucideIcon;
@@ -295,6 +364,7 @@ function MenuButton({
   disabled?: boolean;
   onClick: () => void;
   'aria-expanded'?: boolean;
+  className?: string;
 }) {
   return (
     <button
@@ -307,9 +377,10 @@ function MenuButton({
         disabled
           ? 'cursor-not-allowed opacity-40'
           : 'hover:bg-sidebar-border/60 hover:text-sidebar-foreground',
+        className,
       )}
     >
-      <Icon className="size-5" aria-hidden="true" />
+      <Icon className="size-4" aria-hidden="true" />
       <span>{label}</span>
     </button>
   );

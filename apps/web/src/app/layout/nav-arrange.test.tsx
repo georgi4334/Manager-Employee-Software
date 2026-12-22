@@ -34,7 +34,11 @@ describe('arranging the menu groups', () => {
     const arrange = within(menu()).getByRole('button', { name: 'Arrange menu' });
     expect(arrange).toHaveAttribute('aria-expanded', 'false');
     await user.click(arrange);
-    const reset = within(menu()).getByRole('button', { name: 'Reset to default order' });
+    // the arranging bar takes the focus, the trigger is replaced by move arrows
+    expect(within(menu()).getByRole('group', { name: 'Arranging the menu' })).toBeInTheDocument();
+    expect(within(menu()).getByRole('button', { name: 'Done' })).toHaveFocus();
+    expect(within(menu()).queryByRole('button', { name: 'Arrange menu' })).toBeNull();
+    const reset = within(menu()).getByRole('button', { name: 'Reset to default' });
     expect(reset).toHaveAttribute('aria-disabled', 'true');
     // the ends cannot move further; Administration has no move buttons
     expect(within(menu()).getByRole('button', { name: 'Move My workday up' })).toHaveAttribute(
@@ -91,9 +95,10 @@ describe('arranging the menu groups', () => {
     expect(window.localStorage.getItem(NAV_ORDER_STORAGE_KEY)).toBeNull();
     expect(screen.getByText('The menu is back in its default order')).toBeInTheDocument();
 
-    await user.click(within(menu()).getByRole('button', { name: 'Done arranging' }));
+    await user.click(within(menu()).getByRole('button', { name: 'Done' }));
     expect(within(menu()).queryByRole('button', { name: /^Move / })).toBeNull();
-    expect(within(menu()).getByRole('button', { name: 'Arrange menu' })).toBeInTheDocument();
+    expect(within(menu()).getByRole('button', { name: 'Arrange menu' })).toHaveFocus();
+    expect(within(menu()).queryByRole('group', { name: 'Arranging the menu' })).toBeNull();
   });
 
   it('opens with the stored order and ignores a broken value', async () => {

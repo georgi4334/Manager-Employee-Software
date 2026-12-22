@@ -185,7 +185,7 @@ export function ProfileDrawer() {
             <div
               aria-hidden="true"
               data-state={presence.state}
-              className="motion-fade fixed inset-0 z-40 bg-foreground/40"
+              className="motion-fade scrim fixed inset-0 z-40"
               onClick={close}
             />
             <div

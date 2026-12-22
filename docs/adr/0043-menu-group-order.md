@@ -22,9 +22,9 @@ project lead lives in Work, HR in People and Growth. They want the groups they u
 - **Moving** (`moveNavGroup`, pure): up or down swaps the group with the nearest **visible** neighbour (groups the user
   cannot see keep their places), and moving past either end changes nothing. The stored value is removed again when the
   order equals the default.
-- **Where**: an "Arrange menu" button at the end of the main groups of the expanded desktop menu (not on the icon rail:
+- **Where**: an outlined "Arrange menu" ⇅ button beside the first movable group heading of the expanded desktop menu (not on the icon rail:
   collapsing ends arranging). While arranging, each movable group heading gets "Move <group> up" / "Move <group> down"
-  icon buttons (44px), and the end of the list has "Reset to default order" (disabled while the order is the default)
+  icon buttons (44px), and a bar above the groups has "Reset to default" (disabled while the order is the default)
   and "Done". The links keep working. Phones have no editor but the "More" sheet follows the same order.
 - **Accessibility**: the arrange button has `aria-expanded`. A move button at the end stays focusable with
   `aria-disabled` (a disabled button would drop the keyboard focus after the move that took the group there). A polite

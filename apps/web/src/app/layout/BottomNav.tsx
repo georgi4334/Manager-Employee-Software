@@ -90,7 +90,7 @@ export function BottomNav() {
           <div
             aria-hidden="true"
             data-state={presence.state}
-            className="motion-fade fixed inset-0 z-20 bg-foreground/30"
+            className="motion-fade scrim fixed inset-0 z-20"
             onClick={() => setMenuOpen(false)}
           />
           <div
