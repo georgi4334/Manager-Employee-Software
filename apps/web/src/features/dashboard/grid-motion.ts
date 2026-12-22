@@ -60,7 +60,8 @@ function cards(list: HTMLElement): HTMLElement[] {
 function overlay(frame: HTMLElement, box: Box, className: string): HTMLElement {
   const el = document.createElement('div');
   el.setAttribute('aria-hidden', 'true');
-  el.className = `pointer-events-none absolute z-[6] ${className}`;
+  // under the widget toolbars (z-[4]) and the sticky edit bar (z-[5])
+  el.className = `pointer-events-none absolute z-[3] ${className}`;
   Object.assign(el.style, {
     left: `${box.left}px`,
     top: `${box.top}px`,
@@ -70,6 +71,9 @@ function overlay(frame: HTMLElement, box: Box, className: string): HTMLElement {
   frame.appendChild(el);
   return el;
 }
+
+const nextFrame = (run: () => void) =>
+  typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 16);
 
 const canAnimate = () =>
   motionEnabled() && typeof HTMLElement !== 'undefined' && 'animate' in HTMLElement.prototype;
@@ -104,7 +108,12 @@ export function useGridMotion(
       boxes.set(el.dataset.widget!, box);
       if (el.dataset.widget === removing) ghost = { box, node: el.cloneNode(true) as HTMLElement };
     }
-    snapshot.current = { boxes, focus, ghost };
+    const shot = { boxes, focus, ghost };
+    snapshot.current = shot;
+    // A change that did not alter the layout never plays: the measurement is only good for the next commit.
+    nextFrame(() => {
+      if (snapshot.current === shot) snapshot.current = null;
+    });
   };
 
   useLayoutEffect(() => {

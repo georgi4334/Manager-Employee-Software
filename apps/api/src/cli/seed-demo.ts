@@ -5,10 +5,13 @@ import { AppException } from '../common/errors/app-exception.js';
 import { parseEnv } from '../config/env.js';
 import { DemoSeedService } from '../modules/tenants/demo-seed.service.js';
 
-const USAGE = 'Usage: pnpm --filter @intime/api demo:seed --workspace acme (development only)';
+const USAGE =
+  'Usage: pnpm --filter @intime/api demo:seed --workspace acme [--allow-remote] (development only, local database)';
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { workspace: { type: 'string' } } });
+  const { values } = parseArgs({
+    options: { workspace: { type: 'string' }, 'allow-remote': { type: 'boolean' } },
+  });
   if (!values.workspace) {
     console.error(USAGE);
     process.exitCode = 2;
@@ -17,7 +20,9 @@ async function main(): Promise<void> {
   parseEnv(process.env);
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   try {
-    const result = await app.get(DemoSeedService).seed(values.workspace);
+    const result = await app.get(DemoSeedService).seed(values.workspace, {
+      allowRemote: values['allow-remote'] === true,
+    });
     console.log(`Demo data added to ${values.workspace}:`);
     console.table(result);
   } finally {

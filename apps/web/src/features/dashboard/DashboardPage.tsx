@@ -32,8 +32,10 @@ interface Draft {
 
 /** The last removal, kept so it can be undone until the next one, Save or Cancel. */
 interface Removed {
-  draft: Draft;
   id: DashboardWidget;
+  /** Where it was and how wide, so Undo puts it back into the layout as it is now (later edits stay). */
+  index: number;
+  span: DashboardSpan;
   stamp: number;
 }
 
@@ -100,8 +102,9 @@ export function DashboardPage() {
   const removeAt = (index: number) => {
     capture(null, ids[index]);
     setRemoved({
-      draft: { widgets: ids, spans },
       id: ids[index]!,
+      index,
+      span: spans[index] ?? WIDGET_DEFAULT_SPAN[ids[index]!],
       stamp: (removed?.stamp ?? 0) + 1,
     });
     setDraft({
@@ -111,13 +114,20 @@ export function DashboardPage() {
   };
   const undoRemove = () => {
     if (!removed) return;
-    capture(removed.id);
-    setDraft(removed.draft);
     setRemoved(null);
+    // added back meanwhile: nothing to restore
+    if (ids.includes(removed.id)) return;
+    const at = Math.min(removed.index, ids.length);
+    capture(removed.id);
+    setDraft({
+      widgets: [...ids.slice(0, at), removed.id, ...ids.slice(at)],
+      spans: [...spans.slice(0, at), removed.span, ...spans.slice(at)],
+    });
     focusAfter.current = { id: removed.id, first: false };
   };
   const addWidget = (id: DashboardWidget) => {
     setPicking(false);
+    if (removed?.id === id) setRemoved(null);
     focusAfter.current = { id, first: true };
     capture(id);
     setDraft({ widgets: [...ids, id], spans: [...spans, WIDGET_DEFAULT_SPAN[id]] });

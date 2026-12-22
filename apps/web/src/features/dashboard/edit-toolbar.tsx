@@ -247,7 +247,6 @@ function MovePad({
         variant="ghost"
         size="icon"
         aria-label={t('moveMenu', { name })}
-        aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? padId : undefined}
         onClick={() => setOpen((value) => !value)}
@@ -325,7 +324,8 @@ export function WidgetToolbar({
   return (
     <div
       data-toolbar={id}
-      className="glass flex min-w-0 flex-nowrap items-center gap-0.5 rounded-lg py-0.5 pl-2.5 pr-0.5"
+      // its own layer above the cards (glass makes every card one), and above everything while a menu is open
+      className="glass relative z-[4] flex min-w-0 flex-nowrap items-center gap-0.5 rounded-lg py-0.5 pl-2.5 pr-0.5 has-[[aria-expanded=true]]:z-[7]"
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="ml-1.5 min-w-0 flex-1 truncate text-sm font-medium">{name}</span>

@@ -15,7 +15,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - Local DB: `docker compose up -d`; copy `apps/api/.env.example` to `apps/api/.env`; `pnpm --filter @intime/api db:deploy` applies migrations.
 - `pnpm dev` at the root builds `@intime/contracts`, keeps it rebuilding (`tsc --watch`) and runs both apps (`apps/web` Vite on :5173, `apps/api` Nest watch on :3000, docs at `/api/docs`); a stale contracts `dist` otherwise shows up as a missing export in the browser.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test` (API database tests `test/*.int.test.ts` run one file at a time when `TEST_DATABASE_URL` is set; CI always sets it).
-- Demo data (development only, refused in production): `pnpm --filter @intime/api build && pnpm --filter @intime/api demo:seed --workspace <slug>` (`DemoSeedService` in `modules/tenants`) fills the last 13 weeks and the next two relative to today through `TenantDb`; it skips what exists, so reruns add nothing twice. It neither notifies nor audits.
+- Demo data (development only: needs `NODE_ENV=development` set explicitly and a local database, else refused by `demoSeedRefusal`; `--allow-remote` for a hosted test database, never production): `pnpm --filter @intime/api build && pnpm --filter @intime/api demo:seed --workspace <slug>` (`DemoSeedService` in `modules/tenants`) fills the last 13 weeks and the next two relative to today through `TenantDb`; it skips what exists, so reruns add nothing twice. It neither notifies nor audits.
 - Schema change: edit `apps/api/prisma/schema.prisma`, then `pnpm --filter @intime/api db:migrate -- --name <what>`; commit the migration.
 
 ## Workflow

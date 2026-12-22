@@ -17,6 +17,7 @@ import { AppException } from '../../common/errors/app-exception.js';
 import { SystemPrismaService } from '../../infrastructure/prisma/system-prisma.service.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
+import { demoSeedRefusal } from './demo-seed.guard.js';
 
 /**
  * Developer tool (command line, never in production): fills a workspace with believable activity so the dashboard
@@ -119,9 +120,16 @@ export class DemoSeedService {
     private readonly db: TenantDb,
   ) {}
 
-  async seed(workspace: string): Promise<DemoSeedResult> {
-    if (process.env.NODE_ENV === 'production') {
-      throw new AppException('FORBIDDEN', { message: 'Demo data is never written in production' });
+  async seed(workspace: string, options: { allowRemote?: boolean } = {}): Promise<DemoSeedResult> {
+    const refusal = demoSeedRefusal(process.env, options.allowRemote);
+    if (refusal) {
+      throw new AppException('FORBIDDEN', {
+        message:
+          refusal === 'not_development'
+            ? 'Demo data needs NODE_ENV=development (set explicitly); it is never written in production'
+            : 'Demo data is only written to a local database; pass --allow-remote if this really is a test database',
+        params: { reason: refusal },
+      });
     }
     const slug = workspaceSlugSchema.safeParse(workspace);
     if (!slug.success)

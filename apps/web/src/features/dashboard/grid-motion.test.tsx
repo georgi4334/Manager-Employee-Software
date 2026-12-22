@@ -61,6 +61,8 @@ function Grid({
 }: {
   onReady: (api: {
     change: (next: Item[], focus: string | null, removing?: string) => void;
+    /** A layout change without a measurement first. */
+    set?: (next: Item[]) => void;
   }) => void;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -72,6 +74,7 @@ function Grid({
       capture(focus, removing);
       setItems(next);
     },
+    set: setItems,
   });
   return (
     <div ref={frame}>
@@ -183,6 +186,24 @@ describe('useGridMotion', () => {
     expect(ghost.el.textContent).toBe('b');
     expect(on('d')[0]!.frames[0]).toEqual({ opacity: 0, transform: 'scale(0.96)' });
     expect(on('c')[0]!.frames[0]!.transform).toBe('translate(100px, 0px)');
+  });
+
+  it('a measurement that no change used is dropped, so it never plays later', async () => {
+    let api!: {
+      change: (next: Item[], focus: string | null) => void;
+      set?: (next: Item[]) => void;
+    };
+    render(<Grid onReady={(x) => (api = x)} />);
+    // choosing the width a card already has: measured, nothing changes
+    act(() => api.change(START, 'a'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 40)));
+    // a later change that skipped capture (e.g. leaving edit mode) must not replay the old one
+    const next = [START[1]!, START[0]!, START[2]!];
+    act(() => {
+      current = next;
+      api.set!(next);
+    });
+    expect(calls).toHaveLength(0);
   });
 
   it('does nothing with reduced motion', () => {

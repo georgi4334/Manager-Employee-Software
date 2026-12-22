@@ -74,6 +74,8 @@ describe('dashboard', () => {
     )[0]!;
     expect(item).toHaveClass('min-w-0', 'grid-cols-[minmax(0,1fr)]');
     expect(item.firstElementChild).toHaveClass('min-w-0', 'grid-cols-[minmax(0,1fr)]');
+    // let the goals request answer here: a late one would be counted against the next test
+    expect(await screen.findByText('No open goals.')).toBeInTheDocument();
   });
 
   it('shows only the widgets the person may use, and no editing without the right', async () => {
@@ -418,6 +420,44 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
       expect(state.puts).toEqual([{ widgets: ['roles', 'notifications'], spans: [1, 2] }]),
     );
     expect(screen.queryByText(/Nothing is saved until/)).not.toBeInTheDocument();
+  });
+
+  it('undo puts the widget back into the layout as it is now, keeping later moves', async () => {
+    restore = wideScreen();
+    const state = dashboard({
+      widgets: ['roles', 'organization', 'notifications'],
+      spans: [1, 3, 2],
+      canEdit: true,
+    });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    await user.click(button('Remove Organization'));
+    // a move after the removal: Notifications goes up next to Roles... then left of it
+    await user.click(await arrow(user, 'Latest notifications', 'left'));
+    await user.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([
+        { widgets: ['notifications', 'organization', 'roles'], spans: [2, 3, 1] },
+      ]),
+    );
+  });
+
+  it('adding the removed widget again ends the undo, so it is never there twice', async () => {
+    restore = wideScreen();
+    const state = dashboard({ widgets: ['roles', 'organization'], spans: [1, 1], canEdit: true });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    await user.click(button('Remove Organization'));
+    await user.click(button('Add widget'));
+    await user.click(screen.getByRole('button', { name: 'Add Organization' }));
+    expect(screen.queryByText(/Nothing is saved until/)).not.toBeInTheDocument();
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([{ widgets: ['roles', 'organization'], spans: [1, 1] }]),
+    );
   });
 
   it('adds from a grouped, searchable picker and lands on the new widget', async () => {
