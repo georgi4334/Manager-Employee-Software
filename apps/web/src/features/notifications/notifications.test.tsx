@@ -66,10 +66,10 @@ function serve(pages: (before: string | null) => NotificationList, unread = 0) {
 }
 
 describe('notification bell', () => {
-  it('shows no badge when nothing is unread, but still links to the inbox', async () => {
+  it('shows no badge when nothing is unread, and is a closed drop-down button', async () => {
     await renderApp('/');
-    const bell = screen.getByRole('link', { name: 'Notifications, 0 unread' });
-    expect(bell).toHaveAttribute('href', '/notifications');
+    const bell = screen.getByRole('button', { name: 'Notifications, 0 unread' });
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
     expect(within(bell).queryByText(/\d/)).not.toBeInTheDocument();
   });
 
@@ -85,7 +85,7 @@ describe('notification bell', () => {
       ),
     );
     await renderApp('/');
-    const bell = await screen.findByRole('link', { name: `Notifications, ${count} unread` });
+    const bell = await screen.findByRole('button', { name: `Notifications, ${count} unread` });
     expect(within(bell).getByText(text)).toBeInTheDocument();
   });
 
@@ -99,7 +99,7 @@ describe('notification bell', () => {
     );
     await renderApp('/');
     await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(screen.getByRole('link', { name: 'Notifications, 0 unread' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Notifications, 0 unread' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(calls).toBe(1);
   });
@@ -123,7 +123,7 @@ describe('notification bell', () => {
       http.get(`${API}/notifications/unread-count`, () => HttpResponse.json({ unreadCount: 2 })),
     );
     await renderApp('/');
-    expect(await screen.findByRole('link', { name: label })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: label })).toBeInTheDocument();
   });
 
   it('does not exist on the sign-in pages', async () => {
@@ -133,7 +133,110 @@ describe('notification bell', () => {
       http.get(`${API}/auth/providers`, () => HttpResponse.json({ google: false })),
     );
     await renderApp('/login');
-    expect(screen.queryByRole('link', { name: /Notifications/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Notifications/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('notification drop-down', () => {
+  const openPanel = async (count = 0) => {
+    const user = userEvent.setup();
+    const bell = await screen.findByRole('button', { name: `Notifications, ${count} unread` });
+    await user.click(bell);
+    return { user, bell, panel: await screen.findByRole('dialog', { name: 'Notifications' }) };
+  };
+
+  it('lists the latest notifications with mark all, settings and the full list', async () => {
+    serve(() => list([item(2), item(1, { readAt: '2026-10-21T10:00:00.000Z' })]), 1);
+    await renderApp('/');
+    const { bell, panel } = await openPanel(1);
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    // the header rises above the phone bottom bar while the panel is open
+    const header = screen.getByRole('banner');
+    expect(panel).toHaveAttribute('data-bell-panel');
+    expect(header).toHaveClass('has-[[data-bell-panel]]:z-40');
+    expect(header.matches(':has([data-bell-panel])')).toBe(true);
+    const p = within(panel);
+    expect(await p.findAllByRole('listitem')).toHaveLength(2);
+    expect(p.getByText('1 unread')).toBeInTheDocument();
+    expect(p.getByRole('button', { name: 'Mark all as read' })).toBeEnabled();
+    expect(p.getByRole('link', { name: 'Notification settings' })).toHaveAttribute(
+      'href',
+      '/notifications/settings',
+    );
+    expect(p.getByRole('link', { name: 'See all notifications' })).toHaveAttribute(
+      'href',
+      '/notifications',
+    );
+    expect(p.getAllByRole('button', { name: 'Mark as read' })).toHaveLength(1);
+  });
+
+  it('closes with Escape and gives focus back to the bell', async () => {
+    serve(() => list([]));
+    await renderApp('/');
+    const { user, bell } = await openPanel();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bell).toHaveFocus();
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes on a click outside and when a link is followed', async () => {
+    serve(() => list([]));
+    await renderApp('/');
+    const { user, panel } = await openPanel();
+    await user.click(screen.getByRole('main'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const again = await openPanel();
+    expect(panel).not.toBeInTheDocument();
+    await again.user.click(
+      within(again.panel).getByRole('link', { name: 'Notification settings' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('shows the empty state with "Mark all as read" disabled', async () => {
+    serve(() => list([]));
+    await renderApp('/');
+    const { panel } = await openPanel();
+    expect(await within(panel).findByText('You have no notifications yet.')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Mark all as read' })).toBeDisabled();
+  });
+
+  it('says when the list cannot be loaded and can retry', async () => {
+    server.use(http.get(`${API}/notifications`, () => errorResponse('SERVICE_UNAVAILABLE', 503)));
+    await renderApp('/');
+    const { panel } = await openPanel();
+    expect(await within(panel).findByRole('alert')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('marks one as read without leaving the page and keeps the panel open', async () => {
+    const requests = serve(() => list([item(1)]), 1);
+    const { router } = await renderApp('/');
+    const { user, panel } = await openPanel(1);
+    await user.click(await within(panel).findByRole('button', { name: 'Mark as read' }));
+    await waitFor(() => expect(requests.map((r) => r.path)).toContain(`read:${uuid(1)}`));
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+  });
+
+  it('marks all as read from the panel', async () => {
+    const requests = serve(() => list([item(1)]), 1);
+    await renderApp('/');
+    const { user, panel } = await openPanel(1);
+    await user.click(within(panel).getByRole('button', { name: 'Mark all as read' }));
+    await waitFor(() => expect(requests.map((r) => r.path)).toContain('read-all'));
+  });
+
+  it('opening a notification marks it read, follows its link and closes the panel', async () => {
+    const requests = serve(() => list([item(1, { link: '/notifications/settings' })]), 1);
+    const { router } = await renderApp('/');
+    const { user, panel } = await openPanel(1);
+    await user.click(await within(panel).findByText('Your roles were changed'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/notifications/settings'));
+    expect(requests.map((r) => r.path)).toContain(`read:${uuid(1)}`);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
 
@@ -203,12 +306,12 @@ describe('notifications page', () => {
   });
 
   it('follows the notification’s link inside the app', async () => {
-    serve(() => list([item(1, { link: '/leave' })]));
+    serve(() => list([item(1, { link: '/notifications/settings' })]));
     const { router } = await renderApp('/notifications');
     await userEvent
       .setup()
       .click(await screen.findByRole('button', { name: /Your roles were changed/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/leave'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/notifications/settings'));
   });
 
   it.each(['https://evil.example/phish', '//evil.example', 'javascript:alert(1)'])(
@@ -246,7 +349,7 @@ describe('notifications page', () => {
     );
     expect(requests).toEqual(['read-all']);
     expect(
-      await screen.findByRole('link', { name: 'Notifications, 0 unread' }),
+      await screen.findByRole('button', { name: 'Notifications, 0 unread' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Unread')).not.toBeInTheDocument();
   });
@@ -353,6 +456,7 @@ const SAMPLES: Record<NotificationType, Record<string, unknown>> = {
   'calendar.changed': { eventId: uuid(9), date: '2026-11-02', action: 'updated' },
   'feedback.received': { feedbackId: uuid(9) },
   'checklist.assigned': { checklistId: uuid(9), count: 2 },
+  'checklist.due': { checklistId: uuid(9), date: '2026-11-02' },
   'review.cycle_opened': { cycleId: uuid(9) },
   'review.released': { reviewId: uuid(9) },
   'one_on_one.changed': { meetingId: uuid(9), date: '2026-11-02', action: 'rescheduled' },

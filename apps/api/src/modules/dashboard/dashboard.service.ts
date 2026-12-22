@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   DEFAULT_DASHBOARD,
-  normalizeLayout,
+  normalizeDashboard,
   type DashboardLayout,
   type DashboardLayoutRequest,
 } from '@intime/contracts';
@@ -24,16 +24,16 @@ export class DashboardService {
 
   update(actor: RequestAuth, body: DashboardLayoutRequest): Promise<DashboardLayout> {
     return this.db.tx(async (tx) => {
-      const widgets = normalizeLayout(body.widgets);
+      const { widgets, spans } = normalizeDashboard(body.widgets, body.spans);
+      const data = { widgets, widgetSpans: spans };
       const current = await tx.dashboardLayout.findFirst({ select: { id: true } });
-      if (current)
-        await tx.dashboardLayout.update({ where: { id: current.id }, data: { widgets } });
-      else await tx.dashboardLayout.create({ data: { widgets } });
+      if (current) await tx.dashboardLayout.update({ where: { id: current.id }, data });
+      else await tx.dashboardLayout.create({ data });
       await this.audit.record(tx, {
         actorUserId: actor.userId,
         action: 'dashboard.updated',
         entity: 'dashboard_layout',
-        after: { widgets },
+        after: { widgets, spans },
       });
       return this.read(tx, actor);
     });
@@ -54,9 +54,13 @@ export class DashboardService {
   }
 
   private async read(tx: TenantTx, actor: RequestAuth): Promise<DashboardLayout> {
-    const row = await tx.dashboardLayout.findFirst({ select: { widgets: true } });
+    const row = await tx.dashboardLayout.findFirst({
+      select: { widgets: true, widgetSpans: true },
+    });
     return {
-      widgets: row ? normalizeLayout(row.widgets) : [...DEFAULT_DASHBOARD],
+      ...(row
+        ? normalizeDashboard(row.widgets, row.widgetSpans)
+        : normalizeDashboard(DEFAULT_DASHBOARD)),
       isDefault: !row,
       canEdit: Boolean(actor.permissions['admin.tenant.settings']),
     };

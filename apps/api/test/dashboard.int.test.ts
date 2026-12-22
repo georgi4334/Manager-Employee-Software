@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   DEFAULT_DASHBOARD,
+  WIDGET_DEFAULT_SPAN,
   apiErrorBodySchema,
   dashboardLayoutSchema,
   type DashboardLayout,
@@ -17,6 +18,7 @@ import { httpWorkspaceHelpers, type Member, type Workspace } from './support/htt
 const urls = testDbUrls();
 const api = '/api/v1';
 const errorBody = (res: { body: unknown }) => apiErrorBodySchema.parse(res.body).error;
+const defaultSpans = DEFAULT_DASHBOARD.map((id) => WIDGET_DEFAULT_SPAN[id]);
 
 describe.skipIf(!urls)('dashboard layout over HTTP (real database)', () => {
   const env = testEnv({
@@ -74,10 +76,16 @@ describe.skipIf(!urls)('dashboard layout over HTTP (real database)', () => {
 
   it('starts with the default layout for everybody; only the administrator may edit', async () => {
     const admin = await read(acme.admin);
-    expect(admin).toEqual({ widgets: [...DEFAULT_DASHBOARD], isDefault: true, canEdit: true });
+    expect(admin).toEqual({
+      widgets: [...DEFAULT_DASHBOARD],
+      spans: defaultSpans,
+      isDefault: true,
+      canEdit: true,
+    });
     for (const who of [hr, mia, dan]) {
       expect(await read(who)).toEqual({
         widgets: [...DEFAULT_DASHBOARD],
+        spans: defaultSpans,
         isDefault: true,
         canEdit: false,
       });
@@ -89,6 +97,8 @@ describe.skipIf(!urls)('dashboard layout over HTTP (real database)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(dashboardLayoutSchema.parse(res.body)).toEqual({
       widgets: ['tasks', 'stat_hours', 'analytics'],
+      // without spans every widget gets its default width
+      spans: [1, 1, 2],
       isDefault: false,
       canEdit: true,
     });
@@ -97,6 +107,59 @@ describe.skipIf(!urls)('dashboard layout over HTTP (real database)', () => {
     expect(again.status).toBe(200);
     expect((await read(mia)).widgets).toEqual(['analytics', 'tasks']);
     expect(await system.dashboardLayout.count({ where: { tenantId: acme.tenantId } })).toBe(1);
+  });
+
+  it('stores a width per widget and moves it with the widget', async () => {
+    const res = await acme.admin.agent
+      .put(`${api}/dashboard/layout`)
+      .send({ widgets: ['tasks', 'analytics', 'roles', 'goals'], spans: [4, 1, 2, 3] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await read(dan)).toMatchObject({
+      widgets: ['tasks', 'analytics', 'roles', 'goals'],
+      spans: [4, 1, 2, 3],
+    });
+    const row = await system.dashboardLayout.findUniqueOrThrow({
+      where: { tenantId: acme.tenantId },
+    });
+    expect(row.widgetSpans).toEqual([4, 1, 2, 3]);
+  });
+
+  it.each([
+    ['fewer widths than widgets', { widgets: ['tasks', 'roles'], spans: [1] }],
+    ['a width of 5', { widgets: ['tasks'], spans: [5] }],
+    ['a width of 0', { widgets: ['tasks'], spans: [0] }],
+    ['a width as text', { widgets: ['tasks'], spans: ['2'] }],
+  ])('refuses %s', async (_name, body) => {
+    const before = await read(acme.admin);
+    const res = await acme.admin.agent.put(`${api}/dashboard/layout`).send(body);
+    expect(res.status).toBe(400);
+    expect(errorBody(res).code).toBe('VALIDATION_FAILED');
+    expect(await read(acme.admin)).toEqual(before);
+  });
+
+  it('a layout stored by the previous release (no widths) reads with default widths', async () => {
+    await system.dashboardLayout.update({
+      where: { tenantId: acme.tenantId },
+      data: { widgets: ['time', 'tasks'], widgetSpans: [] },
+    });
+    expect(await read(dan)).toMatchObject({ widgets: ['time', 'tasks'], spans: [2, 1] });
+    // and one whose lists drifted apart keeps the widths it has
+    await system.dashboardLayout.update({
+      where: { tenantId: acme.tenantId },
+      data: { widgets: ['time', 'tasks', 'roles'], widgetSpans: [3] },
+    });
+    expect((await read(dan)).spans).toEqual([3, 1, 1]);
+  });
+
+  it('the database refuses widths outside 1 to 4', async () => {
+    for (const widgetSpans of [[5], [0], [1, 2, -1]]) {
+      await expect(
+        system.dashboardLayout.update({
+          where: { tenantId: acme.tenantId },
+          data: { widgetSpans },
+        }),
+      ).rejects.toThrow();
+    }
   });
 
   it('an empty dashboard is allowed', async () => {
@@ -160,7 +223,7 @@ describe.skipIf(!urls)('dashboard layout over HTTP (real database)', () => {
       where: { tenantId: acme.tenantId, action: 'dashboard.updated' },
       orderBy: { createdAt: 'desc' },
     });
-    expect(updated?.after).toEqual({ widgets: ['roles', 'employees'] });
+    expect(updated?.after).toEqual({ widgets: ['roles', 'employees'], spans: [1, 1] });
     expect(updated?.actorUserId).toBe(acme.admin.id);
 
     const reset = await acme.admin.agent.delete(`${api}/dashboard/layout`);

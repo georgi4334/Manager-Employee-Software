@@ -23,14 +23,14 @@ describe('notification toast', () => {
   it('stays quiet on the first answer, however many are unread', async () => {
     unreadServer(5);
     await renderApp('/');
-    await screen.findByRole('link', { name: 'Notifications, 5 unread' });
+    await screen.findByRole('button', { name: 'Notifications, 5 unread' });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('appears when new notifications arrive and says how many', async () => {
     const state = unreadServer(1);
     const { client } = await renderApp('/');
-    await screen.findByRole('link', { name: 'Notifications, 1 unread' });
+    await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     state.count = 2;
     await refetch(client);
     expect(await screen.findByRole('status')).toHaveTextContent('You have a new notification');
@@ -44,7 +44,7 @@ describe('notification toast', () => {
   it('can be dismissed and links to the inbox', async () => {
     const state = unreadServer(0);
     const { client, router } = await renderApp('/');
-    await screen.findByRole('link', { name: 'Notifications, 0 unread' });
+    await screen.findByRole('button', { name: 'Notifications, 0 unread' });
     state.count = 1;
     await refetch(client);
     const user = userEvent.setup();
@@ -63,17 +63,17 @@ describe('notification toast', () => {
     const { client } = await renderApp('/notifications');
     state.count = 3;
     await refetch(client);
-    await screen.findByRole('link', { name: 'Notifications, 3 unread' });
+    await screen.findByRole('button', { name: 'Notifications, 3 unread' });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('does not announce a smaller count', async () => {
     const state = unreadServer(4);
     const { client } = await renderApp('/');
-    await screen.findByRole('link', { name: 'Notifications, 4 unread' });
+    await screen.findByRole('button', { name: 'Notifications, 4 unread' });
     state.count = 1;
     await refetch(client);
-    await screen.findByRole('link', { name: 'Notifications, 1 unread' });
+    await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

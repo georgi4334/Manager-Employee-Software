@@ -1,9 +1,11 @@
+import type { DashboardSpan } from '@intime/contracts';
 import { ArrowRight, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from '@/shared/lib/cn';
 import { CountUp } from '@/shared/ui/count-up';
+import { useWidgetSpan } from './grid';
 
 export type Tone = 'primary' | 'info' | 'success' | 'warning';
 
@@ -37,13 +39,25 @@ interface StatCardProps {
   value: ReactNode;
   note?: ReactNode;
   trend?: number[];
+  /** Extra content under the figure (a small chart, its words); it replaces `trend` and sits at the bottom. */
+  chart?: ReactNode;
   /** Without a link the card is a plain figure. */
   to?: string;
 }
 
-/** A coloured figure card: icon tile, value, a short note and an optional trend line. */
-export function StatCard({ title, icon: Icon, tone, value, note, trend, to }: StatCardProps) {
+/** A coloured figure card: icon tile, value, a short note and an optional trend line or small chart. */
+export function StatCard({
+  title,
+  icon: Icon,
+  tone,
+  value,
+  note,
+  trend,
+  chart,
+  to,
+}: StatCardProps) {
   const style = TONES[tone];
+  const id = useId();
   const className = cn(
     'flex min-h-40 flex-col gap-3 rounded-xl glass bg-gradient-to-br to-transparent p-4',
     to && 'glass-hover transition-transform active:scale-[0.99]',
@@ -56,24 +70,42 @@ export function StatCard({ title, icon: Icon, tone, value, note, trend, to }: St
           <Icon className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-sm font-medium">{title}</h2>
-          <p className="text-2xl font-semibold leading-tight">
+          <h2 id={`${id}-t`} className="text-sm font-medium">
+            {title}
+          </h2>
+          <p id={`${id}-v`} className="text-2xl font-semibold leading-tight">
             <CountUp value={value} />
           </p>
-          {note && <p className="text-xs text-muted-foreground">{note}</p>}
+          {note && (
+            <p id={`${id}-n`} className="text-xs text-muted-foreground">
+              {note}
+            </p>
+          )}
         </div>
       </div>
-      {trend && trend.length > 1 && (
-        <Sparkline
-          key={trend.join(',')}
-          values={trend}
-          className={cn('motion-grow-y mt-auto h-8', style.line)}
-        />
+      {chart ? (
+        <div className="mt-auto space-y-2">{chart}</div>
+      ) : (
+        trend &&
+        trend.length > 1 && (
+          <Sparkline
+            key={trend.join(',')}
+            values={trend}
+            className={cn('motion-grow-y mt-auto h-8', style.line)}
+          />
+        )
       )}
     </>
   );
   return to ? (
-    <Link to={to} className={className}>
+    // with a chart inside, the link is named by its figure only; the chart's words stay readable in the card
+    <Link
+      to={to}
+      className={className}
+      aria-labelledby={
+        chart ? [`${id}-t`, `${id}-v`, note && `${id}-n`].filter(Boolean).join(' ') : undefined
+      }
+    >
       {content}
     </Link>
   ) : (
@@ -142,9 +174,16 @@ export function WidgetCard({ title, icon: Icon, to, linkText, children }: Widget
   );
 }
 
-/** Rows of a list card. */
+const ROW_COLUMNS: Record<DashboardSpan, string> = {
+  1: 'divide-y divide-border',
+  2: 'grid grid-cols-2 gap-x-6 [&>li]:border-b [&>li]:border-border',
+  3: 'grid grid-cols-3 gap-x-6 [&>li]:border-b [&>li]:border-border',
+  4: 'grid grid-cols-3 gap-x-6 [&>li]:border-b [&>li]:border-border',
+};
+
+/** Rows of a list card; a wider widget lays them out in two or three columns (docs/adr/0044-dashboard-grid.md). */
 export function Rows({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-border">{children}</ul>;
+  return <ul className={ROW_COLUMNS[useWidgetSpan()]}>{children}</ul>;
 }
 
 export function Row({
@@ -167,21 +206,19 @@ export function Row({
   );
 }
 
-export function Pill({
-  children,
-  tone = 'muted',
-}: {
-  children: ReactNode;
-  tone?: 'muted' | 'accent';
-}) {
+export type PillTone = 'muted' | 'accent' | 'warning' | 'danger';
+/** Status tones are the solid token pairs (4.5:1 in light and dark); the word inside carries the meaning. */
+const PILL_TONE: Record<PillTone, string> = {
+  muted: 'bg-secondary text-secondary-foreground',
+  accent: 'bg-accent text-accent-foreground',
+  warning: 'bg-warning text-warning-foreground',
+  danger: 'bg-danger text-danger-foreground',
+};
+
+export function Pill({ children, tone = 'muted' }: { children: ReactNode; tone?: PillTone }) {
   return (
     <span
-      className={cn(
-        'inline-block rounded-full px-2 py-0.5 text-xs font-medium',
-        tone === 'accent'
-          ? 'bg-accent text-accent-foreground'
-          : 'bg-secondary text-secondary-foreground',
-      )}
+      className={cn('inline-block rounded-full px-2 py-0.5 text-xs font-medium', PILL_TONE[tone])}
     >
       {children}
     </span>

@@ -131,7 +131,8 @@ describe('navigation by permission', () => {
         'Skills',
         'Reviews',
         ...(role === 'employee' ? [] : ['Analytics']),
-        ...(role === 'hr' || role === 'admin' ? ['Roles', 'Data retention'] : []),
+        ...(role === 'hr' || role === 'admin' ? ['Roles', 'Data retention', 'Audit log'] : []),
+        ...(role === 'admin' ? ['Workspace'] : []),
       ]);
     },
   );
@@ -224,7 +225,9 @@ describe('who is signed in', () => {
   it('shows the role names next to the workspace', async () => {
     server.use(...signedInHandlers(userWithRole('admin')));
     await renderApp('/');
-    expect((await openAccountMenu()).getByText('Acme GmbH · Admin')).toBeInTheDocument();
+    const drawer = await openAccountMenu();
+    expect(drawer.getByText('Acme GmbH')).toBeInTheDocument();
+    expect(drawer.getByRole('list', { name: 'Your roles' })).toHaveTextContent('Admin');
   });
 
   it.each([

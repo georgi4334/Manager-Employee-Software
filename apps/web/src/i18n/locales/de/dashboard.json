@@ -3,16 +3,52 @@
   "intro": "Ihre Arbeit auf einen Blick.",
   "customize": "Anpassen",
   "editing": "Übersicht anordnen",
-  "editHint": "Widgets verschieben, entfernen oder hinzufügen. Alle im Arbeitsbereich sehen diese Anordnung; jede Person sieht nur die Widgets, auf die sie Zugriff hat.",
+  "editHint": "Widgets verschieben, in der Breite ändern, entfernen oder hinzufügen. Alle im Arbeitsbereich sehen diese Anordnung; jede Person sieht nur die Widgets, auf die sie Zugriff hat. Breiten gelten auf größeren Bildschirmen; Telefone zeigen ein Widget pro Zeile.",
   "save": "Anordnung speichern",
   "cancel": "Abbrechen",
   "reset": "Auf Standard zurücksetzen",
-  "addTitle": "Widgets hinzufügen",
+  "addTitle": "Widget hinzufügen",
+  "addWidget": "Widget hinzufügen",
+  "addTile": "Widget hinzufügen",
+  "available_one": "{{count}} verfügbar",
+  "available_other": "{{count}} verfügbar",
+  "pickerHint": "Es wird am Ende der Übersicht eingefügt. Danach können Sie es verschieben und die Breite ändern.",
+  "pickerSearch": "Widgets suchen",
+  "pickerNoMatch": "Kein Widget passt zu „{{query}}“.",
+  "pickerGroup": {
+    "figures": "Kennzahlen",
+    "charts": "Diagramme",
+    "cards": "Listen und Karten"
+  },
+  "pickerHidden": "für Sie ausgeblendet",
+  "removedNote": "Entfernt. Gespeichert wird erst mit „Anordnung speichern“.",
   "add": "{{name}} hinzufügen",
   "allAdded": "Alle Widgets sind bereits auf der Übersicht.",
-  "moveUp": "{{name}} nach oben",
-  "moveDown": "{{name}} nach unten",
+  "move": {
+    "left": "{{name}} nach links",
+    "up": "{{name}} nach oben",
+    "down": "{{name}} nach unten",
+    "right": "{{name}} nach rechts"
+  },
+  "widthOf": "Breite von {{name}}",
+  "span": {
+    "1": "Ein Viertel",
+    "2": "Halbe Breite",
+    "3": "Drei Viertel",
+    "4": "Volle Breite"
+  },
+  "spanShort": {
+    "1": "1/4",
+    "2": "1/2",
+    "3": "3/4",
+    "4": "4/4"
+  },
   "remove": "{{name}} entfernen",
+  "moveMenu": "{{name}} verschieben",
+  "widthCurrent": "Breite von {{name}}: {{width}}",
+  "moved": "{{name}}: Position {{position}} von {{count}}",
+  "undo": "Rückgängig",
+  "dismiss": "Schließen",
   "empty": "Hier gibt es noch nichts zu sehen.",
   "hiddenForYou": "Sie haben keinen Zugriff auf dieses Widget; Personen mit Zugriff sehen es.",
   "viewAll": "Alle anzeigen",
@@ -33,19 +69,70 @@
     "praise": "Lob",
     "constructive": "Konstruktiv"
   },
+  "partTitle": "{{label}}: {{value}} ({{percent}} %)",
+  "partValue": "{{value}} · {{percent}} %",
+  "percent": "{{percent}} %",
+  "labelCount": "{{label}}: {{count}}",
+  "lastWeeks_one": "Letzte Woche",
+  "lastWeeks_other": "Letzte {{count}} Wochen",
+  "nextDays_one": "Heute",
+  "nextDays_other": "Nächste {{count}} Tage",
+  "days_one": "{{formattedCount}} Tag",
+  "days_other": "{{formattedCount}} Tage",
+  "morePeople_one": "+{{count}} weitere Person",
+  "morePeople_other": "+{{count}} weitere Personen",
+  "moreRows_one": "+{{count}} weiterer",
+  "moreRows_other": "+{{count}} weitere",
+  "other": "Sonstige",
   "widgets": {
     "stat_presence": {
       "title": "Heute anwesend",
-      "note_one": "{{count}} im Urlaub",
-      "note_other": "{{count}} im Urlaub"
+      "of_one": "von {{total}} Person heute da",
+      "of_other": "von {{total}} Personen heute da",
+      "state": {
+        "working": "Arbeitet",
+        "done": "Feierabend",
+        "leave": "Abwesend",
+        "none": "Noch nicht da"
+      },
+      "workingNow": "Arbeitet gerade",
+      "more": "+{{count}}",
+      "modes": "Wo sie arbeiten",
+      "onLeave": "Abwesend: {{names}}"
     },
     "stat_approvals": {
       "title": "Offene Genehmigungen",
-      "note": "Abwesenheitsanträge warten auf Sie"
+      "note": "Abwesenheitsanträge warten auf Sie",
+      "none": "Nichts wartet auf Sie",
+      "soon_one": "{{count}} beginnt innerhalb einer Woche",
+      "soon_other": "{{count}} beginnen innerhalb einer Woche",
+      "oldest_one": "Der älteste wartet seit {{count}} Tag",
+      "oldest_other": "Der älteste wartet seit {{count}} Tagen",
+      "oldestToday": "Alle sind heute eingegangen",
+      "age": {
+        "fresh": "Wartet unter 2 Tage",
+        "waiting": "Wartet 2–5 Tage",
+        "late": "Wartet über 5 Tage"
+      },
+      "ageShort": {
+        "fresh": "< 2 T",
+        "waiting": "2–5 T",
+        "late": "> 5 T"
+      },
+      "ages": "Anträge nach Wartezeit",
+      "range": "{{from}} – {{to}}",
+      "days_one": "{{formatted}} Tag",
+      "days_other": "{{formatted}} Tage"
     },
     "stat_hours": {
       "title": "Meine Stunden diese Woche",
-      "note": "{{billable}} abrechenbar"
+      "share": "{{percent}} % abrechenbar",
+      "ofTarget": "{{logged}} von {{target}}",
+      "onPace": "Im Plan",
+      "behind": "{{expected}} bis jetzt erwartet",
+      "dayLine": "8 Std.",
+      "values": "Stunden pro Tag",
+      "notYet": "{{day}}: noch nicht"
     },
     "stat_workload": {
       "title": "Team-Auslastung",
@@ -54,7 +141,13 @@
         "balanced": "Gut verteilt",
         "busy": "Ausgelastet",
         "over": "Überlastet"
-      }
+      },
+      "over_one": "{{count}} überbucht",
+      "over_other": "{{count}} überbucht",
+      "free_one": "{{count}} mit freier Zeit",
+      "free_other": "{{count}} mit freier Zeit",
+      "plannedOf": "{{planned}} geplant von {{available}}",
+      "values": "Geplant pro Arbeitstag"
     },
     "stat_tasks": {
       "title": "Meine offenen Aufgaben",
@@ -86,16 +179,43 @@
     },
     "projects": {
       "title": "Aktive Projekte",
-      "empty": "Keine aktiven Projekte."
+      "empty": "Keine aktiven Projekte.",
+      "offTrack_one": "{{count}} gefährdet",
+      "offTrack_other": "{{count}} gefährdet",
+      "atRisk_one": "{{count}} mit Risiko",
+      "atRisk_other": "{{count}} mit Risiko",
+      "allOnTrack_one": "Im Plan",
+      "allOnTrack_other": "Alle {{count}} im Plan",
+      "ended": "Beendet am {{date}}",
+      "moreAttention_one": "+{{count}} weiteres braucht Aufmerksamkeit",
+      "moreAttention_other": "+{{count}} weitere brauchen Aufmerksamkeit",
+      "ofFirst": "Gezählt über die ersten {{count}} von {{total}} aktiven Projekten."
     },
     "tasks": {
       "title": "Meine Aufgaben",
       "empty": "Keine offenen Aufgaben.",
-      "due": "fällig {{date}}"
+      "due": "fällig {{date}}",
+      "open_one": "{{count}} offen",
+      "open_other": "{{count}} offen",
+      "overdue_one": "{{count}} überfällig",
+      "overdue_other": "{{count}} überfällig",
+      "nextDue": "Als Nächstes fällig",
+      "dueOverdue_one": "{{count}} Tag überfällig",
+      "dueOverdue_other": "{{count}} Tage überfällig",
+      "dueToday": "Heute fällig",
+      "dueTomorrow": "Morgen fällig"
     },
     "time": {
       "title": "Stunden diese Woche",
-      "total": "Gesamt: {{duration}}"
+      "total": "Gesamt: {{duration}}",
+      "billable": "Abrechenbar",
+      "notBillable": "Nicht abrechenbar",
+      "share": "({{percent}} % abrechenbar)",
+      "target": "8-Stunden-Tag",
+      "byProject": "Nach Projekt",
+      "noProjects": "Noch keine Projektstunden.",
+      "values": "Stunden pro Tag",
+      "day": "{{day}}: {{total}}, abrechenbar {{billable}}"
     },
     "capacity": {
       "title": "Auslastung pro Person",
@@ -130,7 +250,7 @@
     },
     "analytics": {
       "title": "Erfasste Stunden pro Woche",
-      "summary": "{{people}} Personen · {{days}} Urlaubstage in den letzten 8 Wochen"
+      "summary": "{{people}} Personen · {{days}} Urlaubstage in den letzten 12 Wochen"
     },
     "assistant": {
       "title": "Assistent",
@@ -162,11 +282,132 @@
     },
     "notifications": {
       "title": "Neueste Benachrichtigungen",
-      "empty": "Keine Benachrichtigungen."
+      "empty": "Keine Benachrichtigungen.",
+      "unread_one": "{{count}} ungelesen",
+      "unread_other": "{{count}} ungelesen",
+      "allRead": "Alles gelesen",
+      "markAllRead": "Alle als gelesen markieren",
+      "unreadItem": "Ungelesen",
+      "group": {
+        "today": "Heute",
+        "yesterday": "Gestern",
+        "earlier": "Früher"
+      },
+      "byArea": "Nach Bereich, letzte 14 Tage",
+      "area": {
+        "leave": "Abwesenheit",
+        "attendance": "Anwesenheit",
+        "time": "Zeit",
+        "timesheet": "Stundenzettel",
+        "task": "Aufgaben",
+        "project": "Projekte",
+        "calendar": "Kalender",
+        "goal": "Ziele",
+        "review": "Beurteilungen",
+        "feedback": "Feedback",
+        "one_on_one": "1:1-Gespräche",
+        "checklist": "Checklisten",
+        "account": "Konto",
+        "other": "Sonstige"
+      }
     },
     "waiting": {
       "title": "Wartet auf mich",
-      "empty": "Nichts wartet auf Sie."
+      "empty": "Nichts wartet auf Sie.",
+      "total_one": "Vorgang wartet",
+      "total_other": "Vorgänge warten",
+      "late_one": "{{count}} überfällig",
+      "late_other": "{{count}} überfällig"
+    },
+    "chart_hours_trend": {
+      "title": "Stundenverlauf",
+      "empty": "In diesem Zeitraum wurden keine Stunden erfasst.",
+      "lastWeek": "Diese Woche bisher",
+      "average": "Durchschnitt {{value}} pro Woche",
+      "week": "Woche vom {{date}}: {{value}}"
+    },
+    "chart_top_projects": {
+      "title": "Projekte mit den meisten Stunden",
+      "empty": "Keine Projektstunden in diesem Zeitraum.",
+      "share": "{{code}} · {{percent}} % aller Stunden"
+    },
+    "chart_budgets": {
+      "title": "Projektbudgets",
+      "period": "Projekte mit Stunden in den letzten 12 Monaten; Budget verbraucht durch alle bisher erfassten Stunden",
+      "empty": "Kein Projekt mit Budget hatte in den letzten 12 Monaten Stunden.",
+      "level": {
+        "ok": "Im Budget",
+        "warning": "Nahe am Budget",
+        "over": "Über dem Budget"
+      }
+    },
+    "chart_absence_types": {
+      "title": "Abwesenheit nach Art",
+      "empty": "Kein genehmigter Urlaub in diesem Zeitraum.",
+      "total": "{{days}} genehmigte Abwesenheit",
+      "perPerson": "{{days}} pro Person"
+    },
+    "chart_away": {
+      "title": "Wer ist abwesend",
+      "empty": "In diesem Zeitraum ist niemand abwesend.",
+      "today": "Heute",
+      "awayToday_one": "Person heute abwesend",
+      "awayToday_other": "Personen heute abwesend",
+      "until": "{{name}} bis {{date}}",
+      "range": "{{name}}: {{type}}, {{from}} – {{to}}",
+      "values": "Genehmigte Abwesenheiten in diesem Zeitraum"
+    },
+    "chart_departments": {
+      "title": "Personen nach Abteilung",
+      "empty": "Noch keine Abteilungen.",
+      "headcount_one": "{{formattedCount}} aktive Person",
+      "headcount_other": "{{formattedCount}} aktive Personen"
+    },
+    "chart_work_mode": {
+      "title": "Wo gearbeitet wird",
+      "empty": "Keine Anwesenheitseinträge in diesem Zeitraum.",
+      "records_one": "{{formattedCount}} Eintrag",
+      "records_other": "{{formattedCount}} Einträge",
+      "summary_one": "{{records}} Eintrag, {{hours}} gearbeitet",
+      "summary_other": "{{records}} Einträge, {{hours}} gearbeitet",
+      "recordsWord_one": "Eintrag",
+      "recordsWord_other": "Einträge"
+    },
+    "chart_workload_heatmap": {
+      "title": "Auslastung diese Woche",
+      "empty": "Niemand anzuzeigen.",
+      "days_one": "{{formattedCount}} Tag",
+      "days_other": "{{formattedCount}} Tage",
+      "cell": "{{name}}, {{day}}: {{status}}",
+      "values": "Auslastung pro Person und Tag"
+    },
+    "chart_task_flow": {
+      "title": "Aufgabenfluss",
+      "empty": "Noch keine Aufgaben.",
+      "open_one": "offene Aufgabe",
+      "open_other": "offene Aufgaben"
+    },
+    "chart_project_health": {
+      "title": "Projektstatus",
+      "empty": "Keine aktiven Projekte.",
+      "ofTotal": "Auf Basis der ersten {{shown}} von {{total}} aktiven Projekten.",
+      "attention": "Braucht Aufmerksamkeit"
+    },
+    "chart_goal_status": {
+      "title": "Ziele nach Status",
+      "empty": "Noch keine Ziele.",
+      "overdue_one": "{{count}} Ziel ist überfällig.",
+      "overdue_other": "{{count}} Ziele sind überfällig."
+    },
+    "chart_review_cycle": {
+      "title": "Beurteilungsrunde",
+      "none": "Es wurde noch keine Beurteilungsrunde eröffnet.",
+      "of": "{{done}} von {{total}}",
+      "status": {
+        "open": "Offen",
+        "calibration": "Kalibrierung",
+        "closed": "Abgeschlossen"
+      }
     }
   }
 }

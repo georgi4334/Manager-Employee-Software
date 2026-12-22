@@ -38,3 +38,4 @@ A + C was chosen: nothing is hidden, and the menu grows by a few short lines onl
   Reported (open reports for moderators). Each count reuses the request and cache of the section's own list, so a decision
   there updates the menu; only the open page asks. The number is decoration (`aria-hidden`); the link's name says
   "N waiting for you". Zero shows nothing; more than 99 shows "99+".
+- The order of the headed groups can be arranged per browser (ADR 0046).

@@ -44,3 +44,33 @@ export function formatList(items: readonly string[], language: string): string {
     items,
   );
 }
+
+const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['second', 60],
+  ['minute', 60],
+  ['hour', 24],
+  ['day', 7],
+  ['week', 4.35],
+  ['month', 12],
+  ['year', Infinity],
+];
+
+/** "2 hr ago", "vor 2 Std.", "преди 2 ч." in the largest fitting unit; "yesterday" for one day. Invalid dates yield "". */
+export function formatRelative(
+  value: Date | string | number,
+  language: string,
+  now: Date = new Date(),
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const format = new Intl.RelativeTimeFormat(intlLocale(language), {
+    numeric: 'auto',
+    style: 'short',
+  });
+  let amount = (date.getTime() - now.getTime()) / 1000;
+  for (const [unit, size] of RELATIVE_STEPS) {
+    if (Math.abs(amount) < size) return format.format(Math.round(amount), unit);
+    amount /= size;
+  }
+  return '';
+}

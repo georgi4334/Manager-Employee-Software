@@ -43,3 +43,9 @@ announces itself. It must stay fast on cheap phones, accessible, and testable.
 
 A new popup, drawer or menu uses `usePresence` and a `motion-*` class instead of `{open && …}`
 with nothing. Do not animate width, height, top or left.
+
+## Amendment (2026-12-22): measured layout changes
+
+- Where something must travel between two layouts (the dashboard grid while arranging, ADR 0044), the movement is
+  measured in JS and played with `element.animate` (FLIP). The rules stay: transform and opacity only, durations and
+  curves from the tokens, nothing with reduced motion. Everything else stays CSS.

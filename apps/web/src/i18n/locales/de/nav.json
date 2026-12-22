@@ -30,5 +30,16 @@
   "waiting_other": "{{count}} warten auf Sie",
   "inbox": "Wartet auf mich",
   "inboxShort": "Wartet",
-  "checklists": "Checklisten"
+  "checklists": "Checklisten",
+  "auditLog": "Protokoll",
+  "arrangeMenu": "Menü anordnen",
+  "arrangeDone": "Fertig",
+  "arranging": "Menü wird angeordnet",
+  "arrangingHint": "Verschieben Sie die Gruppen mit den Pfeilen neben ihren Namen.",
+  "resetMenuOrder": "Standard wiederherstellen",
+  "moveGroupUp": "{{group}} nach oben",
+  "moveGroupDown": "{{group}} nach unten",
+  "groupMoved": "{{group}} steht jetzt an Position {{position}} von {{count}}",
+  "menuOrderReset": "Das Menü hat wieder die Standardreihenfolge",
+  "workspace": "Arbeitsbereich"
 }

@@ -98,19 +98,26 @@ for (const variant of variants) {
         await settle(page, path);
         found.push(...(await scan(page, path)));
       }
-      // the profile drawer and its theme menu
+      // the profile drawer (sections, theme choice, compact menu switch)
       await settle(page, '/');
       await page.getByRole('button', { name: 'Profile and settings' }).click();
       found.push(...(await scan(page, '/ (profile drawer)')));
-      await page.getByRole('button', { name: /^Theme / }).click();
-      found.push(...(await scan(page, '/ (profile drawer, theme menu open)')));
-      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       // the dashboard while it is being arranged
       await settle(page, '/');
       await page.getByRole('button', { name: 'Customize' }).click();
       found.push(...(await scan(page, '/ (dashboard edit mode)')));
       await page.getByRole('button', { name: 'Cancel' }).click();
+      // the collapsed side menu (an icon rail) with an entry's tooltip; desktop only
+      if (variant.viewport.width >= 768) {
+        await page.getByRole('button', { name: 'Collapse menu' }).click();
+        await page
+          .getByRole('navigation', { name: 'Main navigation' })
+          .getByRole('link', { name: 'Leave', exact: true })
+          .hover();
+        found.push(...(await scan(page, '/ (side menu collapsed)')));
+        await page.getByRole('button', { name: 'Expand menu' }).click();
+      }
       // forms and panels that only exist after an action
       await settle(page, '/calendar?view=agenda');
       // an event's dialog: details, then the form inside it

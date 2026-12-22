@@ -30,6 +30,8 @@ export const SIGNED_IN = [
   '/assistant',
   '/assistant?tab=settings',
   '/retention',
+  '/audit-log',
+  '/settings/workspace',
   '/roles',
   '/roles/new',
   '/goals',

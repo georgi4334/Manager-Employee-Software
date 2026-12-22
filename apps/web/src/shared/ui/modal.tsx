@@ -76,7 +76,7 @@ export function Modal({ open, onClose, title, subtitle, children }: ModalProps) 
       <div
         aria-hidden="true"
         data-state={presence.state}
-        className="motion-fade absolute inset-0 bg-foreground/40"
+        className="motion-fade scrim absolute inset-0"
         onClick={onClose}
       />
       <div

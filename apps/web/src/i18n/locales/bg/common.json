@@ -29,6 +29,27 @@
   "close": "Затвори",
   "profile": "Профил",
   "themeTitle": "Тема",
+  "account": {
+    "sectionAccount": "Профил",
+    "sectionPreferences": "Предпочитания",
+    "sectionSettings": "Настройки",
+    "sectionWorkspace": "Работно пространство",
+    "roles": "Вашите роли",
+    "profileHint": "Вашите данни и копие от тях",
+    "notifications": "Известия",
+    "notificationsHint": "За какво научавате – в приложението и по имейл",
+    "assistant": "Асистент",
+    "assistantHint": "Вашият ключ, модел и съгласие",
+    "workspaceSettings": "Настройки на работното пространство",
+    "workspaceSettingsHint": "Име, часова зона, език и държава",
+    "leave": "Видове отпуски и правила",
+    "leaveHint": "Полагаеми дни, прехвърляне и празници",
+    "rolesHint": "Кой какво може да прави",
+    "retentionHint": "Кога бившите служители се анонимизират",
+    "auditLogHint": "Кой какво и кога е променил",
+    "compactMenu": "Компактно странично меню",
+    "compactMenuHint": "Само икони в страничното меню"
+  },
   "chooseDate": "Отваряне на календар",
   "chooseTime": "Отваряне на часовник",
   "today": "Днес",
@@ -47,5 +68,9 @@
     "late": "закъсняло",
     "next": "следващо",
     "upcoming": "предстоящо"
+  },
+  "sidebar": {
+    "collapse": "Свий менюто",
+    "expand": "Разгъни менюто"
   }
 }

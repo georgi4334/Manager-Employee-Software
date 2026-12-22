@@ -29,6 +29,27 @@
   "close": "Schließen",
   "profile": "Profil",
   "themeTitle": "Design",
+  "account": {
+    "sectionAccount": "Konto",
+    "sectionPreferences": "Darstellung",
+    "sectionSettings": "Einstellungen",
+    "sectionWorkspace": "Arbeitsbereich",
+    "roles": "Ihre Rollen",
+    "profileHint": "Ihre Angaben und eine Kopie Ihrer Daten",
+    "notifications": "Benachrichtigungen",
+    "notificationsHint": "Worüber Sie informiert werden, in der App und per E-Mail",
+    "assistant": "Assistent",
+    "assistantHint": "Ihr Schlüssel, Modell und Ihre Zustimmung",
+    "workspaceSettings": "Arbeitsbereich-Einstellungen",
+    "workspaceSettingsHint": "Name, Zeitzone, Sprache und Land",
+    "leave": "Abwesenheitsarten und Regeln",
+    "leaveHint": "Ansprüche, Übertrag und Feiertage",
+    "rolesHint": "Wer was tun darf",
+    "retentionHint": "Wann ehemalige Beschäftigte anonymisiert werden",
+    "auditLogHint": "Wer was wann geändert hat",
+    "compactMenu": "Kompaktes Seitenmenü",
+    "compactMenuHint": "Im Seitenmenü nur Symbole zeigen"
+  },
   "chooseDate": "Kalender öffnen",
   "chooseTime": "Uhr öffnen",
   "today": "Heute",
@@ -47,5 +68,9 @@
     "late": "verspätet",
     "next": "als Nächstes",
     "upcoming": "geplant"
+  },
+  "sidebar": {
+    "collapse": "Menü einklappen",
+    "expand": "Menü ausklappen"
   }
 }

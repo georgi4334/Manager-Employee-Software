@@ -29,6 +29,27 @@
   "close": "Close",
   "profile": "Profile",
   "themeTitle": "Theme",
+  "account": {
+    "sectionAccount": "Account",
+    "sectionPreferences": "Preferences",
+    "sectionSettings": "Settings",
+    "sectionWorkspace": "Workspace",
+    "roles": "Your roles",
+    "profileHint": "Your details and a copy of your data",
+    "notifications": "Notifications",
+    "notificationsHint": "What you hear about, in the app and by email",
+    "assistant": "Assistant",
+    "assistantHint": "Your key, model and consent",
+    "workspaceSettings": "Workspace settings",
+    "workspaceSettingsHint": "Name, time zone, language and country",
+    "leave": "Leave types and policies",
+    "leaveHint": "Allowances, carry-over and holidays",
+    "rolesHint": "Who may do what",
+    "retentionHint": "When former employees are anonymised",
+    "auditLogHint": "Who changed what, and when",
+    "compactMenu": "Compact side menu",
+    "compactMenuHint": "Show only icons in the side menu"
+  },
   "chooseDate": "Open calendar",
   "chooseTime": "Open clock",
   "today": "Today",
@@ -47,5 +68,9 @@
     "late": "late",
     "next": "next",
     "upcoming": "upcoming"
+  },
+  "sidebar": {
+    "collapse": "Collapse menu",
+    "expand": "Expand menu"
   }
 }

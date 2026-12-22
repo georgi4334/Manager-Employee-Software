@@ -1447,8 +1447,10 @@ model CalendarAttendee {
 model DashboardLayout {
   id        String   @id @default(uuid(7)) @db.Uuid
   tenantId  String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
-  widgets   String[]
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  widgets     String[]
+  /// One width (1-4 quarters of the widest row) per widget, parallel to widgets (docs/adr/0044-dashboard-grid.md).
+  widgetSpans Int[]    @default([]) @map("widget_spans") @db.SmallInt
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1537,6 +1539,8 @@ model ChecklistItem {
   dueDate            DateTime  @map("due_date") @db.Date
   doneAt             DateTime? @map("done_at") @db.Timestamptz(6)
   doneByEmployeeId   String?   @map("done_by_employee_id") @db.Uuid
+  /// Set when the assignee was reminded that the step is due (ADR 0040 follow-ups); cleared on a new date or assignee.
+  remindedAt         DateTime? @map("reminded_at") @db.Timestamptz(6)
   position           Int
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)

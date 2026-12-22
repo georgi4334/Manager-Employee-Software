@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 import { cn } from '@/shared/lib/cn';
 import { usePresence } from '@/shared/lib/motion';
+import { useNavOrderStore } from '@/shared/stores/nav-order.store';
 import { GROUP_LABEL, groupNavItems } from '../nav';
 import { InboxBadge } from '@/features/inbox/InboxBadge';
 import { useNavItems } from '../useNavItems';
@@ -11,6 +12,7 @@ import { useNavItems } from '../useNavItems';
 export function BottomNav() {
   const { t } = useTranslation(['common', 'nav']);
   const items = useNavItems();
+  const groupOrder = useNavOrderStore((s) => s.order);
   const moreItems = items.filter((item) => !item.primary);
   const [menuOpen, setMenuOpen] = useState(false);
   const presence = usePresence(menuOpen);
@@ -88,7 +90,7 @@ export function BottomNav() {
           <div
             aria-hidden="true"
             data-state={presence.state}
-            className="motion-fade fixed inset-0 z-20 bg-foreground/30"
+            className="motion-fade scrim fixed inset-0 z-20"
             onClick={() => setMenuOpen(false)}
           />
           <div
@@ -100,7 +102,7 @@ export function BottomNav() {
             className="motion-sheet-up fixed inset-x-0 bottom-14 z-20 rounded-t-3xl border-t border-border bg-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-card"
           >
             <div className="max-h-[70dvh] space-y-3 overflow-y-auto">
-              {groupNavItems(moreItems).map(({ group, items: entries }) => (
+              {groupNavItems(moreItems, groupOrder).map(({ group, items: entries }) => (
                 <section
                   key={group}
                   aria-label={group === 'top' ? undefined : t(`nav:${GROUP_LABEL[group]}`)}

@@ -1,34 +1,25 @@
-import type { NotificationItem } from '@intime/contracts';
 import { Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
-import { safeRedirectPath } from '@/features/auth/redirect';
+import { Link } from 'react-router';
 import { formatDate } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/cn';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { useMessages } from '@/features/auth/messages';
-import { useMarkAllRead, useMarkRead, useNotifications } from './hooks';
+import { useMarkAllRead, useNotifications, useOpenNotification } from './hooks';
 import { NotificationText } from './NotificationText';
 
 export function NotificationsPage() {
   const { t, i18n } = useTranslation(['notifications', 'common']);
   const messages = useMessages();
-  const navigate = useNavigate();
   const query = useNotifications();
-  const markRead = useMarkRead();
+  const { open, markRead } = useOpenNotification();
   const markAllRead = useMarkAllRead();
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const unread = query.data?.pages[0]?.unreadCount ?? 0;
   const language = i18n.resolvedLanguage ?? 'en';
-
-  const open = (item: NotificationItem) => {
-    if (!item.readAt) markRead.mutate(item.id);
-    // Links come from the server; only same-site paths are followed.
-    void navigate(safeRedirectPath(item.link, '/notifications'));
-  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">

@@ -3,16 +3,52 @@
   "intro": "Your work at a glance.",
   "customize": "Customize",
   "editing": "Arrange the dashboard",
-  "editHint": "Move, remove or add widgets. Everybody in the workspace sees this layout; each person only sees the widgets they have access to.",
+  "editHint": "Move, resize, remove or add widgets. Everybody in the workspace sees this layout; each person only sees the widgets they have access to. Widths apply on wider screens; phones show one widget per row.",
   "save": "Save layout",
   "cancel": "Cancel",
   "reset": "Reset to default",
-  "addTitle": "Add widgets",
+  "addTitle": "Add a widget",
+  "addWidget": "Add widget",
+  "addTile": "Add a widget",
+  "available_one": "{{count}} available",
+  "available_other": "{{count}} available",
+  "pickerHint": "It is added at the end of the dashboard. You can move and resize it afterwards.",
+  "pickerSearch": "Search widgets",
+  "pickerNoMatch": "No widget matches “{{query}}”.",
+  "pickerGroup": {
+    "figures": "Figures",
+    "charts": "Charts",
+    "cards": "Lists and cards"
+  },
+  "pickerHidden": "hidden for you",
+  "removedNote": "Removed. Nothing is saved until you press Save layout.",
   "add": "Add {{name}}",
   "allAdded": "Every widget is already on the dashboard.",
-  "moveUp": "Move {{name}} up",
-  "moveDown": "Move {{name}} down",
+  "move": {
+    "left": "Move {{name}} left",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "right": "Move {{name}} right"
+  },
+  "widthOf": "Width of {{name}}",
+  "span": {
+    "1": "Quarter",
+    "2": "Half",
+    "3": "Three quarters",
+    "4": "Full width"
+  },
+  "spanShort": {
+    "1": "1/4",
+    "2": "1/2",
+    "3": "3/4",
+    "4": "4/4"
+  },
   "remove": "Remove {{name}}",
+  "moveMenu": "Move {{name}}",
+  "widthCurrent": "Width of {{name}}: {{width}}",
+  "moved": "{{name}}: position {{position}} of {{count}}",
+  "undo": "Undo",
+  "dismiss": "Dismiss",
   "empty": "Nothing to show here yet.",
   "hiddenForYou": "You do not have access to this widget; people who do will see it.",
   "viewAll": "View all",
@@ -33,19 +69,70 @@
     "praise": "Praise",
     "constructive": "Constructive"
   },
+  "partTitle": "{{label}}: {{value}} ({{percent}} %)",
+  "partValue": "{{value}} · {{percent}} %",
+  "percent": "{{percent}} %",
+  "labelCount": "{{label}}: {{count}}",
+  "lastWeeks_one": "Last week",
+  "lastWeeks_other": "Last {{count}} weeks",
+  "nextDays_one": "Today",
+  "nextDays_other": "Next {{count}} days",
+  "days_one": "{{formattedCount}} day",
+  "days_other": "{{formattedCount}} days",
+  "morePeople_one": "+{{count}} more person",
+  "morePeople_other": "+{{count}} more people",
+  "moreRows_one": "+{{count}} more",
+  "moreRows_other": "+{{count}} more",
+  "other": "Other",
   "widgets": {
     "stat_presence": {
       "title": "In today",
-      "note_one": "{{count}} on leave",
-      "note_other": "{{count}} on leave"
+      "of_one": "of {{total}} person in today",
+      "of_other": "of {{total}} people in today",
+      "state": {
+        "working": "Working",
+        "done": "Done for the day",
+        "leave": "On leave",
+        "none": "Not in yet"
+      },
+      "workingNow": "Working now",
+      "more": "+{{count}}",
+      "modes": "Where they work",
+      "onLeave": "On leave: {{names}}"
     },
     "stat_approvals": {
       "title": "Pending approvals",
-      "note": "Leave requests waiting for you"
+      "note": "Leave requests waiting for you",
+      "none": "Nothing waiting for you",
+      "soon_one": "{{count}} starts within a week",
+      "soon_other": "{{count}} start within a week",
+      "oldest_one": "Oldest waits {{count}} day",
+      "oldest_other": "Oldest waits {{count}} days",
+      "oldestToday": "All came in today",
+      "age": {
+        "fresh": "Waiting under 2 days",
+        "waiting": "Waiting 2–5 days",
+        "late": "Waiting over 5 days"
+      },
+      "ageShort": {
+        "fresh": "< 2 d",
+        "waiting": "2–5 d",
+        "late": "> 5 d"
+      },
+      "ages": "Requests by waiting time",
+      "range": "{{from}} – {{to}}",
+      "days_one": "{{formatted}} day",
+      "days_other": "{{formatted}} days"
     },
     "stat_hours": {
       "title": "My hours this week",
-      "note": "{{billable}} billable"
+      "share": "{{percent}} % billable",
+      "ofTarget": "{{logged}} of {{target}}",
+      "onPace": "On pace",
+      "behind": "{{expected}} expected by now",
+      "dayLine": "8 h",
+      "values": "Hours per day",
+      "notYet": "{{day}}: not yet"
     },
     "stat_workload": {
       "title": "Team workload",
@@ -54,7 +141,13 @@
         "balanced": "Well balanced",
         "busy": "Busy",
         "over": "Over capacity"
-      }
+      },
+      "over_one": "{{count}} over-booked",
+      "over_other": "{{count}} over-booked",
+      "free_one": "{{count}} with free time",
+      "free_other": "{{count}} with free time",
+      "plannedOf": "{{planned}} planned of {{available}}",
+      "values": "Planned per workday"
     },
     "stat_tasks": {
       "title": "My open tasks",
@@ -86,16 +179,43 @@
     },
     "projects": {
       "title": "Active projects",
-      "empty": "No active projects."
+      "empty": "No active projects.",
+      "offTrack_one": "{{count}} off track",
+      "offTrack_other": "{{count}} off track",
+      "atRisk_one": "{{count}} at risk",
+      "atRisk_other": "{{count}} at risk",
+      "allOnTrack_one": "On track",
+      "allOnTrack_other": "All {{count}} on track",
+      "ended": "Ended {{date}}",
+      "moreAttention_one": "+{{count}} more needs attention",
+      "moreAttention_other": "+{{count}} more need attention",
+      "ofFirst": "Counted over the first {{count}} of {{total}} active projects."
     },
     "tasks": {
       "title": "My tasks",
       "empty": "No open tasks.",
-      "due": "due {{date}}"
+      "due": "due {{date}}",
+      "open_one": "{{count}} open",
+      "open_other": "{{count}} open",
+      "overdue_one": "{{count}} overdue",
+      "overdue_other": "{{count}} overdue",
+      "nextDue": "Next due",
+      "dueOverdue_one": "{{count}} day overdue",
+      "dueOverdue_other": "{{count}} days overdue",
+      "dueToday": "Due today",
+      "dueTomorrow": "Due tomorrow"
     },
     "time": {
       "title": "Hours this week",
-      "total": "Total: {{duration}}"
+      "total": "Total: {{duration}}",
+      "billable": "Billable",
+      "notBillable": "Not billable",
+      "share": "({{percent}} % billable)",
+      "target": "8 h day",
+      "byProject": "By project",
+      "noProjects": "No project hours yet.",
+      "values": "Hours per day",
+      "day": "{{day}}: {{total}}, billable {{billable}}"
     },
     "capacity": {
       "title": "Workload per person",
@@ -130,7 +250,7 @@
     },
     "analytics": {
       "title": "Logged hours per week",
-      "summary": "{{people}} people · {{days}} leave days in the last 8 weeks"
+      "summary": "{{people}} people · {{days}} leave days in the last 12 weeks"
     },
     "assistant": {
       "title": "Assistant",
@@ -162,11 +282,132 @@
     },
     "notifications": {
       "title": "Latest notifications",
-      "empty": "No notifications."
+      "empty": "No notifications.",
+      "unread_one": "{{count}} unread",
+      "unread_other": "{{count}} unread",
+      "allRead": "All read",
+      "markAllRead": "Mark all read",
+      "unreadItem": "Unread",
+      "group": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "earlier": "Earlier"
+      },
+      "byArea": "By area, last 14 days",
+      "area": {
+        "leave": "Leave",
+        "attendance": "Attendance",
+        "time": "Time",
+        "timesheet": "Timesheets",
+        "task": "Tasks",
+        "project": "Projects",
+        "calendar": "Calendar",
+        "goal": "Goals",
+        "review": "Reviews",
+        "feedback": "Feedback",
+        "one_on_one": "1:1 meetings",
+        "checklist": "Checklists",
+        "account": "Account",
+        "other": "Other"
+      }
     },
     "waiting": {
       "title": "Waiting for me",
-      "empty": "Nothing is waiting for you."
+      "empty": "Nothing is waiting for you.",
+      "total_one": "thing waiting",
+      "total_other": "things waiting",
+      "late_one": "{{count}} late",
+      "late_other": "{{count}} late"
+    },
+    "chart_hours_trend": {
+      "title": "Hours trend",
+      "empty": "No hours logged in this period.",
+      "lastWeek": "This week so far",
+      "average": "Average {{value}} a week",
+      "week": "Week of {{date}}: {{value}}"
+    },
+    "chart_top_projects": {
+      "title": "Projects with most hours",
+      "empty": "No project hours in this period.",
+      "share": "{{code}} · {{percent}} % of all hours"
+    },
+    "chart_budgets": {
+      "title": "Project budgets",
+      "period": "Projects with hours in the last 12 months; budget used by all hours logged so far",
+      "empty": "No budgeted project had hours in the last 12 months.",
+      "level": {
+        "ok": "Within budget",
+        "warning": "Near the budget",
+        "over": "Over budget"
+      }
+    },
+    "chart_absence_types": {
+      "title": "Absence by type",
+      "empty": "No approved leave in this period.",
+      "total": "{{days}} of approved leave",
+      "perPerson": "{{days}} per person"
+    },
+    "chart_away": {
+      "title": "Who is away",
+      "empty": "Nobody is away in this period.",
+      "today": "Today",
+      "awayToday_one": "person away today",
+      "awayToday_other": "people away today",
+      "until": "{{name}} until {{date}}",
+      "range": "{{name}}: {{type}}, {{from}} – {{to}}",
+      "values": "Approved leave in this period"
+    },
+    "chart_departments": {
+      "title": "People by department",
+      "empty": "No departments yet.",
+      "headcount_one": "{{formattedCount}} active person",
+      "headcount_other": "{{formattedCount}} active people"
+    },
+    "chart_work_mode": {
+      "title": "Where people work",
+      "empty": "No attendance records in this period.",
+      "records_one": "{{formattedCount}} record",
+      "records_other": "{{formattedCount}} records",
+      "summary_one": "{{records}} record, {{hours}} worked",
+      "summary_other": "{{records}} records, {{hours}} worked",
+      "recordsWord_one": "record",
+      "recordsWord_other": "records"
+    },
+    "chart_workload_heatmap": {
+      "title": "Workload this week",
+      "empty": "Nobody to show.",
+      "days_one": "{{formattedCount}} day",
+      "days_other": "{{formattedCount}} days",
+      "cell": "{{name}}, {{day}}: {{status}}",
+      "values": "Workload per person and day"
+    },
+    "chart_task_flow": {
+      "title": "Task flow",
+      "empty": "No tasks yet.",
+      "open_one": "open task",
+      "open_other": "open tasks"
+    },
+    "chart_project_health": {
+      "title": "Project health",
+      "empty": "No active projects.",
+      "ofTotal": "Based on the first {{shown}} of {{total}} active projects.",
+      "attention": "Needs attention"
+    },
+    "chart_goal_status": {
+      "title": "Goals by status",
+      "empty": "No goals yet.",
+      "overdue_one": "{{count}} goal is overdue.",
+      "overdue_other": "{{count}} goals are overdue."
+    },
+    "chart_review_cycle": {
+      "title": "Review cycle",
+      "none": "No review cycle has been opened yet.",
+      "of": "{{done}} of {{total}}",
+      "status": {
+        "open": "Open",
+        "calibration": "Calibration",
+        "closed": "Closed"
+      }
     }
   }
 }
