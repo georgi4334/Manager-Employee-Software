@@ -50,6 +50,21 @@
     "praise": "Lob",
     "constructive": "Konstruktiv"
   },
+  "partTitle": "{{label}}: {{value}} ({{percent}} %)",
+  "partValue": "{{value}} · {{percent}} %",
+  "percent": "{{percent}} %",
+  "labelCount": "{{label}}: {{count}}",
+  "lastWeeks_one": "Letzte Woche",
+  "lastWeeks_other": "Letzte {{count}} Wochen",
+  "nextDays_one": "Heute",
+  "nextDays_other": "Nächste {{count}} Tage",
+  "days_one": "{{formattedCount}} Tag",
+  "days_other": "{{formattedCount}} Tage",
+  "morePeople_one": "+{{count}} weitere Person",
+  "morePeople_other": "+{{count}} weitere Personen",
+  "moreRows_one": "+{{count}} weiterer",
+  "moreRows_other": "+{{count}} weitere",
+  "other": "Sonstige",
   "widgets": {
     "stat_presence": {
       "title": "Heute anwesend",
@@ -112,7 +127,15 @@
     },
     "time": {
       "title": "Stunden diese Woche",
-      "total": "Gesamt: {{duration}}"
+      "total": "Gesamt: {{duration}}",
+      "billable": "Abrechenbar",
+      "notBillable": "Nicht abrechenbar",
+      "share": "({{percent}} % abrechenbar)",
+      "target": "8-Stunden-Tag",
+      "byProject": "Nach Projekt",
+      "noProjects": "Noch keine Projektstunden.",
+      "values": "Stunden pro Tag",
+      "day": "{{day}}: {{total}}, abrechenbar {{billable}}"
     },
     "capacity": {
       "title": "Auslastung pro Person",
@@ -147,7 +170,7 @@
     },
     "analytics": {
       "title": "Erfasste Stunden pro Woche",
-      "summary": "{{people}} Personen · {{days}} Urlaubstage in den letzten 8 Wochen"
+      "summary": "{{people}} Personen · {{days}} Urlaubstage in den letzten 12 Wochen"
     },
     "assistant": {
       "title": "Assistent",
@@ -184,6 +207,94 @@
     "waiting": {
       "title": "Wartet auf mich",
       "empty": "Nichts wartet auf Sie."
+    },
+    "chart_hours_trend": {
+      "title": "Stundenverlauf",
+      "empty": "In diesem Zeitraum wurden keine Stunden erfasst.",
+      "lastWeek": "Diese Woche bisher",
+      "average": "Durchschnitt {{value}} pro Woche",
+      "week": "Woche vom {{date}}: {{value}}"
+    },
+    "chart_top_projects": {
+      "title": "Projekte mit den meisten Stunden",
+      "empty": "Keine Projektstunden in diesem Zeitraum.",
+      "share": "{{code}} · {{percent}} % aller Stunden"
+    },
+    "chart_budgets": {
+      "title": "Projektbudgets",
+      "period": "Verbrauchtes Budget aller bisher erfassten Stunden",
+      "empty": "Kein Projekt mit Budget.",
+      "level": {
+        "ok": "Im Budget",
+        "warning": "Nahe am Budget",
+        "over": "Über dem Budget"
+      }
+    },
+    "chart_absence_types": {
+      "title": "Abwesenheit nach Art",
+      "empty": "Kein genehmigter Urlaub in diesem Zeitraum.",
+      "total": "{{days}} genehmigte Abwesenheit",
+      "perPerson": "{{days}} pro Person"
+    },
+    "chart_away": {
+      "title": "Wer ist abwesend",
+      "empty": "In diesem Zeitraum ist niemand abwesend.",
+      "today": "Heute",
+      "awayToday_one": "Person heute abwesend",
+      "awayToday_other": "Personen heute abwesend",
+      "until": "{{name}} bis {{date}}",
+      "range": "{{name}}: {{type}}, {{from}} – {{to}}",
+      "values": "Genehmigte Abwesenheiten in diesem Zeitraum"
+    },
+    "chart_departments": {
+      "title": "Personen nach Abteilung",
+      "empty": "Noch keine Abteilungen.",
+      "headcount_one": "{{formattedCount}} aktive Person",
+      "headcount_other": "{{formattedCount}} aktive Personen"
+    },
+    "chart_work_mode": {
+      "title": "Wo gearbeitet wird",
+      "empty": "Keine Anwesenheitseinträge in diesem Zeitraum.",
+      "records_one": "{{formattedCount}} Eintrag",
+      "records_other": "{{formattedCount}} Einträge",
+      "summary_one": "{{records}} Eintrag, {{hours}} gearbeitet",
+      "summary_other": "{{records}} Einträge, {{hours}} gearbeitet"
+    },
+    "chart_workload_heatmap": {
+      "title": "Auslastung diese Woche",
+      "empty": "Niemand anzuzeigen.",
+      "days_one": "{{formattedCount}} Tag",
+      "days_other": "{{formattedCount}} Tage",
+      "cell": "{{name}}, {{day}}: {{status}}",
+      "values": "Auslastung pro Person und Tag"
+    },
+    "chart_task_flow": {
+      "title": "Aufgabenfluss",
+      "empty": "Noch keine Aufgaben.",
+      "open_one": "offene Aufgabe",
+      "open_other": "offene Aufgaben"
+    },
+    "chart_project_health": {
+      "title": "Projektstatus",
+      "empty": "Keine aktiven Projekte.",
+      "ofTotal": "Auf Basis der ersten {{shown}} von {{total}} aktiven Projekten.",
+      "attention": "Braucht Aufmerksamkeit"
+    },
+    "chart_goal_status": {
+      "title": "Ziele nach Status",
+      "empty": "Noch keine Ziele.",
+      "overdue_one": "{{count}} Ziel ist überfällig.",
+      "overdue_other": "{{count}} Ziele sind überfällig."
+    },
+    "chart_review_cycle": {
+      "title": "Beurteilungsrunde",
+      "none": "Es wurde noch keine Beurteilungsrunde eröffnet.",
+      "of": "{{done}} von {{total}}",
+      "status": {
+        "open": "Offen",
+        "calibration": "Kalibrierung",
+        "closed": "Abgeschlossen"
+      }
     }
   }
 }

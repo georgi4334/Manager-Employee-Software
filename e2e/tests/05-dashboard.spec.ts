@@ -39,3 +39,20 @@ test('the administrator can go back to the default', async ({ page }) => {
   await expect(widgets(page).getByRole('heading', { name: 'Latest notifications' })).toBeVisible();
   await expect(widgets(page).getByRole('heading', { name: 'People' })).toHaveCount(0);
 });
+
+test('a chart widget shows its figures in text (kept for the accessibility scan)', async ({
+  page,
+}) => {
+  await signIn(page, ADMIN_EMAIL);
+  await page.getByRole('button', { name: 'Customize' }).click();
+  await page.getByRole('button', { name: 'Add Task flow' }).click();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page.getByRole('button', { name: 'Customize' })).toBeVisible();
+  const flow = widgets(page)
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('heading', { name: 'Task flow' }),
+    });
+  // the earlier specs may or may not have created tasks: either the parts or the empty state, always in words
+  await expect(flow.getByText(/To do|No tasks yet/).first()).toBeVisible();
+});

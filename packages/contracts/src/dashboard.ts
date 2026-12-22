@@ -28,6 +28,18 @@ export const DASHBOARD_WIDGETS = [
   'employees',
   'organization',
   'notifications',
+  'chart_hours_trend',
+  'chart_top_projects',
+  'chart_budgets',
+  'chart_absence_types',
+  'chart_away',
+  'chart_departments',
+  'chart_work_mode',
+  'chart_workload_heatmap',
+  'chart_task_flow',
+  'chart_project_health',
+  'chart_goal_status',
+  'chart_review_cycle',
 ] as const;
 export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number];
 
@@ -81,6 +93,18 @@ export const WIDGET_DEFAULT_SPAN: Record<DashboardWidget, DashboardSpan> = {
   employees: 1,
   organization: 1,
   notifications: 1,
+  chart_hours_trend: 2,
+  chart_top_projects: 2,
+  chart_budgets: 2,
+  chart_absence_types: 2,
+  chart_away: 2,
+  chart_departments: 2,
+  chart_work_mode: 2,
+  chart_workload_heatmap: 2,
+  chart_task_flow: 2,
+  chart_project_health: 2,
+  chart_goal_status: 2,
+  chart_review_cycle: 2,
 };
 
 const widgetSchema = z.enum(DASHBOARD_WIDGETS);

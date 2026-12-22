@@ -39,5 +39,13 @@ were not checked: two neighbouring hues were too close for normal vision in ligh
 - New widget ids (all optional, not in the default layout): hours trend, top projects, budgets, absence by type, who is
   away, headcount by department, work mode, workload heatmap, task flow, project health, goal status, review cycle.
   The hours widget becomes billable / not billable per day; the goals card lists more goals when wider.
+  Ids and permissions (`features/dashboard/chart-widgets.tsx`, default width a half): `chart_hours_trend`,
+  `chart_top_projects`, `chart_absence_types`, `chart_departments`, `chart_work_mode` (`analytics.view_team`, one shared
+  12-week analytics query); `chart_budgets` (`time.report_project`; budget use is all-time like the reports page);
+  `chart_away` (`leave.view`; approved leave of the days shown, masked types read "Absent"); `chart_workload_heatmap`
+  (`capacity.view`, this week); `chart_task_flow` (`task.view`, one `pageSize: 1` request per status reading the total);
+  `chart_project_health` (`project.view`, first page of active projects, "of N" when there are more);
+  `chart_goal_status`, `chart_review_cycle` (`analytics.view_company`). Leave types keep their slot by system key, the
+  workspace's own types follow, the masked/unknown type is the neutral slot.
 - The role tree and the time week chart pick up the new hues (same slots).
 - A new chart picks its form from this list and its colours from the slots; a new hue needs a validator run first.

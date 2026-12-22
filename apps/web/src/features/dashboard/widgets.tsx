@@ -1,7 +1,6 @@
 import {
   addDays,
   formatDuration,
-  todayIn,
   weekStartOf,
   type DashboardWidget,
   type GrantedPermissions,
@@ -35,7 +34,6 @@ import { useTranslation } from 'react-i18next';
 import { useAiStatus } from '@/features/assistant/hooks';
 import { useAttendanceStatus, usePresence } from '@/features/attendance/hooks';
 import { userHasPermission, type PermissionRequirement } from '@/features/auth/permissions';
-import { useCurrentUser } from '@/features/auth/use-auth';
 import { useEvents } from '@/features/calendar/hooks';
 import { useCapacity } from '@/features/capacity/hooks';
 import { useEmployees, useOwnEmployee } from '@/features/employees/hooks';
@@ -56,10 +54,11 @@ import { useRoles } from '@/features/roles/hooks';
 import { usePerson } from '@/features/skills/hooks';
 import { useTasks } from '@/features/tasks/hooks';
 import { useWeek } from '@/features/time/hooks';
-import { useAnalytics } from '@/features/analytics/hooks';
-import { SkeletonLines } from '@/shared/ui/skeleton';
+import { CHART_WIDGETS, TimeChartCard } from './chart-widgets';
+import { useWidgetSpan } from './grid';
 import { formatDay, formatNumber } from '@/shared/lib/format';
 import { Bars, Meter, Muted, Pill, Row, Rows, StatCard, WidgetCard, type Tone } from './ui';
+import { Card, State, useDashboardAnalytics, useLang, useToday } from './widget-parts';
 
 export interface WidgetDef {
   id: DashboardWidget;
@@ -67,36 +66,6 @@ export interface WidgetDef {
   /** Who can use the widget (cosmetic: every request it makes is checked by the server). */
   permission?: PermissionRequirement;
   Component: () => ReactNode;
-}
-
-function useToday() {
-  const { data: user } = useCurrentUser();
-  return todayIn(user?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
-}
-
-function useLang() {
-  const { t, i18n } = useTranslation('dashboard');
-  return { t, language: i18n.resolvedLanguage ?? 'en' };
-}
-
-/** Shows loading and error states the same way in every widget. */
-function State({
-  query,
-  children,
-}: {
-  query: { isPending: boolean; isError: boolean };
-  children: ReactNode;
-}) {
-  const { t } = useTranslation('dashboard');
-  if (query.isPending)
-    return (
-      <>
-        <SkeletonLines />
-        <span className="sr-only">{t('loading')}</span>
-      </>
-    );
-  if (query.isError) return <Muted>{t('failed')}</Muted>;
-  return <>{children}</>;
 }
 
 /* ---------- figures on top ---------- */
@@ -250,25 +219,6 @@ function TasksStat() {
 }
 
 /* ---------- cards ---------- */
-
-function Card({
-  id,
-  icon,
-  to,
-  children,
-}: {
-  id: DashboardWidget;
-  icon: LucideIcon;
-  to?: string;
-  children: ReactNode;
-}) {
-  const { t } = useLang();
-  return (
-    <WidgetCard title={t(`widgets.${id}.title`)} icon={icon} to={to}>
-      {children}
-    </WidgetCard>
-  );
-}
 
 /** Everything waiting for the user, by kind (docs/adr/0038-waiting-for-me.md). */
 function WaitingCard() {
@@ -497,33 +447,6 @@ function TasksCard() {
   );
 }
 
-function TimeCard() {
-  const { t, language } = useLang();
-  const today = useToday();
-  const query = useWeek(weekStartOf(today));
-  return (
-    <Card id="time" icon={Timer} to="/time">
-      <State query={query}>
-        {query.data && (
-          <div className="space-y-3">
-            <p className="text-sm">
-              {t('widgets.time.total', { duration: formatDuration(query.data.totalMinutes) })}
-            </p>
-            <Bars
-              items={query.data.days.map((d) => ({
-                key: d.date,
-                label: formatDay(d.date, language, { weekday: 'short' }),
-                value: d.minutes,
-                text: formatDuration(d.minutes),
-              }))}
-            />
-          </div>
-        )}
-      </State>
-    </Card>
-  );
-}
-
 function CapacityCard() {
   const { t } = useLang();
   const today = useToday();
@@ -555,14 +478,30 @@ function CapacityCard() {
   );
 }
 
+/** More goals as the card gets wider: 4, then 6 in two columns, then 8 in three. */
+const GOALS_BY_SPAN = { 1: 4, 2: 6, 3: 8, 4: 8 } as const;
+const GOALS_GRID = {
+  1: '',
+  2: 'grid gap-x-6 sm:grid-cols-2',
+  3: 'grid gap-x-6 sm:grid-cols-3',
+  4: 'grid gap-x-6 sm:grid-cols-3',
+} as const;
+
 function GoalsCard() {
   const { t } = useLang();
-  const query = useGoals({ scope: 'all', status: 'open', q: '', page: 1, pageSize: 4 });
+  const span = useWidgetSpan();
+  const query = useGoals({
+    scope: 'all',
+    status: 'open',
+    q: '',
+    page: 1,
+    pageSize: GOALS_BY_SPAN[span],
+  });
   return (
     <Card id="goals" icon={Target} to="/goals">
       <State query={query}>
         {query.data?.items.length ? (
-          <ul>
+          <ul className={GOALS_GRID[span]}>
             {query.data.items.map((g) => (
               <Meter
                 key={g.id}
@@ -701,8 +640,7 @@ function ReviewsCard() {
 
 function AnalyticsCard() {
   const { t, language } = useLang();
-  const today = useToday();
-  const query = useAnalytics(addDays(today, -55), today);
+  const query = useDashboardAnalytics();
   const data = query.data;
   return (
     <Card id="analytics" icon={ChartColumn} to="/analytics">
@@ -716,7 +654,7 @@ function AnalyticsCard() {
               })}
             </p>
             <Bars
-              items={data.time.weeks.map((w) => ({
+              items={data.time.weeks.slice(-8).map((w) => ({
                 key: w.weekStart,
                 label: formatDay(w.weekStart, language, { day: 'numeric', month: 'short' }),
                 value: w.minutes,
@@ -932,7 +870,7 @@ export const WIDGETS: Record<DashboardWidget, WidgetDef> = {
     permission: 'task.view',
     Component: TasksCard,
   },
-  time: { id: 'time', icon: Timer, permission: 'time.log', Component: TimeCard },
+  time: { id: 'time', icon: Timer, permission: 'time.log', Component: TimeChartCard },
   capacity: {
     id: 'capacity',
     icon: Gauge,
@@ -1002,6 +940,9 @@ export const WIDGETS: Record<DashboardWidget, WidgetDef> = {
   },
   notifications: { id: 'notifications', icon: Bell, Component: NotificationsCard },
   waiting: { id: 'waiting', icon: Inbox, Component: WaitingCard },
+  ...(Object.fromEntries(
+    Object.entries(CHART_WIDGETS).map(([id, def]) => [id, { id, ...def }]),
+  ) as Record<keyof typeof CHART_WIDGETS, WidgetDef>),
 };
 
 export const canUse = (widget: WidgetDef, granted: GrantedPermissions | undefined) =>

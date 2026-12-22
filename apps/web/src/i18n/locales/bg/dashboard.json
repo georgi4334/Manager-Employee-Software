@@ -50,6 +50,21 @@
     "praise": "Похвала",
     "constructive": "Конструктивна"
   },
+  "partTitle": "{{label}}: {{value}} ({{percent}} %)",
+  "partValue": "{{value}} · {{percent}} %",
+  "percent": "{{percent}} %",
+  "labelCount": "{{label}}: {{count}}",
+  "lastWeeks_one": "Последната седмица",
+  "lastWeeks_other": "Последните {{count}} седмици",
+  "nextDays_one": "Днес",
+  "nextDays_other": "Следващите {{count}} дни",
+  "days_one": "{{formattedCount}} ден",
+  "days_other": "{{formattedCount}} дни",
+  "morePeople_one": "+{{count}} още човек",
+  "morePeople_other": "+{{count}} още души",
+  "moreRows_one": "+{{count}} още",
+  "moreRows_other": "+{{count}} още",
+  "other": "Други",
   "widgets": {
     "stat_presence": {
       "title": "Днес на работа",
@@ -112,7 +127,15 @@
     },
     "time": {
       "title": "Часове тази седмица",
-      "total": "Общо: {{duration}}"
+      "total": "Общо: {{duration}}",
+      "billable": "Фактурируеми",
+      "notBillable": "Нефактурируеми",
+      "share": "({{percent}} % фактурируеми)",
+      "target": "8-часов ден",
+      "byProject": "По проекти",
+      "noProjects": "Още няма часове по проекти.",
+      "values": "Часове по дни",
+      "day": "{{day}}: {{total}}, фактурируеми {{billable}}"
     },
     "capacity": {
       "title": "Натовареност по хора",
@@ -147,7 +170,7 @@
     },
     "analytics": {
       "title": "Отчетени часове по седмици",
-      "summary": "{{people}} души · {{days}} дни отпуск през последните 8 седмици"
+      "summary": "{{people}} души · {{days}} дни отпуск през последните 12 седмици"
     },
     "assistant": {
       "title": "Асистент",
@@ -184,6 +207,94 @@
     "waiting": {
       "title": "Чака мен",
       "empty": "Нищо не ви чака."
+    },
+    "chart_hours_trend": {
+      "title": "Тенденция на часовете",
+      "empty": "Няма отчетени часове за този период.",
+      "lastWeek": "Тази седмица досега",
+      "average": "Средно {{value}} на седмица",
+      "week": "Седмица от {{date}}: {{value}}"
+    },
+    "chart_top_projects": {
+      "title": "Проекти с най-много часове",
+      "empty": "Няма часове по проекти за този период.",
+      "share": "{{code}} · {{percent}} % от всички часове"
+    },
+    "chart_budgets": {
+      "title": "Бюджети на проекти",
+      "period": "Използван бюджет от всички отчетени досега часове",
+      "empty": "Няма проект с бюджет.",
+      "level": {
+        "ok": "В рамките на бюджета",
+        "warning": "Близо до бюджета",
+        "over": "Над бюджета"
+      }
+    },
+    "chart_absence_types": {
+      "title": "Отсъствия по вид",
+      "empty": "Няма одобрен отпуск за този период.",
+      "total": "{{days}} одобрено отсъствие",
+      "perPerson": "{{days}} на човек"
+    },
+    "chart_away": {
+      "title": "Кой отсъства",
+      "empty": "Никой не отсъства в този период.",
+      "today": "Днес",
+      "awayToday_one": "човек отсъства днес",
+      "awayToday_other": "души отсъстват днес",
+      "until": "{{name}} до {{date}}",
+      "range": "{{name}}: {{type}}, {{from}} – {{to}}",
+      "values": "Одобрени отсъствия в този период"
+    },
+    "chart_departments": {
+      "title": "Хора по отдели",
+      "empty": "Още няма отдели.",
+      "headcount_one": "{{formattedCount}} активен човек",
+      "headcount_other": "{{formattedCount}} активни души"
+    },
+    "chart_work_mode": {
+      "title": "Откъде се работи",
+      "empty": "Няма записи за присъствие в този период.",
+      "records_one": "{{formattedCount}} запис",
+      "records_other": "{{formattedCount}} записа",
+      "summary_one": "{{records}} запис, {{hours}} отработени",
+      "summary_other": "{{records}} записа, {{hours}} отработени"
+    },
+    "chart_workload_heatmap": {
+      "title": "Натовареност тази седмица",
+      "empty": "Няма кого да покажем.",
+      "days_one": "{{formattedCount}} ден",
+      "days_other": "{{formattedCount}} дни",
+      "cell": "{{name}}, {{day}}: {{status}}",
+      "values": "Натовареност по човек и ден"
+    },
+    "chart_task_flow": {
+      "title": "Поток на задачите",
+      "empty": "Още няма задачи.",
+      "open_one": "отворена задача",
+      "open_other": "отворени задачи"
+    },
+    "chart_project_health": {
+      "title": "Състояние на проектите",
+      "empty": "Няма активни проекти.",
+      "ofTotal": "Въз основа на първите {{shown}} от {{total}} активни проекта.",
+      "attention": "Изисква внимание"
+    },
+    "chart_goal_status": {
+      "title": "Цели по статус",
+      "empty": "Още няма цели.",
+      "overdue_one": "{{count}} цел е просрочена.",
+      "overdue_other": "{{count}} цели са просрочени."
+    },
+    "chart_review_cycle": {
+      "title": "Цикъл на оценяване",
+      "none": "Още не е открит цикъл на оценяване.",
+      "of": "{{done}} от {{total}}",
+      "status": {
+        "open": "Отворен",
+        "calibration": "Калибриране",
+        "closed": "Затворен"
+      }
     }
   }
 }

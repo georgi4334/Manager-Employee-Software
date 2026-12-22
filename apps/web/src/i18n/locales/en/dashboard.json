@@ -50,6 +50,21 @@
     "praise": "Praise",
     "constructive": "Constructive"
   },
+  "partTitle": "{{label}}: {{value}} ({{percent}} %)",
+  "partValue": "{{value}} · {{percent}} %",
+  "percent": "{{percent}} %",
+  "labelCount": "{{label}}: {{count}}",
+  "lastWeeks_one": "Last week",
+  "lastWeeks_other": "Last {{count}} weeks",
+  "nextDays_one": "Today",
+  "nextDays_other": "Next {{count}} days",
+  "days_one": "{{formattedCount}} day",
+  "days_other": "{{formattedCount}} days",
+  "morePeople_one": "+{{count}} more person",
+  "morePeople_other": "+{{count}} more people",
+  "moreRows_one": "+{{count}} more",
+  "moreRows_other": "+{{count}} more",
+  "other": "Other",
   "widgets": {
     "stat_presence": {
       "title": "In today",
@@ -112,7 +127,15 @@
     },
     "time": {
       "title": "Hours this week",
-      "total": "Total: {{duration}}"
+      "total": "Total: {{duration}}",
+      "billable": "Billable",
+      "notBillable": "Not billable",
+      "share": "({{percent}} % billable)",
+      "target": "8 h day",
+      "byProject": "By project",
+      "noProjects": "No project hours yet.",
+      "values": "Hours per day",
+      "day": "{{day}}: {{total}}, billable {{billable}}"
     },
     "capacity": {
       "title": "Workload per person",
@@ -147,7 +170,7 @@
     },
     "analytics": {
       "title": "Logged hours per week",
-      "summary": "{{people}} people · {{days}} leave days in the last 8 weeks"
+      "summary": "{{people}} people · {{days}} leave days in the last 12 weeks"
     },
     "assistant": {
       "title": "Assistant",
@@ -184,6 +207,94 @@
     "waiting": {
       "title": "Waiting for me",
       "empty": "Nothing is waiting for you."
+    },
+    "chart_hours_trend": {
+      "title": "Hours trend",
+      "empty": "No hours logged in this period.",
+      "lastWeek": "This week so far",
+      "average": "Average {{value}} a week",
+      "week": "Week of {{date}}: {{value}}"
+    },
+    "chart_top_projects": {
+      "title": "Projects with most hours",
+      "empty": "No project hours in this period.",
+      "share": "{{code}} · {{percent}} % of all hours"
+    },
+    "chart_budgets": {
+      "title": "Project budgets",
+      "period": "Budget used by all hours logged so far",
+      "empty": "No project with a budget.",
+      "level": {
+        "ok": "Within budget",
+        "warning": "Near the budget",
+        "over": "Over budget"
+      }
+    },
+    "chart_absence_types": {
+      "title": "Absence by type",
+      "empty": "No approved leave in this period.",
+      "total": "{{days}} of approved leave",
+      "perPerson": "{{days}} per person"
+    },
+    "chart_away": {
+      "title": "Who is away",
+      "empty": "Nobody is away in this period.",
+      "today": "Today",
+      "awayToday_one": "person away today",
+      "awayToday_other": "people away today",
+      "until": "{{name}} until {{date}}",
+      "range": "{{name}}: {{type}}, {{from}} – {{to}}",
+      "values": "Approved leave in this period"
+    },
+    "chart_departments": {
+      "title": "People by department",
+      "empty": "No departments yet.",
+      "headcount_one": "{{formattedCount}} active person",
+      "headcount_other": "{{formattedCount}} active people"
+    },
+    "chart_work_mode": {
+      "title": "Where people work",
+      "empty": "No attendance records in this period.",
+      "records_one": "{{formattedCount}} record",
+      "records_other": "{{formattedCount}} records",
+      "summary_one": "{{records}} record, {{hours}} worked",
+      "summary_other": "{{records}} records, {{hours}} worked"
+    },
+    "chart_workload_heatmap": {
+      "title": "Workload this week",
+      "empty": "Nobody to show.",
+      "days_one": "{{formattedCount}} day",
+      "days_other": "{{formattedCount}} days",
+      "cell": "{{name}}, {{day}}: {{status}}",
+      "values": "Workload per person and day"
+    },
+    "chart_task_flow": {
+      "title": "Task flow",
+      "empty": "No tasks yet.",
+      "open_one": "open task",
+      "open_other": "open tasks"
+    },
+    "chart_project_health": {
+      "title": "Project health",
+      "empty": "No active projects.",
+      "ofTotal": "Based on the first {{shown}} of {{total}} active projects.",
+      "attention": "Needs attention"
+    },
+    "chart_goal_status": {
+      "title": "Goals by status",
+      "empty": "No goals yet.",
+      "overdue_one": "{{count}} goal is overdue.",
+      "overdue_other": "{{count}} goals are overdue."
+    },
+    "chart_review_cycle": {
+      "title": "Review cycle",
+      "none": "No review cycle has been opened yet.",
+      "of": "{{done}} of {{total}}",
+      "status": {
+        "open": "Open",
+        "calibration": "Calibration",
+        "closed": "Closed"
+      }
     }
   }
 }
