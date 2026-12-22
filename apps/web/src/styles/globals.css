@@ -570,3 +570,24 @@
     color: var(--primary);
   }
 }
+
+/* Keyboard focus in the side menu: a ring inside the item's own rounded shape with a soft glow, instead of the
+   app-wide outline that sits apart from the item (brand on the menu: 6.2:1 light, 7.8:1 dark). Outside the layers so
+   it wins over the items' background utilities; the transparent outline still shows in forced-colours mode. */
+.sidebar-focus :is(a, button):focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  background-color: color-mix(in oklab, var(--brand) 14%, var(--sidebar));
+  box-shadow:
+    inset 0 0 0 2px var(--brand),
+    0 0 14px color-mix(in oklab, var(--brand) 35%, transparent);
+  color: var(--sidebar-foreground);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-focus :is(a, button):focus-visible {
+    transition: none;
+  }
+}
