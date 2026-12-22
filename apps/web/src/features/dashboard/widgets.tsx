@@ -9,9 +9,13 @@ import {
   Archive,
   Award,
   Bell,
+  CalendarCheck,
   CalendarDays,
   CalendarOff,
   ChartColumn,
+  CircleAlert,
+  CircleCheck,
+  ClipboardList,
   ClipboardCheck,
   Clock,
   Gauge,
@@ -24,12 +28,14 @@ import {
   Sparkles,
   Target,
   Timer,
+  TriangleAlert,
   Briefcase,
+  UserCog,
   UserCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiStatus } from '@/features/assistant/hooks';
 import { useAttendanceStatus, usePresence } from '@/features/attendance/hooks';
@@ -40,11 +46,21 @@ import { useEmployees, useOwnEmployee } from '@/features/employees/hooks';
 import { useFeedback } from '@/features/feedback/hooks';
 import { useGoals } from '@/features/goals/hooks';
 import { CountUp } from '@/shared/ui/count-up';
-import { countByKind, INBOX_KINDS, useInbox } from '@/features/inbox/use-inbox';
+import { countByKind, countLate, INBOX_KINDS, useInbox } from '@/features/inbox/use-inbox';
 import { useBalances, useLeaveRequests, useLeaveTypes } from '@/features/leave/hooks';
 import { useTypeName } from '@/features/leave/names';
 import { NotificationText } from '@/features/notifications/NotificationText';
-import { useNotifications } from '@/features/notifications/hooks';
+import {
+  countByArea,
+  groupByDay,
+  notificationArea,
+  type NotificationArea,
+} from '@/features/notifications/feed';
+import {
+  useMarkAllRead,
+  useNotifications,
+  useOpenNotification,
+} from '@/features/notifications/hooks';
 import { useMeetings } from '@/features/one-on-ones/hooks';
 import { useDepartments, useTeams } from '@/features/organization/hooks';
 import { useProjects } from '@/features/projects/hooks';
@@ -56,9 +72,21 @@ import { useTasks } from '@/features/tasks/hooks';
 import { useWeek } from '@/features/time/hooks';
 import { CHART_WIDGETS, TimeChartCard } from './chart-widgets';
 import { useWidgetSpan } from './grid';
-import { formatDay, formatNumber } from '@/shared/lib/format';
+import { cn } from '@/shared/lib/cn';
+import { formatDate, formatDay, formatNumber, formatRelative } from '@/shared/lib/format';
+import { Button } from '@/shared/ui/button';
+import { byDueDate, dueChip, shares, slotOf } from './chart-data';
+import { HBars, Legend, SegmentBar } from './charts';
 import { Bars, Meter, Muted, Pill, Row, Rows, StatCard, WidgetCard, type Tone } from './ui';
-import { Card, State, useDashboardAnalytics, useLang, useToday } from './widget-parts';
+import {
+  Card,
+  State,
+  useDashboardAnalytics,
+  useLang,
+  useTaskTotal,
+  useTimeZone,
+  useToday,
+} from './widget-parts';
 
 export interface WidgetDef {
   id: DashboardWidget;
@@ -220,13 +248,18 @@ function TasksStat() {
 
 /* ---------- cards ---------- */
 
-/** Everything waiting for the user, by kind (docs/adr/0038-waiting-for-me.md). */
+/** Everything waiting for the user, by kind, the longest list first (docs/adr/0038-waiting-for-me.md). */
 function WaitingCard() {
-  const { t } = useLang();
+  const { t, language } = useLang();
   const { t: ti } = useTranslation('inbox');
+  const span = useWidgetSpan();
+  const today = useToday();
   const inbox = useInbox();
   const counts = countByKind(inbox.items);
-  const kinds = INBOX_KINDS.filter((k) => counts[k] > 0);
+  const late = countLate(inbox.items, today);
+  const kinds = INBOX_KINDS.filter((k) => counts[k] > 0).sort((a, b) => counts[b] - counts[a]);
+  const lateTotal = kinds.reduce((sum, k) => sum + late[k], 0);
+  const shown = span === 1 ? kinds.slice(0, 3) : kinds;
   return (
     <Card id="waiting" icon={Inbox} to="/inbox">
       <State
@@ -238,19 +271,42 @@ function WaitingCard() {
         {kinds.length === 0 ? (
           <Muted>{t('widgets.waiting.empty')}</Muted>
         ) : (
-          <Rows>
-            {kinds.map((kind) => (
-              <Row
-                key={kind}
-                title={ti(`group.${kind}`)}
-                aside={
-                  <Pill tone="accent">
-                    <CountUp value={counts[kind]} />
-                  </Pill>
-                }
-              />
-            ))}
-          </Rows>
+          <div className="space-y-3">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-2xl font-semibold tabular-nums">
+                <CountUp value={inbox.items.length} />
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {t('widgets.waiting.total', { count: inbox.items.length })}
+              </span>
+              {lateTotal > 0 && (
+                <span className="text-sm font-medium text-danger">
+                  {t('widgets.waiting.late', { count: lateTotal })}
+                </span>
+              )}
+            </p>
+            <HBars
+              max={Math.max(...kinds.map((k) => counts[k]))}
+              items={shown.map((kind) => ({
+                key: kind,
+                label: ti(`group.${kind}`),
+                value: counts[kind],
+                text: formatNumber(counts[kind], language),
+                tone: late[kind] > 0 ? 'danger' : 'neutral',
+                note:
+                  late[kind] > 0 ? (
+                    <span className="text-danger">
+                      {t('widgets.waiting.late', { count: late[kind] })}
+                    </span>
+                  ) : undefined,
+              }))}
+            />
+            {kinds.length > shown.length && (
+              <p className="text-xs text-muted-foreground">
+                {t('moreRows', { count: kinds.length - shown.length })}
+              </p>
+            )}
+          </div>
         )}
       </State>
     </Card>
@@ -375,29 +431,106 @@ function CalendarCard() {
   );
 }
 
+const HEALTH_ORDER = { off_track: 0, at_risk: 1, on_track: 2 } as const;
+const HEALTH_EDGE = { off_track: 'bg-danger', at_risk: 'bg-warning', on_track: '' } as const;
+const HEALTH_PILL = { off_track: 'danger', at_risk: 'warning', on_track: 'muted' } as const;
+const PROJECTS_BY_SPAN = { 1: 4, 2: 6, 3: 10, 4: 10 } as const;
+
+/** Active projects, the ones that are off track first and marked in colour and words (ADR 0013 health). */
 function ProjectsCard() {
-  const { t } = useLang();
+  const { t, language } = useLang();
+  const span = useWidgetSpan();
+  const today = useToday();
   const query = useProjects({ q: '', status: 'active', clientId: '', page: 1 });
+  const items = [...(query.data?.items ?? [])].sort(
+    (a, b) =>
+      HEALTH_ORDER[a.health ?? 'on_track'] - HEALTH_ORDER[b.health ?? 'on_track'] ||
+      a.name.localeCompare(b.name),
+  );
+  const off = items.filter((p) => p.health === 'off_track').length;
+  const risk = items.filter((p) => p.health === 'at_risk').length;
+  const shown = items.slice(0, PROJECTS_BY_SPAN[span]);
+  const hiddenAttention = items
+    .slice(shown.length)
+    .filter((p) => p.health && p.health !== 'on_track');
+  const total = query.data?.total ?? 0;
   return (
     <Card id="projects" icon={Briefcase} to="/projects">
       <State query={query}>
-        {query.data?.items.length ? (
-          <Rows>
-            {query.data.items.slice(0, 4).map((p) => (
-              <Row
-                key={p.id}
-                title={p.name}
-                detail={p.code}
-                aside={
-                  p.health && (
-                    <Pill tone={p.health === 'on_track' ? 'muted' : 'accent'}>
-                      {t(`health.${p.health}`)}
-                    </Pill>
-                  )
-                }
-              />
-            ))}
-          </Rows>
+        {items.length ? (
+          <div className="space-y-3">
+            {off + risk > 0 ? (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium">
+                {off > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-danger">
+                    <TriangleAlert aria-hidden="true" className="size-4" />
+                    {t('widgets.projects.offTrack', { count: off })}
+                  </span>
+                )}
+                {risk > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-warning">
+                    <CircleAlert aria-hidden="true" className="size-4" />
+                    {t('widgets.projects.atRisk', { count: risk })}
+                  </span>
+                )}
+              </p>
+            ) : (
+              <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <CircleCheck aria-hidden="true" className="size-4" />
+                {t('widgets.projects.allOnTrack', { count: items.length })}
+              </p>
+            )}
+            <Rows>
+              {shown.map((p) => {
+                const health = p.health ?? 'on_track';
+                const ended = health === 'off_track' && p.endDate !== null && p.endDate < today;
+                return (
+                  <li
+                    key={p.id}
+                    className="relative flex items-center justify-between gap-3 py-2.5 pl-3"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute inset-y-2 left-0 w-[3px] rounded-full',
+                        HEALTH_EDGE[health],
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{p.name}</p>
+                      <p
+                        className={cn(
+                          'truncate text-xs',
+                          ended ? 'text-danger' : 'text-muted-foreground',
+                        )}
+                      >
+                        {ended
+                          ? t('widgets.projects.ended', { date: formatDay(p.endDate!, language) })
+                          : p.lead
+                            ? `${p.code} · ${p.lead.firstName} ${p.lead.lastName}`
+                            : p.code}
+                      </p>
+                    </div>
+                    {p.health && (
+                      <div className="shrink-0">
+                        <Pill tone={HEALTH_PILL[health]}>{t(`health.${health}`)}</Pill>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </Rows>
+            {hiddenAttention.length > 0 && (
+              <p className="text-xs font-medium text-danger">
+                {t('widgets.projects.moreAttention', { count: hiddenAttention.length })}
+              </p>
+            )}
+            {total > items.length && (
+              <p className="text-xs text-muted-foreground">
+                {t('widgets.projects.ofFirst', { count: items.length, total })}
+              </p>
+            )}
+          </div>
         ) : (
           <Muted>{t('widgets.projects.empty')}</Muted>
         )}
@@ -406,39 +539,116 @@ function ProjectsCard() {
   );
 }
 
+/** The same list as the "My open tasks" figure, so both share one request. */
+const MY_OPEN_TASKS = {
+  projectId: '',
+  mine: true,
+  status: 'open',
+  type: 'all',
+  q: '',
+  page: 1,
+  pageSize: 50,
+} as const;
+const OPEN_STATUSES = ['todo', 'in_progress', 'review'] as const;
+const TASKS_BY_SPAN = { 1: 3, 2: 5, 3: 8, 4: 8 } as const;
+
+function DueChip({ dueDate, today }: { dueDate: string | null; today: string }) {
+  const { t, language } = useLang();
+  const chip = dueChip(dueDate, today);
+  switch (chip.kind) {
+    case 'none':
+      return null;
+    case 'overdue':
+      return <Pill tone="danger">{t('widgets.tasks.dueOverdue', { count: chip.days })}</Pill>;
+    case 'today':
+      return <Pill tone="warning">{t('widgets.tasks.dueToday')}</Pill>;
+    case 'tomorrow':
+      return <Pill>{t('widgets.tasks.dueTomorrow')}</Pill>;
+    case 'date':
+      return (
+        <Pill>
+          {formatDay(chip.date, language, { weekday: 'short', day: 'numeric', month: 'short' })}
+        </Pill>
+      );
+  }
+}
+
+/** My open tasks: how they split by status, how many are overdue, and what is due next. */
 function TasksCard() {
   const { t, language } = useLang();
-  const query = useTasks({
-    projectId: '',
-    mine: true,
-    status: 'open',
-    type: 'all',
-    q: '',
-    page: 1,
-    pageSize: 5,
-  });
+  const span = useWidgetSpan();
+  const today = useToday();
+  const query = useTasks(MY_OPEN_TASKS);
+  const totals = [
+    useTaskTotal('todo', true),
+    useTaskTotal('in_progress', true),
+    useTaskTotal('review', true),
+  ];
+  const parts = OPEN_STATUSES.map((status, i) => ({
+    key: status,
+    slot: slotOf(i),
+    label: t(`taskStatus.${status}`),
+    value: totals[i]?.data?.total ?? 0,
+  }));
+  const open = query.data?.total ?? 0;
+  const overdue = query.data?.items.filter((task) => task.overdue).length ?? 0;
+  const next = [...(query.data?.items ?? [])].sort(byDueDate).slice(0, TASKS_BY_SPAN[span]);
+  const percents = shares(parts.map((p) => p.value));
   return (
     <Card id="tasks" icon={ListChecks} to="/tasks">
       <State query={query}>
-        {query.data?.items.length ? (
-          <Rows>
-            {query.data.items.map((task) => (
-              <Row
-                key={task.id}
-                title={task.title}
-                detail={
-                  task.dueDate
-                    ? `${task.key} · ${t('widgets.tasks.due', { date: formatDay(task.dueDate, language) })}`
-                    : task.key
-                }
-                aside={
-                  <Pill tone={task.overdue ? 'accent' : 'muted'}>
-                    {t(`taskStatus.${task.status}`)}
-                  </Pill>
-                }
-              />
-            ))}
-          </Rows>
+        {next.length ? (
+          <div className="space-y-3">
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <span className="font-semibold">{t('widgets.tasks.open', { count: open })}</span>
+              {overdue > 0 && (
+                <span className="font-medium text-danger">
+                  {t('widgets.tasks.overdue', { count: overdue })}
+                </span>
+              )}
+            </p>
+            {totals.every((q) => q.data) && (
+              <div className="space-y-2">
+                <SegmentBar
+                  size={span === 1 ? 'thin' : 'tall'}
+                  segments={parts.map((p, i) => ({
+                    key: p.key,
+                    value: p.value,
+                    slot: p.slot,
+                    title: t('partTitle', {
+                      label: p.label,
+                      value: formatNumber(p.value, language),
+                      percent: percents[i],
+                    }),
+                  }))}
+                />
+                <Legend
+                  columns={span === 1 ? 1 : 3}
+                  items={parts.map((p) => ({
+                    key: p.key,
+                    label: p.label,
+                    value: formatNumber(p.value, language),
+                    slot: p.slot,
+                  }))}
+                />
+              </div>
+            )}
+            <section className="space-y-1">
+              <h3 className="text-xs font-semibold text-muted-foreground">
+                {t('widgets.tasks.nextDue')}
+              </h3>
+              <Rows>
+                {next.map((task) => (
+                  <Row
+                    key={task.id}
+                    title={task.title}
+                    detail={`${task.key} · ${task.project.name}`}
+                    aside={<DueChip dueDate={task.dueDate} today={today} />}
+                  />
+                ))}
+              </Rows>
+            </section>
+          </div>
         ) : (
           <Muted>{t('widgets.tasks.empty')}</Muted>
         )}
@@ -780,21 +990,142 @@ function OrganizationCard() {
   );
 }
 
+const AREA_ICON: Record<NotificationArea, LucideIcon> = {
+  leave: CalendarOff,
+  attendance: Clock,
+  time: Timer,
+  timesheet: CalendarCheck,
+  task: ListChecks,
+  project: Briefcase,
+  calendar: CalendarDays,
+  goal: Target,
+  review: ClipboardCheck,
+  feedback: MessageSquareText,
+  one_on_one: MessagesSquare,
+  checklist: ClipboardList,
+  account: UserCog,
+  other: Bell,
+};
+const NOTIFICATIONS_BY_SPAN = { 1: 4, 2: 6, 3: 10, 4: 10 } as const;
+
+/** The latest notifications as a feed: by day, unread first in weight, opened (and marked read) in place. */
+const wideSpan = (span: number) => span >= 3;
+
 function NotificationsCard() {
-  const { t } = useLang();
+  const { t, language } = useLang();
+  const span = useWidgetSpan();
+  const today = useToday();
+  const zone = useTimeZone();
   const query = useNotifications();
-  const items = query.data?.pages[0]?.items.slice(0, 4) ?? [];
+  const { open } = useOpenNotification();
+  const markAll = useMarkAllRead();
+  const page = query.data?.pages[0];
+  const all = page?.items ?? [];
+  const unread = page?.unreadCount ?? 0;
+  const groups = groupByDay(all.slice(0, NOTIFICATIONS_BY_SPAN[span]), today, zone);
+  // the start of the 14 days is taken once, when the card opens
+  const [since] = useState(() => new Date(Date.now() - 14 * 24 * 3600 * 1000));
+  const areas = wideSpan(span) ? countByArea(all, since) : [];
   return (
     <Card id="notifications" icon={Bell} to="/notifications">
       <State query={query}>
-        {items.length ? (
-          <ul className="divide-y divide-border">
-            {items.map((n) => (
-              <li key={n.id} className="py-2.5 text-sm">
-                <NotificationText type={n.type} params={n.params} />
-              </li>
-            ))}
-          </ul>
+        {all.length ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm">
+                {unread > 0 ? (
+                  <span className="font-semibold">
+                    {t('widgets.notifications.unread', { count: unread })}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">
+                    {t('widgets.notifications.allRead')}
+                  </span>
+                )}
+              </p>
+              {unread > 0 && (
+                <Button
+                  variant="ghost"
+                  disabled={markAll.isPending}
+                  onClick={() => markAll.mutate()}
+                >
+                  {t('widgets.notifications.markAllRead')}
+                </Button>
+              )}
+            </div>
+            <div className={cn(wideSpan(span) && 'grid gap-6 md:grid-cols-[2fr_1fr]')}>
+              <div className="space-y-3">
+                {groups.map(({ group, items }) => (
+                  <section key={group} className="space-y-1">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
+                      {t(`widgets.notifications.group.${group}`)}
+                    </h3>
+                    <ul className="space-y-1">
+                      {items.map((n) => {
+                        const Icon = AREA_ICON[notificationArea(n.type)];
+                        const isUnread = n.readAt === null;
+                        return (
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              onClick={() => open(n)}
+                              className="glass-hover flex min-h-11 w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left text-sm"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'mt-2 size-2 shrink-0 rounded-full',
+                                  isUnread ? 'bg-primary' : 'bg-transparent',
+                                )}
+                              />
+                              <Icon
+                                aria-hidden="true"
+                                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                              />
+                              <span className={cn('min-w-0 flex-1', isUnread && 'font-medium')}>
+                                <NotificationText type={n.type} params={n.params} />
+                                <time
+                                  dateTime={n.createdAt}
+                                  title={formatDate(n.createdAt, language, {
+                                    dateStyle: 'medium',
+                                    timeStyle: 'short',
+                                  })}
+                                  className="mt-0.5 block text-xs font-normal text-muted-foreground"
+                                >
+                                  {formatRelative(n.createdAt, language)}
+                                </time>
+                              </span>
+                              {isUnread && (
+                                <span className="sr-only">
+                                  {t('widgets.notifications.unreadItem')}
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+              {areas.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-xs font-semibold text-muted-foreground">
+                    {t('widgets.notifications.byArea')}
+                  </h3>
+                  <HBars
+                    max={Math.max(...areas.map((a) => a.count))}
+                    items={areas.slice(0, 6).map((a) => ({
+                      key: a.area,
+                      label: t(`widgets.notifications.area.${a.area}`),
+                      value: a.count,
+                      text: formatNumber(a.count, language),
+                    }))}
+                  />
+                </section>
+              )}
+            </div>
+          </div>
         ) : (
           <Muted>{t('widgets.notifications.empty')}</Muted>
         )}

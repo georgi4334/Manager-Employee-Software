@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { event, leave, reported, review, sheet, step, uuid } from '@/tests/inbox-fixtures';
-import { buildInbox, countByKind, inboxSources } from './use-inbox';
+import { buildInbox, countByKind, countLate, inboxSources, type InboxItem } from './use-inbox';
 
 describe('inboxSources', () => {
   it('asks only for what the permissions allow', () => {
@@ -144,6 +144,26 @@ describe('buildInbox', () => {
       feedback: 1,
       invitation: 1,
       checklist: 0,
+    });
+  });
+});
+
+describe('countLate', () => {
+  it('counts late review parts and checklist steps past their due date, nothing else', () => {
+    const items = [
+      { kind: 'review', key: 'r1', late: true },
+      { kind: 'review', key: 'r2', late: false },
+      { kind: 'checklist', key: 'c1', step: { dueDate: '2026-12-21' } },
+      { kind: 'checklist', key: 'c2', step: { dueDate: '2026-12-22' } },
+      { kind: 'leave', key: 'l1' },
+    ] as unknown as InboxItem[];
+    expect(countLate(items, '2026-12-22')).toEqual({
+      leave: 0,
+      timesheet: 0,
+      review: 1,
+      checklist: 1,
+      feedback: 0,
+      invitation: 0,
     });
   });
 });

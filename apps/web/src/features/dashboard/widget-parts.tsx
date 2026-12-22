@@ -1,16 +1,27 @@
-import { addDays, todayIn, type DashboardWidget } from '@intime/contracts';
+import { addDays, todayIn, type DashboardWidget, type TaskStatus } from '@intime/contracts';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAnalytics } from '@/features/analytics/hooks';
 import { useCurrentUser } from '@/features/auth/use-auth';
+import { useTasks } from '@/features/tasks/hooks';
 import { SkeletonLines } from '@/shared/ui/skeleton';
 import { Muted, WidgetCard } from './ui';
 
+/** The user's time zone (the browser's until they set one). */
+export function useTimeZone() {
+  const { data: user } = useCurrentUser();
+  return user?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 /** Today in the user's time zone. */
 export function useToday() {
-  const { data: user } = useCurrentUser();
-  return todayIn(user?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return todayIn(useTimeZone());
+}
+
+/** How many tasks have a status (everyone's in scope, or only mine): one-row page, read the total. */
+export function useTaskTotal(status: TaskStatus, mine = false) {
+  return useTasks({ projectId: '', mine, status, type: 'all', q: '', page: 1, pageSize: 1 });
 }
 
 export function useLang() {

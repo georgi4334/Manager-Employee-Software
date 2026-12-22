@@ -176,21 +176,19 @@ export function Row({
   );
 }
 
-export function Pill({
-  children,
-  tone = 'muted',
-}: {
-  children: ReactNode;
-  tone?: 'muted' | 'accent';
-}) {
+export type PillTone = 'muted' | 'accent' | 'warning' | 'danger';
+/** Status tones are the solid token pairs (4.5:1 in light and dark); the word inside carries the meaning. */
+const PILL_TONE: Record<PillTone, string> = {
+  muted: 'bg-secondary text-secondary-foreground',
+  accent: 'bg-accent text-accent-foreground',
+  warning: 'bg-warning text-warning-foreground',
+  danger: 'bg-danger text-danger-foreground',
+};
+
+export function Pill({ children, tone = 'muted' }: { children: ReactNode; tone?: PillTone }) {
   return (
     <span
-      className={cn(
-        'inline-block rounded-full px-2 py-0.5 text-xs font-medium',
-        tone === 'accent'
-          ? 'bg-accent text-accent-foreground'
-          : 'bg-secondary text-secondary-foreground',
-      )}
+      className={cn('inline-block rounded-full px-2 py-0.5 text-xs font-medium', PILL_TONE[tone])}
     >
       {children}
     </span>

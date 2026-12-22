@@ -118,12 +118,31 @@
     },
     "projects": {
       "title": "Aktive Projekte",
-      "empty": "Keine aktiven Projekte."
+      "empty": "Keine aktiven Projekte.",
+      "offTrack_one": "{{count}} gefährdet",
+      "offTrack_other": "{{count}} gefährdet",
+      "atRisk_one": "{{count}} mit Risiko",
+      "atRisk_other": "{{count}} mit Risiko",
+      "allOnTrack_one": "Im Plan",
+      "allOnTrack_other": "Alle {{count}} im Plan",
+      "ended": "Beendet am {{date}}",
+      "moreAttention_one": "+{{count}} weiteres braucht Aufmerksamkeit",
+      "moreAttention_other": "+{{count}} weitere brauchen Aufmerksamkeit",
+      "ofFirst": "Gezählt über die ersten {{count}} von {{total}} aktiven Projekten."
     },
     "tasks": {
       "title": "Meine Aufgaben",
       "empty": "Keine offenen Aufgaben.",
-      "due": "fällig {{date}}"
+      "due": "fällig {{date}}",
+      "open_one": "{{count}} offen",
+      "open_other": "{{count}} offen",
+      "overdue_one": "{{count}} überfällig",
+      "overdue_other": "{{count}} überfällig",
+      "nextDue": "Als Nächstes fällig",
+      "dueOverdue_one": "{{count}} Tag überfällig",
+      "dueOverdue_other": "{{count}} Tage überfällig",
+      "dueToday": "Heute fällig",
+      "dueTomorrow": "Morgen fällig"
     },
     "time": {
       "title": "Stunden diese Woche",
@@ -202,11 +221,42 @@
     },
     "notifications": {
       "title": "Neueste Benachrichtigungen",
-      "empty": "Keine Benachrichtigungen."
+      "empty": "Keine Benachrichtigungen.",
+      "unread_one": "{{count}} ungelesen",
+      "unread_other": "{{count}} ungelesen",
+      "allRead": "Alles gelesen",
+      "markAllRead": "Alle als gelesen markieren",
+      "unreadItem": "Ungelesen",
+      "group": {
+        "today": "Heute",
+        "yesterday": "Gestern",
+        "earlier": "Früher"
+      },
+      "byArea": "Nach Bereich, letzte 14 Tage",
+      "area": {
+        "leave": "Abwesenheit",
+        "attendance": "Anwesenheit",
+        "time": "Zeit",
+        "timesheet": "Stundenzettel",
+        "task": "Aufgaben",
+        "project": "Projekte",
+        "calendar": "Kalender",
+        "goal": "Ziele",
+        "review": "Beurteilungen",
+        "feedback": "Feedback",
+        "one_on_one": "1:1-Gespräche",
+        "checklist": "Checklisten",
+        "account": "Konto",
+        "other": "Sonstige"
+      }
     },
     "waiting": {
       "title": "Wartet auf mich",
-      "empty": "Nichts wartet auf Sie."
+      "empty": "Nichts wartet auf Sie.",
+      "total_one": "Vorgang wartet",
+      "total_other": "Vorgänge warten",
+      "late_one": "{{count}} überfällig",
+      "late_other": "{{count}} überfällig"
     },
     "chart_hours_trend": {
       "title": "Stundenverlauf",

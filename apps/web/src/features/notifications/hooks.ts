@@ -1,4 +1,7 @@
+import type { NotificationItem } from '@intime/contracts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
+import { safeRedirectPath } from '@/features/auth/redirect';
 import {
   fetchNotifications,
   fetchPreferences,
@@ -64,4 +67,15 @@ export function useUpdatePreference() {
     mutationFn: updatePreference,
     onSuccess: () => client.invalidateQueries({ queryKey: notificationKeys.preferences }),
   });
+}
+
+/** Opening a notification marks it read and follows its link (same-site paths only), from the page or the dashboard. */
+export function useOpenNotification() {
+  const navigate = useNavigate();
+  const markRead = useMarkRead();
+  const open = (item: NotificationItem) => {
+    if (!item.readAt) markRead.mutate(item.id);
+    void navigate(safeRedirectPath(item.link, '/notifications'));
+  };
+  return { open, markRead };
 }

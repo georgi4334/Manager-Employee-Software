@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  byDueDate,
+  dueChip,
+  pieArcs,
   average,
   foldOthers,
   heatLevel,
@@ -133,5 +136,38 @@ describe('heatLevel', () => {
     expect(heatLevel('partly_leave')).toBe('leave');
     expect(heatLevel('off')).toBe('off');
     expect(heatLevel('something new')).toBe('off');
+  });
+});
+
+describe('pieArcs', () => {
+  it('covers the whole circle in order, skipping empty parts', () => {
+    const arcs = pieArcs([30, 0, 10]);
+    expect(arcs.map((a) => a.index)).toEqual([0, 2]);
+    expect(arcs[0]!.start).toBe(0);
+    expect(arcs[0]!.end).toBeCloseTo(270);
+    expect(arcs[1]!.end).toBe(360);
+    expect(arcs[0]!.path).toContain('A 50 50 0 1 1');
+  });
+  it('one part is the full circle; nothing is no slice', () => {
+    expect(pieArcs([0, 5])).toEqual([expect.objectContaining({ index: 1, start: 0, end: 360 })]);
+    expect(pieArcs([0, 0])).toEqual([]);
+  });
+});
+
+describe('dueChip', () => {
+  it('reads overdue, today, tomorrow, a date or nothing', () => {
+    expect(dueChip('2026-12-19', '2026-12-22')).toEqual({ kind: 'overdue', days: 3 });
+    expect(dueChip('2026-12-22', '2026-12-22')).toEqual({ kind: 'today' });
+    expect(dueChip('2026-12-23', '2026-12-22')).toEqual({ kind: 'tomorrow' });
+    expect(dueChip('2027-01-05', '2026-12-22')).toEqual({ kind: 'date', date: '2027-01-05' });
+    expect(dueChip(null, '2026-12-22')).toEqual({ kind: 'none' });
+  });
+  it('sorts by due date with undated last', () => {
+    const list = [{ dueDate: null }, { dueDate: '2026-12-30' }, { dueDate: '2026-12-01' }];
+    expect([...list].sort(byDueDate).map((t) => t.dueDate)).toEqual([
+      '2026-12-01',
+      '2026-12-30',
+      null,
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import {
   addDays,
+  ATTENDANCE_MODES,
   budgetUsage,
   formatDuration,
   GOAL_STATUSES,
@@ -21,7 +22,7 @@ import {
   HeartPulse,
   KanbanSquare,
   MapPin,
-  PieChart,
+  PieChart as PieChartIcon,
   Timer,
   Wallet,
   type LucideIcon,
@@ -32,7 +33,6 @@ import { useCapacity } from '@/features/capacity/hooks';
 import { useLeaveRequests } from '@/features/leave/hooks';
 import { useTypeName } from '@/features/leave/names';
 import { useProjects } from '@/features/projects/hooks';
-import { useTasks } from '@/features/tasks/hooks';
 import { useReport, useWeek } from '@/features/time/hooks';
 import { formatDay, formatNumber } from '@/shared/lib/format';
 import {
@@ -49,6 +49,7 @@ import {
 import {
   ChartValues,
   HEAT_BG,
+  PieChart,
   Heatmap,
   HBars,
   Legend,
@@ -58,6 +59,7 @@ import {
   TrendLine,
   type HBar,
   type LegendItem,
+  type PieSlice,
   type Segment,
 } from './charts';
 import { useWidgetSpan } from './grid';
@@ -68,6 +70,7 @@ import {
   State,
   useDashboardAnalytics,
   useLang,
+  useTaskTotal,
   useToday,
 } from './widget-parts';
 
@@ -128,6 +131,40 @@ function Split({
     <div className="space-y-3">
       <SegmentBar segments={segments} size={size} />
       <Legend items={legend} columns={columns} />
+    </div>
+  );
+}
+
+/** One whole of at most three parts as a pie beside (or above) its legend; ADR 0045 allows nothing larger. */
+function PieSplit({
+  parts,
+  valueText,
+  stacked,
+}: {
+  parts: { key: string; label: string; value: number; slot: number }[];
+  valueText: (value: number) => string;
+  stacked: boolean;
+}) {
+  const { t } = useLang();
+  const percents = shares(parts.map((p) => p.value));
+  const slices: PieSlice[] = parts.map((p, i) => ({
+    key: p.key,
+    value: p.value,
+    slot: p.slot,
+    title: t('partTitle', { label: p.label, value: valueText(p.value), percent: percents[i] }),
+  }));
+  const legend: LegendItem[] = parts.map((p, i) => ({
+    key: p.key,
+    label: p.label,
+    value: t('partValue', { value: valueText(p.value), percent: percents[i] }),
+    slot: p.slot,
+  }));
+  return (
+    <div className={stacked ? 'space-y-3' : 'flex items-center gap-5'}>
+      <PieChart slices={slices} className={stacked ? 'mx-auto w-24' : 'w-32'} />
+      <div className="min-w-0 flex-1">
+        <Legend items={legend} />
+      </div>
     </div>
   );
 }
@@ -471,7 +508,7 @@ function AbsenceTypesCard() {
   const days = (value: number) =>
     t('days', { count: value, formattedCount: formatNumber(value, language) });
   return (
-    <Card id="chart_absence_types" icon={PieChart} to="/analytics">
+    <Card id="chart_absence_types" icon={PieChartIcon} to="/analytics">
       <Period>{t('lastWeeks', { count: ANALYTICS_WEEKS })}</Period>
       <State query={query}>
         {absence &&
@@ -665,9 +702,10 @@ function WorkModeCard() {
   const span = useWidgetSpan();
   const query = useDashboardAnalytics();
   const attendance = query.data?.attendance;
-  const parts = (attendance?.byMode ?? []).map((m, i) => ({
+  const parts = (attendance?.byMode ?? []).map((m) => ({
     key: m.mode,
-    slot: slotOf(i),
+    // the mode keeps its colour whatever the server's order or the share
+    slot: slotOf(ATTENDANCE_MODES.indexOf(m.mode)),
     label: ta(`mode.${m.mode}`),
     value: m.records,
   }));
@@ -682,7 +720,7 @@ function WorkModeCard() {
             <Muted>{t('widgets.chart_work_mode.empty')}</Muted>
           ) : (
             <div className="space-y-3">
-              {wide(span) && (
+              {span > 1 && (
                 <p className="text-sm">
                   {t('widgets.chart_work_mode.summary', {
                     count: attendance.records,
@@ -691,7 +729,7 @@ function WorkModeCard() {
                   })}
                 </p>
               )}
-              <Split
+              <PieSplit
                 parts={parts}
                 valueText={(v) =>
                   t('widgets.chart_work_mode.records', {
@@ -699,8 +737,7 @@ function WorkModeCard() {
                     formattedCount: formatNumber(v, language),
                   })
                 }
-                size={span === 1 ? 'thin' : 'tall'}
-                columns={wide(span) ? 3 : 1}
+                stacked={span === 1}
               />
             </div>
           ))}
@@ -811,10 +848,6 @@ function HeatLegend({ levelText }: { levelText: (level: HeatLevel) => string }) 
       ))}
     </ul>
   );
-}
-
-function useTaskTotal(status: (typeof TASK_STATUSES)[number]) {
-  return useTasks({ projectId: '', mine: false, status, type: 'all', q: '', page: 1, pageSize: 1 });
 }
 
 function TaskFlowCard() {
@@ -1031,7 +1064,7 @@ export const CHART_WIDGETS = {
   },
   chart_budgets: { icon: Wallet, permission: 'time.report_project', Component: BudgetsCard },
   chart_absence_types: {
-    icon: PieChart,
+    icon: PieChartIcon,
     permission: 'analytics.view_team',
     Component: AbsenceTypesCard,
   },

@@ -199,3 +199,17 @@ export const countByKind = (items: readonly InboxItem[]) =>
   Object.fromEntries(
     INBOX_KINDS.map((k) => [k, items.filter((i) => i.kind === k).length]),
   ) as Record<InboxKind, number>;
+
+/** Items past their date: review parts after the cycle's due date, checklist steps after theirs (pure, tested). */
+export function countLate(items: readonly InboxItem[], today: string): Record<InboxKind, number> {
+  const late = Object.fromEntries(INBOX_KINDS.map((k) => [k, 0])) as Record<InboxKind, number>;
+  for (const item of items) {
+    if (
+      (item.kind === 'review' && item.late) ||
+      (item.kind === 'checklist' && item.step.dueDate < today)
+    ) {
+      late[item.kind]++;
+    }
+  }
+  return late;
+}

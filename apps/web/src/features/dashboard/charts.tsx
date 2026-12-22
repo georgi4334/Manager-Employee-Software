@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { CountUp } from '@/shared/ui/count-up';
-import { percentOf, timelineSpans, type DateRange, type HeatLevel } from './chart-data';
+import { percentOf, pieArcs, timelineSpans, type DateRange, type HeatLevel } from './chart-data';
 
 /**
  * Chart pieces for the dashboard (docs/adr/0045-dashboard-charts.md). Every graphic is `aria-hidden`: the values are
@@ -500,5 +500,47 @@ export function ChartValues({ label, items }: { label: string; items: string[] }
         <li key={i}>{text}</li>
       ))}
     </ul>
+  );
+}
+
+export interface PieSlice {
+  key: string;
+  value: number;
+  slot: number;
+  title: string;
+}
+
+/**
+ * One whole of at most three parts (ADR 0045), clockwise from 12 o'clock in the given order. Slices are parted by a
+ * 2px line in the card's colour; the values live in the legend beside it.
+ */
+export function PieChart({ slices, className }: { slices: PieSlice[]; className?: string }) {
+  const arcs = pieArcs(slices.map((s) => s.value));
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="-2 -2 104 104"
+      className={cn('aspect-square shrink-0', className)}
+    >
+      {arcs.length === 0 ? (
+        <circle cx="50" cy="50" r="50" fill="var(--surface-muted)" />
+      ) : (
+        arcs.map((arc) => {
+          const slice = slices[arc.index]!;
+          return (
+            <path
+              key={slice.key}
+              d={arc.path}
+              fill={`var(--chart-${slice.slot})`}
+              stroke="var(--glass-solid)"
+              strokeWidth={2}
+              strokeLinejoin="round"
+            >
+              <title>{slice.title}</title>
+            </path>
+          );
+        })
+      )}
+    </svg>
   );
 }

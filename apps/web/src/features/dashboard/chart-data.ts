@@ -150,3 +150,75 @@ export function heatLevel(status: string): HeatLevel {
       return 'off';
   }
 }
+
+export interface PieArc {
+  /** Position of the value in the input (so slices keep their entity's slot). */
+  index: number;
+  /** Degrees clockwise from 12 o'clock. */
+  start: number;
+  end: number;
+  /** SVG path on a 100 × 100 view box centred at 50,50 with radius 50. */
+  path: string;
+}
+
+const point = (degrees: number, r = 50) => {
+  const rad = ((degrees - 90) * Math.PI) / 180;
+  return `${(50 + r * Math.cos(rad)).toFixed(3)} ${(50 + r * Math.sin(rad)).toFixed(3)}`;
+};
+
+/**
+ * Slices of one whole, clockwise from 12 o'clock in the given order (docs/adr/0045: a pie only for at most 3 parts).
+ * Zero and negative values get no slice; a single slice is the full circle; the angles add up to 360.
+ */
+export function pieArcs(values: readonly number[]): PieArc[] {
+  const total = values.reduce((sum, v) => sum + Math.max(0, v), 0);
+  if (total <= 0) return [];
+  const shown = values.flatMap((value, index) => (value > 0 ? [{ value, index }] : []));
+  if (shown.length === 1) {
+    return [
+      {
+        index: shown[0]!.index,
+        start: 0,
+        end: 360,
+        path: 'M 50 0 A 50 50 0 1 1 50 100 A 50 50 0 1 1 50 0 Z',
+      },
+    ];
+  }
+  let at = 0;
+  return shown.map(({ value, index }, i) => {
+    const start = at;
+    const end = i === shown.length - 1 ? 360 : at + (value / total) * 360;
+    at = end;
+    const large = end - start > 180 ? 1 : 0;
+    return {
+      index,
+      start,
+      end,
+      path: `M 50 50 L ${point(start)} A 50 50 0 ${large} 1 ${point(end)} Z`,
+    };
+  });
+}
+
+export type DueChip =
+  | { kind: 'none' }
+  | { kind: 'overdue'; days: number }
+  | { kind: 'today' }
+  | { kind: 'tomorrow' }
+  | { kind: 'date'; date: string };
+
+const dayNumber = (date: string) =>
+  Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 864e5;
+
+/** How a task's due date reads next to "today" (both `YYYY-MM-DD` in the workspace time zone). */
+export function dueChip(dueDate: string | null, today: string): DueChip {
+  if (!dueDate) return { kind: 'none' };
+  const diff = dayNumber(dueDate) - dayNumber(today);
+  if (diff < 0) return { kind: 'overdue', days: -diff };
+  if (diff === 0) return { kind: 'today' };
+  if (diff === 1) return { kind: 'tomorrow' };
+  return { kind: 'date', date: dueDate };
+}
+
+/** Sort key for "next due": overdue and soonest first, undated last. */
+export const byDueDate = <T extends { dueDate: string | null }>(a: T, b: T): number =>
+  (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31');

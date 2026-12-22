@@ -118,12 +118,31 @@
     },
     "projects": {
       "title": "Активни проекти",
-      "empty": "Няма активни проекти."
+      "empty": "Няма активни проекти.",
+      "offTrack_one": "{{count}} извън плана",
+      "offTrack_other": "{{count}} извън плана",
+      "atRisk_one": "{{count}} в риск",
+      "atRisk_other": "{{count}} в риск",
+      "allOnTrack_one": "По план",
+      "allOnTrack_other": "Всички {{count}} по план",
+      "ended": "Приключил на {{date}}",
+      "moreAttention_one": "+{{count}} още изисква внимание",
+      "moreAttention_other": "+{{count}} още изискват внимание",
+      "ofFirst": "Преброени от първите {{count}} от {{total}} активни проекта."
     },
     "tasks": {
       "title": "Моите задачи",
       "empty": "Няма отворени задачи.",
-      "due": "срок {{date}}"
+      "due": "срок {{date}}",
+      "open_one": "{{count}} отворена",
+      "open_other": "{{count}} отворени",
+      "overdue_one": "{{count}} просрочена",
+      "overdue_other": "{{count}} просрочени",
+      "nextDue": "Следващи по срок",
+      "dueOverdue_one": "Просрочена с {{count}} ден",
+      "dueOverdue_other": "Просрочена с {{count}} дни",
+      "dueToday": "Срок днес",
+      "dueTomorrow": "Срок утре"
     },
     "time": {
       "title": "Часове тази седмица",
@@ -202,11 +221,42 @@
     },
     "notifications": {
       "title": "Последни известия",
-      "empty": "Няма известия."
+      "empty": "Няма известия.",
+      "unread_one": "{{count}} непрочетено",
+      "unread_other": "{{count}} непрочетени",
+      "allRead": "Всичко е прочетено",
+      "markAllRead": "Маркирай всички като прочетени",
+      "unreadItem": "Непрочетено",
+      "group": {
+        "today": "Днес",
+        "yesterday": "Вчера",
+        "earlier": "По-рано"
+      },
+      "byArea": "По области, последните 14 дни",
+      "area": {
+        "leave": "Отсъствия",
+        "attendance": "Присъствие",
+        "time": "Време",
+        "timesheet": "Седмични отчети",
+        "task": "Задачи",
+        "project": "Проекти",
+        "calendar": "Календар",
+        "goal": "Цели",
+        "review": "Оценки",
+        "feedback": "Обратна връзка",
+        "one_on_one": "Срещи 1:1",
+        "checklist": "Чеклисти",
+        "account": "Профил",
+        "other": "Други"
+      }
     },
     "waiting": {
       "title": "Чака мен",
-      "empty": "Нищо не ви чака."
+      "empty": "Нищо не ви чака.",
+      "total_one": "чакащо нещо",
+      "total_other": "чакащи неща",
+      "late_one": "{{count}} закъсняло",
+      "late_other": "{{count}} закъснели"
     },
     "chart_hours_trend": {
       "title": "Тенденция на часовете",

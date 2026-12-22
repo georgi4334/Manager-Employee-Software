@@ -118,12 +118,31 @@
     },
     "projects": {
       "title": "Active projects",
-      "empty": "No active projects."
+      "empty": "No active projects.",
+      "offTrack_one": "{{count}} off track",
+      "offTrack_other": "{{count}} off track",
+      "atRisk_one": "{{count}} at risk",
+      "atRisk_other": "{{count}} at risk",
+      "allOnTrack_one": "On track",
+      "allOnTrack_other": "All {{count}} on track",
+      "ended": "Ended {{date}}",
+      "moreAttention_one": "+{{count}} more needs attention",
+      "moreAttention_other": "+{{count}} more need attention",
+      "ofFirst": "Counted over the first {{count}} of {{total}} active projects."
     },
     "tasks": {
       "title": "My tasks",
       "empty": "No open tasks.",
-      "due": "due {{date}}"
+      "due": "due {{date}}",
+      "open_one": "{{count}} open",
+      "open_other": "{{count}} open",
+      "overdue_one": "{{count}} overdue",
+      "overdue_other": "{{count}} overdue",
+      "nextDue": "Next due",
+      "dueOverdue_one": "{{count}} day overdue",
+      "dueOverdue_other": "{{count}} days overdue",
+      "dueToday": "Due today",
+      "dueTomorrow": "Due tomorrow"
     },
     "time": {
       "title": "Hours this week",
@@ -202,11 +221,42 @@
     },
     "notifications": {
       "title": "Latest notifications",
-      "empty": "No notifications."
+      "empty": "No notifications.",
+      "unread_one": "{{count}} unread",
+      "unread_other": "{{count}} unread",
+      "allRead": "All read",
+      "markAllRead": "Mark all read",
+      "unreadItem": "Unread",
+      "group": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "earlier": "Earlier"
+      },
+      "byArea": "By area, last 14 days",
+      "area": {
+        "leave": "Leave",
+        "attendance": "Attendance",
+        "time": "Time",
+        "timesheet": "Timesheets",
+        "task": "Tasks",
+        "project": "Projects",
+        "calendar": "Calendar",
+        "goal": "Goals",
+        "review": "Reviews",
+        "feedback": "Feedback",
+        "one_on_one": "1:1 meetings",
+        "checklist": "Checklists",
+        "account": "Account",
+        "other": "Other"
+      }
     },
     "waiting": {
       "title": "Waiting for me",
-      "empty": "Nothing is waiting for you."
+      "empty": "Nothing is waiting for you.",
+      "total_one": "thing waiting",
+      "total_other": "things waiting",
+      "late_one": "{{count}} late",
+      "late_other": "{{count}} late"
     },
     "chart_hours_trend": {
       "title": "Hours trend",

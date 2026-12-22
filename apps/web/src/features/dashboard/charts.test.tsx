@@ -5,6 +5,7 @@ import {
   Heatmap,
   HBars,
   Legend,
+  PieChart,
   SegmentBar,
   StackedColumns,
   Timeline,
@@ -188,5 +189,24 @@ describe('chart pieces', () => {
     const list = screen.getByRole('list', { name: 'Hours per day' });
     expect(list).toHaveClass('sr-only');
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('a pie draws one slice per part above zero, in its slot colour, hidden from screen readers', () => {
+    const { container } = render(
+      <PieChart
+        slices={[
+          { key: 'office', value: 30, slot: 1, title: 'Office: 30' },
+          { key: 'remote', value: 0, slot: 2, title: 'Remote: 0' },
+          { key: 'field', value: 10, slot: 3, title: 'Field: 10' },
+        ]}
+      />,
+    );
+    const svg = container.querySelector('svg')!;
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    const paths = svg.querySelectorAll('path');
+    expect(paths).toHaveLength(2);
+    expect(paths[0]).toHaveAttribute('fill', 'var(--chart-1)');
+    expect(paths[1]).toHaveAttribute('fill', 'var(--chart-3)');
+    expect(paths[1]!.querySelector('title')).toHaveTextContent('Field: 10');
   });
 });

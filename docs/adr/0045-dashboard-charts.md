@@ -14,8 +14,8 @@ were not checked: two neighbouring hues were too close for normal vision in ligh
   `features/dashboard/chart-data.ts` (unit tested). Every chart is `aria-hidden` and its values are written as text
   beside it (a legend with values, a value at the bar tip, a list for screen readers), so nothing is colour or shape
   alone. Hover shows each mark's name and value (`title`).
-- **Forms by job** (the dataviz guidance): one whole split into parts is a **segmented bar** with a legend (not a donut
-  or pie); one ratio per named row is a **meter list** (not rings or gauges); change over time is a **line** with its
+- **Forms by job** (the dataviz guidance): one whole split into parts is a **segmented bar** with a legend (not a donut;
+  a **pie** only for one whole of at most three parts, see the amendment); one ratio per named row is a **meter list** (not rings or gauges); change over time is a **line** with its
   average as a dashed reference line; magnitude per name is **horizontal bars**; a people × days grid is a **heatmap**
   on a one-hue ramp; date ranges are a **timeline**; hours per day are **stacked columns** with the 8 h target line.
   One axis per chart, never two scales.
@@ -50,3 +50,19 @@ were not checked: two neighbouring hues were too close for normal vision in ligh
   workspace's own types follow, the masked/unknown type is the neutral slot.
 - The role tree and the time week chart pick up the new hues (same slots).
 - A new chart picks its form from this list and its colours from the slots; a new hue needs a validator run first.
+
+## Amendment (2026-12-22): a pie for three parts, and five widgets with better views
+
+- **Pie** (`PieChart`, geometry `pieArcs`): allowed for one whole of **at most three parts**, where angles are still
+  easy to compare; clockwise from 12 o'clock in the entity's fixed order, slices parted by a 2px line in the card colour,
+  always beside a legend with value and share. Used by "Where people work" (office, remote, field; slot by
+  `ATTENDANCE_MODES`). Every larger split stays a segmented bar.
+- **Waiting for me**: the total as a figure, one horizontal bar per kind (longest first) and what is late in danger words
+  (`countLate`: review parts past due, checklist steps past their date).
+- **Active projects**: off track first, then at risk (count strip with icon and word, a coloured edge per row, status
+  pills in the solid `danger` / `warning` pairs), "Ended …" when the end date passed.
+- **My tasks**: open tasks split by status (segmented bar + legend, same slots as task flow), the overdue count, and the
+  next due tasks with a due chip (`dueChip`: overdue in danger, today in warning).
+- **Latest notifications**: a feed grouped Today / Yesterday / Earlier (`groupByDay`, the user's time zone), an icon
+  per area (`notificationArea`), unread marked in weight and words, relative time (`formatRelative`), opening marks
+  read (`useOpenNotification`, shared with the page), "Mark all read"; wide adds counts by area over 14 days.
