@@ -1,9 +1,11 @@
+import type { DashboardSpan } from '@intime/contracts';
 import { ArrowRight, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from '@/shared/lib/cn';
 import { CountUp } from '@/shared/ui/count-up';
+import { useWidgetSpan } from './grid';
 
 export type Tone = 'primary' | 'info' | 'success' | 'warning';
 
@@ -142,9 +144,15 @@ export function WidgetCard({ title, icon: Icon, to, linkText, children }: Widget
   );
 }
 
-/** Rows of a list card. */
+const ROW_COLUMNS: Record<DashboardSpan, string> = {
+  1: 'divide-y divide-border',
+  2: 'grid grid-cols-2 gap-x-6 [&>li]:border-b [&>li]:border-border',
+  3: 'grid grid-cols-3 gap-x-6 [&>li]:border-b [&>li]:border-border',
+};
+
+/** Rows of a list card; a wider widget lays them out in two or three columns (docs/adr/0044-dashboard-grid.md). */
 export function Rows({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-border">{children}</ul>;
+  return <ul className={ROW_COLUMNS[useWidgetSpan()]}>{children}</ul>;
 }
 
 export function Row({

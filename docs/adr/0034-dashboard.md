@@ -1,6 +1,6 @@
 # ADR 0034: Customisable dashboard
 
-Status: accepted
+Status: accepted (widths and moves in two directions: ADR 0044)
 
 ## Context
 

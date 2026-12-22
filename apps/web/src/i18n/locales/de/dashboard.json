@@ -3,15 +3,30 @@
   "intro": "Ihre Arbeit auf einen Blick.",
   "customize": "Anpassen",
   "editing": "Übersicht anordnen",
-  "editHint": "Widgets verschieben, entfernen oder hinzufügen. Alle im Arbeitsbereich sehen diese Anordnung; jede Person sieht nur die Widgets, auf die sie Zugriff hat.",
+  "editHint": "Widgets verschieben, in der Breite ändern, entfernen oder hinzufügen. Alle im Arbeitsbereich sehen diese Anordnung; jede Person sieht nur die Widgets, auf die sie Zugriff hat. Breiten gelten auf größeren Bildschirmen; Telefone zeigen ein Widget pro Zeile.",
   "save": "Anordnung speichern",
   "cancel": "Abbrechen",
   "reset": "Auf Standard zurücksetzen",
   "addTitle": "Widgets hinzufügen",
   "add": "{{name}} hinzufügen",
   "allAdded": "Alle Widgets sind bereits auf der Übersicht.",
-  "moveUp": "{{name}} nach oben",
-  "moveDown": "{{name}} nach unten",
+  "move": {
+    "left": "{{name}} nach links",
+    "up": "{{name}} nach oben",
+    "down": "{{name}} nach unten",
+    "right": "{{name}} nach rechts"
+  },
+  "widthOf": "Breite von {{name}}",
+  "span": {
+    "1": "Ein Drittel",
+    "2": "Zwei Drittel",
+    "3": "Volle Breite"
+  },
+  "spanShort": {
+    "1": "1/3",
+    "2": "2/3",
+    "3": "3/3"
+  },
   "remove": "{{name}} entfernen",
   "empty": "Hier gibt es noch nichts zu sehen.",
   "hiddenForYou": "Sie haben keinen Zugriff auf dieses Widget; Personen mit Zugriff sehen es.",

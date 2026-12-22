@@ -61,11 +61,8 @@ import { SkeletonLines } from '@/shared/ui/skeleton';
 import { formatDay, formatNumber } from '@/shared/lib/format';
 import { Bars, Meter, Muted, Pill, Row, Rows, StatCard, WidgetCard, type Tone } from './ui';
 
-export type WidgetSize = 'stat' | 'card' | 'wide';
-
 export interface WidgetDef {
   id: DashboardWidget;
-  size: WidgetSize;
   icon: LucideIcon;
   /** Who can use the widget (cosmetic: every request it makes is checked by the server). */
   permission?: PermissionRequirement;
@@ -871,162 +868,140 @@ function NotificationsCard() {
 export const WIDGETS: Record<DashboardWidget, WidgetDef> = {
   stat_presence: {
     id: 'stat_presence',
-    size: 'stat',
     icon: UserCheck,
     permission: 'attendance.view',
     Component: PresenceStat,
   },
   stat_approvals: {
     id: 'stat_approvals',
-    size: 'stat',
     icon: Inbox,
     permission: 'leave.approve',
     Component: ApprovalsStat,
   },
   stat_hours: {
     id: 'stat_hours',
-    size: 'stat',
     icon: Timer,
     permission: 'time.log',
     Component: HoursStat,
   },
   stat_workload: {
     id: 'stat_workload',
-    size: 'stat',
     icon: Gauge,
     permission: 'capacity.view',
     Component: WorkloadStat,
   },
   stat_tasks: {
     id: 'stat_tasks',
-    size: 'stat',
     icon: ListChecks,
     permission: 'task.view',
     Component: TasksStat,
   },
   attendance: {
     id: 'attendance',
-    size: 'card',
     icon: Clock,
     permission: 'attendance.record',
     Component: AttendanceCard,
   },
   leave: {
     id: 'leave',
-    size: 'card',
     icon: CalendarOff,
     permission: 'leave.request',
     Component: LeaveCard,
   },
   approvals: {
     id: 'approvals',
-    size: 'card',
     icon: Inbox,
     permission: 'leave.approve',
     Component: ApprovalsCard,
   },
   calendar: {
     id: 'calendar',
-    size: 'card',
     icon: CalendarDays,
     permission: 'calendar.manage_own',
     Component: CalendarCard,
   },
   projects: {
     id: 'projects',
-    size: 'card',
     icon: Briefcase,
     permission: 'project.view',
     Component: ProjectsCard,
   },
   tasks: {
     id: 'tasks',
-    size: 'card',
     icon: ListChecks,
     permission: 'task.view',
     Component: TasksCard,
   },
-  time: { id: 'time', size: 'wide', icon: Timer, permission: 'time.log', Component: TimeCard },
+  time: { id: 'time', icon: Timer, permission: 'time.log', Component: TimeCard },
   capacity: {
     id: 'capacity',
-    size: 'wide',
     icon: Gauge,
     permission: 'capacity.view',
     Component: CapacityCard,
   },
-  goals: { id: 'goals', size: 'card', icon: Target, permission: 'goal.view', Component: GoalsCard },
+  goals: { id: 'goals', icon: Target, permission: 'goal.view', Component: GoalsCard },
   one_on_ones: {
     id: 'one_on_ones',
-    size: 'card',
     icon: MessagesSquare,
     permission: 'one_on_one.manage',
     Component: OneOnOnesCard,
   },
   feedback: {
     id: 'feedback',
-    size: 'card',
     icon: MessageSquareText,
     permission: 'feedback.give',
     Component: FeedbackCard,
   },
   skills: {
     id: 'skills',
-    size: 'card',
     icon: Award,
     permission: 'skill.view',
     Component: SkillsCard,
   },
   reviews: {
     id: 'reviews',
-    size: 'card',
     icon: ClipboardCheck,
     permission: 'review.view',
     Component: ReviewsCard,
   },
   analytics: {
     id: 'analytics',
-    size: 'wide',
     icon: ChartColumn,
     permission: 'analytics.view_team',
     Component: AnalyticsCard,
   },
   assistant: {
     id: 'assistant',
-    size: 'card',
     icon: Sparkles,
     permission: 'ai.use',
     Component: AssistantCard,
   },
   retention: {
     id: 'retention',
-    size: 'card',
     icon: Archive,
     permission: 'gdpr.manage_retention',
     Component: RetentionCard,
   },
   roles: {
     id: 'roles',
-    size: 'card',
     icon: ShieldCheck,
     permission: 'admin.role.view',
     Component: RolesCard,
   },
   employees: {
     id: 'employees',
-    size: 'card',
     icon: Users,
     permission: 'employee.view_directory',
     Component: EmployeesCard,
   },
   organization: {
     id: 'organization',
-    size: 'card',
     icon: Network,
     permission: 'org.view',
     Component: OrganizationCard,
   },
-  notifications: { id: 'notifications', size: 'card', icon: Bell, Component: NotificationsCard },
-  waiting: { id: 'waiting', size: 'card', icon: Inbox, Component: WaitingCard },
+  notifications: { id: 'notifications', icon: Bell, Component: NotificationsCard },
+  waiting: { id: 'waiting', icon: Inbox, Component: WaitingCard },
 };
 
 export const canUse = (widget: WidgetDef, granted: GrantedPermissions | undefined) =>

@@ -2,7 +2,7 @@ import type { DashboardLayout, GrantedPermissions } from '@intime/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   API,
   errorResponse,
@@ -25,9 +25,9 @@ function dashboard(layout: Partial<DashboardLayout>, permissions?: GrantedPermis
   server.use(
     http.get(`${API}/dashboard/layout`, () => HttpResponse.json(state.layout)),
     http.put(`${API}/dashboard/layout`, async ({ request }) => {
-      const body = (await request.json()) as { widgets: DashboardLayout['widgets'] };
+      const body = (await request.json()) as Pick<DashboardLayout, 'widgets' | 'spans'>;
       state.puts.push(body);
-      state.layout = { ...state.layout, widgets: body.widgets, isDefault: false };
+      state.layout = { ...state.layout, ...body, isDefault: false };
       return HttpResponse.json(state.layout);
     }),
     http.delete(`${API}/dashboard/layout`, () => {
@@ -184,7 +184,10 @@ describe('dashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Add People' }));
     await user.click(screen.getByRole('button', { name: 'Save layout' }));
     await waitFor(() =>
-      expect(state.puts).toEqual([{ widgets: ['organization', 'roles', 'employees'] }]),
+      expect(state.puts).toEqual([
+        // the stored layout had no widths: every widget keeps its default
+        { widgets: ['organization', 'roles', 'employees'], spans: [1, 1, 1] },
+      ]),
     );
     expect(screen.queryByRole('button', { name: 'Save layout' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
@@ -244,5 +247,158 @@ describe('dashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Save layout' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save layout' })).toBeInTheDocument();
+  });
+});
+
+/** A desktop screen: every `min-width` query matches, so the grid has 3 columns. */
+function wideScreen() {
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('min-width'),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  return () => {
+    window.matchMedia = original;
+  };
+}
+
+describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
+  let restore: (() => void) | undefined;
+  afterEach(() => {
+    restore?.();
+    restore = undefined;
+  });
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('moves widgets in four directions as the grid shows them, and saves the widths', async () => {
+    restore = wideScreen();
+    // rows at 3 columns: [Roles Organization Notifications] [People]
+    const state = dashboard({
+      widgets: ['roles', 'organization', 'notifications', 'employees'],
+      spans: [1, 1, 1, 1],
+      canEdit: true,
+    });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+
+    expect(button('Move Roles left')).toBeDisabled();
+    expect(button('Move Roles up')).toBeDisabled();
+    expect(button('Move Roles right')).toBeEnabled();
+    expect(button('Move Roles down')).toBeEnabled();
+    expect(button('Move Latest notifications right')).toBeDisabled();
+    expect(button('Move People up')).toBeEnabled();
+    for (const way of ['left', 'right', 'down'])
+      expect(button(`Move People ${way}`)).toBeDisabled();
+
+    // People goes up into the first column: [People Roles Organization] [Notifications]
+    await user.click(button('Move People up'));
+    expect(button('Move People up')).toBeDisabled();
+    expect(button('Move Latest notifications up')).toBeEnabled();
+    // Organization goes left of Roles
+    await user.click(button('Move Organization left'));
+
+    const width = within(screen.getByRole('group', { name: 'Width of Latest notifications' }));
+    expect(width.getByRole('button', { name: 'One third' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(width.getByRole('button', { name: 'Full width' }));
+    expect(width.getByRole('button', { name: 'Full width' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(width.getByRole('button', { name: 'One third' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    // the preview follows at once
+    const notifications = within(widgetList())
+      .getByRole('heading', { name: 'Latest notifications' })
+      .closest('li')!;
+    expect(notifications).toHaveClass('lg:col-span-3');
+
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([
+        {
+          widgets: ['employees', 'organization', 'roles', 'notifications'],
+          spans: [1, 1, 1, 3],
+        },
+      ]),
+    );
+  });
+
+  it('a removed widget takes its width along; an added one starts at its default', async () => {
+    restore = wideScreen();
+    const state = dashboard({
+      widgets: ['roles', 'organization'],
+      spans: [3, 2],
+      canEdit: true,
+    });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    await user.click(button('Remove Roles'));
+    await user.click(button('Add People'));
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([{ widgets: ['organization', 'employees'], spans: [2, 1] }]),
+    );
+  });
+
+  it('shows a widget at its stored width, and its rows in columns when it is wide', async () => {
+    restore = wideScreen();
+    dashboard({ widgets: ['roles', 'organization'], spans: [2, 1] });
+    await renderApp('/');
+    const roles = within(widgetList()).getByRole('heading', { name: 'Roles' }).closest('li')!;
+    expect(roles).toHaveClass('sm:col-span-2');
+    expect(await within(roles).findByText('Admin')).toBeInTheDocument();
+    expect(within(roles).getByRole('list')).toHaveClass('grid-cols-2');
+    const organization = within(widgetList())
+      .getByRole('heading', { name: 'Organization' })
+      .closest('li')!;
+    expect(organization).not.toHaveClass('sm:col-span-2');
+  });
+
+  it('on a phone everything is one column: up and down only, rows stay a single list', async () => {
+    const state = dashboard({
+      widgets: ['roles', 'organization'],
+      spans: [3, 1],
+      canEdit: true,
+    });
+    await renderApp('/');
+    const roles = within(widgetList()).getByRole('heading', { name: 'Roles' }).closest('li')!;
+    expect(await within(roles).findByText('Admin')).toBeInTheDocument();
+    expect(within(roles).getByRole('list')).not.toHaveClass('grid-cols-3');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Customize' }));
+    expect(button('Move Organization left')).toBeDisabled();
+    expect(button('Move Organization right')).toBeDisabled();
+    await user.click(button('Move Organization up'));
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([{ widgets: ['organization', 'roles'], spans: [1, 3] }]),
+    );
+  });
+
+  it('is translated (de, bg)', async () => {
+    const { initTestI18n } = await import('@/tests/i18n');
+    for (const [language, width, third, left] of [
+      ['de', 'Breite von Rollen', 'Ein Drittel', 'Rollen nach links'],
+      ['bg', 'Ширина на Роли', 'Една трета', 'Роли наляво'],
+    ] as const) {
+      await initTestI18n(language);
+      dashboard({ widgets: ['roles'], canEdit: true });
+      const view = await renderApp('/');
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: /Anpassen|Персонализ/ }));
+      const group = within(screen.getByRole('group', { name: width }));
+      expect(group.getByRole('button', { name: third })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: left })).toBeDisabled();
+      view.unmount();
+    }
   });
 });

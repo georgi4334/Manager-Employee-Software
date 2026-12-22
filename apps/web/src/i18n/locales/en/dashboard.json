@@ -3,15 +3,30 @@
   "intro": "Your work at a glance.",
   "customize": "Customize",
   "editing": "Arrange the dashboard",
-  "editHint": "Move, remove or add widgets. Everybody in the workspace sees this layout; each person only sees the widgets they have access to.",
+  "editHint": "Move, resize, remove or add widgets. Everybody in the workspace sees this layout; each person only sees the widgets they have access to. Widths apply on wider screens; phones show one widget per row.",
   "save": "Save layout",
   "cancel": "Cancel",
   "reset": "Reset to default",
   "addTitle": "Add widgets",
   "add": "Add {{name}}",
   "allAdded": "Every widget is already on the dashboard.",
-  "moveUp": "Move {{name}} up",
-  "moveDown": "Move {{name}} down",
+  "move": {
+    "left": "Move {{name}} left",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "right": "Move {{name}} right"
+  },
+  "widthOf": "Width of {{name}}",
+  "span": {
+    "1": "One third",
+    "2": "Two thirds",
+    "3": "Full width"
+  },
+  "spanShort": {
+    "1": "1/3",
+    "2": "2/3",
+    "3": "3/3"
+  },
   "remove": "Remove {{name}}",
   "empty": "Nothing to show here yet.",
   "hiddenForYou": "You do not have access to this widget; people who do will see it.",
