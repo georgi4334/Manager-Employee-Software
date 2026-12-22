@@ -22,18 +22,18 @@ export function NotificationBell() {
     <Link
       to="/notifications"
       aria-label={t('bell', { count: unread })}
-      className="relative flex size-11 items-center justify-center rounded-xl border border-border bg-surface-muted text-foreground transition-colors hover:bg-secondary active:bg-secondary"
+      className="relative flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:text-primary active:text-primary"
     >
       <Bell
         key={rings}
-        className={rings > 0 ? 'motion-bell-ring size-5' : 'size-5'}
+        className={rings > 0 ? 'motion-bell-ring size-6' : 'size-6'}
         aria-hidden="true"
       />
       {unread > 0 && (
         <span
           key={unread}
           aria-hidden="true"
-          className="motion-badge-pop absolute right-1 top-1 flex min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[0.6875rem] font-semibold leading-5 text-danger-foreground"
+          className="motion-badge-pop absolute right-0.5 top-1 flex min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[0.6875rem] font-semibold leading-5 text-danger-foreground ring-2 ring-background"
         >
           {badge}
         </span>
