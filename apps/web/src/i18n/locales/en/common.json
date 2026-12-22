@@ -40,6 +40,8 @@
     "notificationsHint": "What you hear about, in the app and by email",
     "assistant": "Assistant",
     "assistantHint": "Your key, model and consent",
+    "workspaceSettings": "Workspace settings",
+    "workspaceSettingsHint": "Name, time zone, language and country",
     "leave": "Leave types and policies",
     "leaveHint": "Allowances, carry-over and holidays",
     "rolesHint": "Who may do what",

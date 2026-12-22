@@ -40,6 +40,8 @@
     "notificationsHint": "Worüber Sie informiert werden, in der App und per E-Mail",
     "assistant": "Assistent",
     "assistantHint": "Ihr Schlüssel, Modell und Ihre Zustimmung",
+    "workspaceSettings": "Arbeitsbereich-Einstellungen",
+    "workspaceSettingsHint": "Name, Zeitzone, Sprache und Land",
     "leave": "Abwesenheitsarten und Regeln",
     "leaveHint": "Ansprüche, Übertrag und Feiertage",
     "rolesHint": "Wer was tun darf",

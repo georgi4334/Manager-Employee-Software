@@ -267,7 +267,7 @@ function Group({
   collapsed: boolean;
   /** The "Arrange menu" button beside the heading of the first movable group. */
   trigger?: ReactNode;
-  /** Move buttons beside the heading while the menu is being arranged (docs/adr/0043-menu-group-order.md). */
+  /** Move buttons beside the heading while the menu is being arranged (docs/adr/0046-menu-group-order.md). */
   arrange?: ArrangeControls;
 }) {
   const { t } = useTranslation('nav');

@@ -1,4 +1,4 @@
-# ADR 0043: Arranging the menu groups
+# ADR 0046: Arranging the menu groups
 
 Status: accepted (2026-12-22)
 

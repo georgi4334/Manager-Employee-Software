@@ -316,6 +316,7 @@ describe('drawer sections', () => {
     const drawer = await openAccountMenu(user);
     const workspace = within(drawer.getByRole('region', { name: 'Workspace' }));
     expect(workspace.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/workspace',
       '/leave?tab=settings',
       '/roles',
       '/retention',

@@ -251,7 +251,7 @@ export function visibleNavItems(granted: GrantedPermissions | undefined): NavIte
   );
 }
 
-/** The headed groups a person may arrange (docs/adr/0043-menu-group-order.md); `top` and `admin` stay in place. */
+/** The headed groups a person may arrange (docs/adr/0046-menu-group-order.md); `top` and `admin` stay in place. */
 export const MOVABLE_NAV_GROUPS = ['workday', 'work', 'people', 'growth', 'insights'] as const;
 export type MovableNavGroup = (typeof MOVABLE_NAV_GROUPS)[number];
 

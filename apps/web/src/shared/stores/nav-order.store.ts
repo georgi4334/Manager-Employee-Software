@@ -29,7 +29,7 @@ function writeOrder(order: readonly MovableNavGroup[]): void {
 }
 
 interface NavOrderState {
-  /** The order of the headed menu groups (docs/adr/0043-menu-group-order.md). */
+  /** The order of the headed menu groups (docs/adr/0046-menu-group-order.md). */
   order: MovableNavGroup[];
   move: (group: MovableNavGroup, direction: 'up' | 'down', visible: readonly NavGroup[]) => void;
   reset: () => void;

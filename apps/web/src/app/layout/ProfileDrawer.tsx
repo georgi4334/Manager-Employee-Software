@@ -115,6 +115,13 @@ export function ProfileDrawer() {
   ]);
   const workspace = allowed([
     {
+      to: '/settings/workspace',
+      icon: Building2,
+      label: t('account.workspaceSettings'),
+      hint: t('account.workspaceSettingsHint'),
+      permission: 'admin.tenant.settings',
+    },
+    {
       to: '/leave?tab=settings',
       icon: CalendarOff,
       label: t('account.leave'),
