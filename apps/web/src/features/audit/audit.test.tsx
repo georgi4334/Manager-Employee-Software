@@ -102,7 +102,8 @@ describe('actionTone', () => {
 
 describe('audit log page', () => {
   it('lists entries by day with who did what and about whom', async () => {
-    server.use(...signedInHandlers(userWithRole('admin')));
+    // Times are shown in the workspace time zone, so the test does not depend on the machine's own zone.
+    server.use(...signedInHandlers({ ...userWithRole('admin'), timezone: 'Europe/Sofia' }));
     serve();
     await renderApp('/audit-log');
     expect(await screen.findByRole('heading', { level: 1, name: 'Audit log' })).toBeInTheDocument();
@@ -116,7 +117,7 @@ describe('audit log page', () => {
     expect(first).toHaveTextContent('Ada Admin');
     expect(first).toHaveTextContent('About Eva Martin');
     expect(first).toHaveTextContent('People and organization');
-    expect(first).toHaveTextContent('09:15');
+    expect(first).toHaveTextContent('11:15'); // 09:15 UTC in Sofia (UTC+2 in November)
     // the system and an erased person have no names and no links
     expect(within(main()).getByText('Personal data erased')).toBeInTheDocument();
     expect(within(main()).getByText('System')).toBeInTheDocument();
