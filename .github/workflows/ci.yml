@@ -46,7 +46,8 @@ jobs:
   # Real browser against the real API and database (docs/adr/0012-e2e-and-accessibility.md).
   e2e:
     needs: verify
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 cannot install Chromium on ubuntu-latest (26.04). Lift with a Playwright upgrade.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
