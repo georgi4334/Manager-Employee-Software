@@ -30,6 +30,12 @@
     "4": "4/4"
   },
   "remove": "{{name}} entfernen",
+  "moveMenu": "{{name}} verschieben",
+  "widthCurrent": "Breite von {{name}}: {{width}}",
+  "moved": "{{name}}: Position {{position}} von {{count}}",
+  "removed": "{{name}} entfernt",
+  "undo": "Rückgängig",
+  "dismiss": "Schließen",
   "empty": "Hier gibt es noch nichts zu sehen.",
   "hiddenForYou": "Sie haben keinen Zugriff auf dieses Widget; Personen mit Zugriff sehen es.",
   "viewAll": "Alle anzeigen",

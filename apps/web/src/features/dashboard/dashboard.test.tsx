@@ -181,8 +181,10 @@ describe('dashboard', () => {
     await renderApp('/');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Customize' }));
-    expect(screen.getByRole('button', { name: 'Move Roles up' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Move Latest notifications' }));
     expect(screen.getByRole('button', { name: 'Move Latest notifications down' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Move Roles' }));
+    expect(screen.getByRole('button', { name: 'Move Roles up' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Move Roles down' }));
     await user.click(screen.getByRole('button', { name: 'Remove Latest notifications' }));
     await user.click(screen.getByRole('button', { name: 'Add People' }));
@@ -275,6 +277,12 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     restore = undefined;
   });
   const button = (name: string) => screen.getByRole('button', { name });
+  /** An arrow of a widget's move pad; opens the pad first when it is closed. */
+  const arrow = async (user: ReturnType<typeof userEvent.setup>, name: string, way: string) => {
+    if (!screen.queryByRole('button', { name: `Move ${name} ${way}` }))
+      await user.click(button(`Move ${name}`));
+    return button(`Move ${name} ${way}`);
+  };
 
   it('moves widgets in four directions as the grid shows them, and saves the widths', async () => {
     restore = wideScreen();
@@ -288,30 +296,35 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Customize' }));
 
-    expect(button('Move Roles left')).toBeDisabled();
+    expect(await arrow(user, 'Roles', 'left')).toBeDisabled();
     expect(button('Move Roles up')).toBeDisabled();
     expect(button('Move Roles right')).toBeEnabled();
     expect(button('Move Roles down')).toBeEnabled();
-    expect(button('Move Latest notifications right')).toBeDisabled();
-    expect(button('Move People up')).toBeEnabled();
+    expect(await arrow(user, 'Latest notifications', 'right')).toBeDisabled();
+    expect(await arrow(user, 'People', 'up')).toBeEnabled();
     for (const way of ['left', 'right', 'down'])
       expect(button(`Move People ${way}`)).toBeDisabled();
 
     // People goes up into the first column: [People Roles Organization] [Notifications] (a half no longer fits)
     await user.click(button('Move People up'));
+    // the pad stays open, and focus moves to an arrow that still works
     expect(button('Move People up')).toBeDisabled();
-    expect(button('Move Latest notifications up')).toBeEnabled();
+    expect(button('Move People right')).toHaveFocus();
+    expect(screen.getByText('People: position 1 of 4')).toBeInTheDocument();
+    expect(await arrow(user, 'Latest notifications', 'up')).toBeEnabled();
     // Organization goes left of Roles
-    await user.click(button('Move Organization left'));
+    await user.click(await arrow(user, 'Organization', 'left'));
 
-    const width = within(screen.getByRole('group', { name: 'Width of Latest notifications' }));
-    expect(width.getByRole('button', { name: 'Half' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(width.getByRole('button', { name: 'Full width' }));
-    expect(width.getByRole('button', { name: 'Full width' })).toHaveAttribute(
-      'aria-pressed',
+    await user.click(button('Width of Latest notifications: Half'));
+    const menu = within(screen.getByRole('menu', { name: 'Width of Latest notifications' }));
+    expect(menu.getByRole('menuitemradio', { name: 'Half' })).toHaveAttribute(
+      'aria-checked',
       'true',
     );
-    expect(width.getByRole('button', { name: 'Half' })).toHaveAttribute('aria-pressed', 'false');
+    expect(menu.getByRole('menuitemradio', { name: 'Half' })).toHaveFocus();
+    await user.click(menu.getByRole('menuitemradio', { name: 'Full width' }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button('Width of Latest notifications: Full width')).toHaveFocus();
     // the preview follows at once
     const notifications = within(widgetList())
       .getByRole('heading', { name: 'Latest notifications' })
@@ -327,6 +340,78 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
         },
       ]),
     );
+  });
+
+  it('names each widget on its one-row toolbar; the width menu works from the keyboard', async () => {
+    restore = wideScreen();
+    dashboard({ widgets: ['roles', 'organization'], spans: [1, 2], canEdit: true });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    const toolbar = document.querySelector('[data-toolbar="roles"]')!;
+    expect(toolbar).toHaveClass('flex-nowrap');
+    expect(toolbar).toHaveTextContent('Roles');
+    expect(
+      toolbar.querySelector('[data-span="1"]')!.querySelectorAll('[data-filled]'),
+    ).toHaveLength(1);
+
+    const trigger = button('Width of Roles: Quarter');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const menu = within(screen.getByRole('menu', { name: 'Width of Roles' }));
+    expect(menu.getByRole('menuitemradio', { name: 'Quarter' })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(menu.getByRole('menuitemradio', { name: 'Full width' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(menu.getByRole('menuitemradio', { name: 'Quarter' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('arrow keys in an open move pad move the widget', async () => {
+    restore = wideScreen();
+    const state = dashboard({ widgets: ['roles', 'organization'], spans: [1, 1], canEdit: true });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    await user.click(button('Move Organization'));
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByText('Organization: position 1 of 2')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Move Organization' })).not.toBeInTheDocument();
+    expect(button('Move Organization')).toHaveFocus();
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([{ widgets: ['organization', 'roles'], spans: [1, 1] }]),
+    );
+  });
+
+  it('a removal can be undone: the widget comes back at its place and width', async () => {
+    restore = wideScreen();
+    const state = dashboard({
+      widgets: ['roles', 'organization', 'notifications'],
+      spans: [1, 3, 2],
+      canEdit: true,
+    });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    await user.click(button('Remove Organization'));
+    const toast = screen.getByRole('status');
+    expect(toast).toHaveTextContent('Organization removed');
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toHaveFocus();
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Organization removed')).not.toBeInTheDocument();
+    expect(button('Remove Organization')).toHaveFocus();
+
+    // removed again and saved: the toast goes with the edit mode
+    await user.click(button('Remove Organization'));
+    await user.click(button('Save layout'));
+    await waitFor(() =>
+      expect(state.puts).toEqual([{ widgets: ['roles', 'notifications'], spans: [1, 2] }]),
+    );
+    expect(screen.queryByText('Organization removed')).not.toBeInTheDocument();
   });
 
   it('a removed widget takes its width along; an added one starts at its default', async () => {
@@ -373,6 +458,7 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     expect(within(roles).getByRole('list')).not.toHaveClass('grid-cols-3');
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Customize' }));
+    await user.click(button('Move Organization'));
     expect(button('Move Organization left')).toBeDisabled();
     expect(button('Move Organization right')).toBeDisabled();
     await user.click(button('Move Organization up'));
@@ -384,17 +470,19 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
 
   it('is translated (de, bg)', async () => {
     const { initTestI18n } = await import('@/tests/i18n');
-    for (const [language, width, third, left] of [
-      ['de', 'Breite von Rollen', 'Ein Viertel', 'Rollen nach links'],
-      ['bg', 'Ширина на Роли', 'Една четвърт', 'Роли наляво'],
+    for (const [language, width, third, pad, left] of [
+      ['de', 'Breite von Rollen', 'Ein Viertel', 'Rollen verschieben', 'Rollen nach links'],
+      ['bg', 'Ширина на Роли', 'Една четвърт', 'Преместване на Роли', 'Роли наляво'],
     ] as const) {
       await initTestI18n(language);
       dashboard({ widgets: ['roles'], canEdit: true });
       const view = await renderApp('/');
       const user = userEvent.setup();
       await user.click(await screen.findByRole('button', { name: /Anpassen|Персонализ/ }));
-      const group = within(screen.getByRole('group', { name: width }));
-      expect(group.getByRole('button', { name: third })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: `${width}: ${third}` }));
+      const menu = within(screen.getByRole('menu', { name: width }));
+      expect(menu.getByRole('menuitemradio', { name: third })).toBeChecked();
+      await user.click(screen.getByRole('button', { name: pad }));
       expect(screen.getByRole('button', { name: left })).toBeDisabled();
       view.unmount();
     }

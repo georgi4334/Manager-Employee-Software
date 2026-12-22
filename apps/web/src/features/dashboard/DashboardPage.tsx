@@ -1,5 +1,4 @@
 import {
-  DASHBOARD_SPANS,
   DASHBOARD_WIDGETS,
   gridMoveTarget,
   moveInGrid,
@@ -9,8 +8,8 @@ import {
   type GrantedPermissions,
   type GridDirection,
 } from '@intime/contracts';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Plus, Settings2, X } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Settings2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMessages } from '@/features/auth/messages';
 import { useCurrentUser } from '@/features/auth/use-auth';
@@ -18,6 +17,7 @@ import { cn } from '@/shared/lib/cn';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { SkeletonCard, SkeletonGroup, SkeletonStatCard } from '@/shared/ui/skeleton';
+import { UndoToast, WidgetToolbar } from './edit-toolbar';
 import { useDashboardLayout, useResetLayout, useSaveLayout } from './hooks';
 import { GRID_CLASS, renderedSpan, SPAN_CLASS, useGridColumns, WidgetSpanProvider } from './grid';
 import { canUse, WIDGETS } from './widgets';
@@ -27,12 +27,12 @@ interface Draft {
   spans: DashboardSpan[];
 }
 
-const MOVES: { direction: GridDirection; icon: typeof ArrowUp }[] = [
-  { direction: 'left', icon: ArrowLeft },
-  { direction: 'up', icon: ArrowUp },
-  { direction: 'down', icon: ArrowDown },
-  { direction: 'right', icon: ArrowRight },
-];
+/** The last removal, kept so it can be undone until the next one, Save or Cancel. */
+interface Removed {
+  draft: Draft;
+  id: DashboardWidget;
+  stamp: number;
+}
 
 /** The workspace dashboard (docs/adr/0034-dashboard.md): an administrator arranges it for everybody. */
 export function DashboardPage() {
@@ -43,8 +43,27 @@ export function DashboardPage() {
   const save = useSaveLayout();
   const reset = useResetLayout();
   const columns = useGridColumns();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraftState] = useState<Draft | null>(null);
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const focusAfterUndo = useRef<DashboardWidget | null>(null);
   const editing = draft !== null;
+  const setDraft = (next: Draft | null) => {
+    setDraftState(next);
+    if (next === null) {
+      setRemoved(null);
+      setAnnouncement('');
+    }
+  };
+
+  // After Undo, focus goes back to the restored widget's toolbar.
+  useEffect(() => {
+    const id = focusAfterUndo.current;
+    if (!id) return;
+    focusAfterUndo.current = null;
+    const buttons = document.querySelectorAll<HTMLButtonElement>(`[data-toolbar="${id}"] button`);
+    buttons[buttons.length - 1]?.focus();
+  }, [draft]);
   const granted = user?.permissions as GrantedPermissions | undefined;
 
   const ids = draft?.widgets ?? layout.data?.widgets ?? [];
@@ -53,16 +72,32 @@ export function DashboardPage() {
   // While arranging every widget is placed (moves follow what is on screen); otherwise only the usable ones.
   const shown = editing ? ids : ids.filter((id) => canUse(WIDGETS[id], granted));
   const move = (index: number, direction: GridDirection) => {
+    const id = ids[index]!;
     const next = moveInGrid(ids, spans, index, direction, columns);
     setDraft({ widgets: next.list, spans: next.spans });
+    setAnnouncement(
+      t('moved', { name: title(id), position: next.list.indexOf(id) + 1, count: next.list.length }),
+    );
   };
   const resize = (index: number, span: DashboardSpan) =>
     setDraft({ widgets: ids, spans: spans.map((s, i) => (i === index ? span : s)) });
-  const removeAt = (index: number) =>
+  const removeAt = (index: number) => {
+    setRemoved({
+      draft: { widgets: ids, spans },
+      id: ids[index]!,
+      stamp: (removed?.stamp ?? 0) + 1,
+    });
     setDraft({
       widgets: ids.filter((_, i) => i !== index),
       spans: spans.filter((_, i) => i !== index),
     });
+  };
+  const undoRemove = () => {
+    if (!removed) return;
+    setDraft(removed.draft);
+    setRemoved(null);
+    focusAfterUndo.current = removed.id;
+  };
   const addWidget = (id: DashboardWidget) =>
     setDraft({ widgets: [...ids, id], spans: [...spans, WIDGET_DEFAULT_SPAN[id]] });
   const missing = DASHBOARD_WIDGETS.filter((id) => !ids.includes(id));
@@ -154,51 +189,17 @@ export function DashboardPage() {
               )}
             >
               {editing && (
-                <div className="flex flex-wrap items-center justify-end gap-1">
-                  <div
-                    role="group"
-                    aria-label={t('widthOf', { name: title(id) })}
-                    className="mr-auto flex rounded-lg border border-border p-0.5"
-                  >
-                    {DASHBOARD_SPANS.map((option) => (
-                      <Button
-                        key={option}
-                        variant="ghost"
-                        size="icon"
-                        aria-pressed={span === option}
-                        aria-label={t(`span.${option}`)}
-                        title={t(`span.${option}`)}
-                        onClick={() => resize(index, option)}
-                        className={cn(
-                          'text-xs tabular-nums',
-                          span === option && 'bg-accent text-accent-foreground',
-                        )}
-                      >
-                        <span aria-hidden="true">{t(`spanShort.${option}`)}</span>
-                      </Button>
-                    ))}
-                  </div>
-                  {MOVES.map(({ direction, icon: Icon }) => (
-                    <Button
-                      key={direction}
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t(`move.${direction}`, { name: title(id) })}
-                      disabled={gridMoveTarget(spans, index, direction, columns) === null}
-                      onClick={() => move(index, direction)}
-                    >
-                      <Icon className="size-4" aria-hidden="true" />
-                    </Button>
-                  ))}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('remove', { name: title(id) })}
-                    onClick={() => removeAt(index)}
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </Button>
-                </div>
+                <WidgetToolbar
+                  id={id}
+                  name={title(id)}
+                  icon={widget.icon}
+                  span={span}
+                  position={index}
+                  canMove={(direction) => gridMoveTarget(spans, index, direction, columns) !== null}
+                  onMove={(direction) => move(index, direction)}
+                  onResize={(option) => resize(index, option)}
+                  onRemove={() => removeAt(index)}
+                />
               )}
               {/* While arranging, the widgets are a preview: their links must not navigate away. */}
               <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-1" inert={editing}>
@@ -217,6 +218,18 @@ export function DashboardPage() {
           );
         })}
       </ul>
+
+      {editing && (
+        <p aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
+      )}
+      <UndoToast
+        message={removed ? t('removed', { name: title(removed.id) }) : null}
+        stamp={removed?.stamp ?? 0}
+        onUndo={undoRemove}
+        onDismiss={() => setRemoved(null)}
+      />
 
       {editing && (
         <section aria-labelledby="dashboard-add" className="space-y-3">

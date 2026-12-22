@@ -47,3 +47,15 @@ one. Widgets should be able to show more when they have more room.
 - Existing stored layouts keep their order and get default spans.
 - A new widget adds its default span to `WIDGET_DEFAULT_SPAN` (typecheck fails otherwise).
 - Drag and drop, free placement with gaps, per-person layouts and heights stay out of scope.
+
+## Amendment (2026-12-22): one-row edit toolbar
+
+- While arranging, each widget has **one toolbar row that never wraps** (`features/dashboard/edit-toolbar.tsx`): the
+  widget's icon and name, a **width menu**, a **move pad** and, behind a divider, **remove**. Every control is 44px.
+- Width menu: the button shows a four-cell picture (`SpanGlyph`) and `1/4`…`4/4`, named "Width of X: Half"; the menu
+  lists Quarter, Half, Three quarters, Full width as `menuitemradio` (arrow keys, Home/End, Escape returns focus).
+- Move pad: "Move X" opens the four arrows as a cross (same names and the same `gridMoveTarget` disabling). It stays
+  open while moving; arrow keys inside it move the widget; focus stays on a working arrow; the card scrolls into view
+  and a polite live region says "X: position 3 of 12".
+- Remove is red on hover and focus. The last removal can be undone from a toast ("X removed · Undo", 6 s, focus on
+  Undo) until the next removal, Save or Cancel; Undo restores place and width.

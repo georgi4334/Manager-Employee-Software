@@ -30,6 +30,12 @@
     "4": "4/4"
   },
   "remove": "Remove {{name}}",
+  "moveMenu": "Move {{name}}",
+  "widthCurrent": "Width of {{name}}: {{width}}",
+  "moved": "{{name}}: position {{position}} of {{count}}",
+  "removed": "{{name}} removed",
+  "undo": "Undo",
+  "dismiss": "Dismiss",
   "empty": "Nothing to show here yet.",
   "hiddenForYou": "You do not have access to this widget; people who do will see it.",
   "viewAll": "View all",
