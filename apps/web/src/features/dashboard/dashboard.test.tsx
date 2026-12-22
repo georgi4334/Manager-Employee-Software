@@ -274,10 +274,10 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
 
   it('moves widgets in four directions as the grid shows them, and saves the widths', async () => {
     restore = wideScreen();
-    // rows at 3 columns: [Roles Organization Notifications] [People]
+    // rows at 4 columns: [Roles Organization Notifications(1/2)] [People]
     const state = dashboard({
       widgets: ['roles', 'organization', 'notifications', 'employees'],
-      spans: [1, 1, 1, 1],
+      spans: [1, 1, 2, 1],
       canEdit: true,
     });
     await renderApp('/');
@@ -293,7 +293,7 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     for (const way of ['left', 'right', 'down'])
       expect(button(`Move People ${way}`)).toBeDisabled();
 
-    // People goes up into the first column: [People Roles Organization] [Notifications]
+    // People goes up into the first column: [People Roles Organization] [Notifications] (a half no longer fits)
     await user.click(button('Move People up'));
     expect(button('Move People up')).toBeDisabled();
     expect(button('Move Latest notifications up')).toBeEnabled();
@@ -301,31 +301,25 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
     await user.click(button('Move Organization left'));
 
     const width = within(screen.getByRole('group', { name: 'Width of Latest notifications' }));
-    expect(width.getByRole('button', { name: 'One third' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(width.getByRole('button', { name: 'Half' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(width.getByRole('button', { name: 'Full width' }));
     expect(width.getByRole('button', { name: 'Full width' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(width.getByRole('button', { name: 'One third' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(width.getByRole('button', { name: 'Half' })).toHaveAttribute('aria-pressed', 'false');
     // the preview follows at once
     const notifications = within(widgetList())
       .getByRole('heading', { name: 'Latest notifications' })
       .closest('li')!;
-    expect(notifications).toHaveClass('lg:col-span-3');
+    expect(notifications).toHaveClass('xl:col-span-4');
 
     await user.click(button('Save layout'));
     await waitFor(() =>
       expect(state.puts).toEqual([
         {
           widgets: ['employees', 'organization', 'roles', 'notifications'],
-          spans: [1, 1, 1, 3],
+          spans: [1, 1, 1, 4],
         },
       ]),
     );
@@ -387,8 +381,8 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
   it('is translated (de, bg)', async () => {
     const { initTestI18n } = await import('@/tests/i18n');
     for (const [language, width, third, left] of [
-      ['de', 'Breite von Rollen', 'Ein Drittel', 'Rollen nach links'],
-      ['bg', 'Ширина на Роли', 'Една трета', 'Роли наляво'],
+      ['de', 'Breite von Rollen', 'Ein Viertel', 'Rollen nach links'],
+      ['bg', 'Ширина на Роли', 'Една четвърт', 'Роли наляво'],
     ] as const) {
       await initTestI18n(language);
       dashboard({ widgets: ['roles'], canEdit: true });

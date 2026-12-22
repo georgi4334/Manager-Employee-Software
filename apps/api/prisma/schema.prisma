@@ -1448,7 +1448,7 @@ model DashboardLayout {
   id        String   @id @default(uuid(7)) @db.Uuid
   tenantId  String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
   widgets     String[]
-  /// One width (1-3 thirds) per widget, parallel to widgets (docs/adr/0044-dashboard-grid.md).
+  /// One width (1-4 quarters of the widest row) per widget, parallel to widgets (docs/adr/0044-dashboard-grid.md).
   widgetSpans Int[]    @default([]) @map("widget_spans") @db.SmallInt
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

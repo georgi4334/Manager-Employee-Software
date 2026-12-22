@@ -72,7 +72,7 @@ describe('dashboard spans', () => {
     ['fewer spans than widgets', { widgets: ['tasks', 'time'], spans: [1] }],
     ['more spans than widgets', { widgets: ['tasks'], spans: [1, 2] }],
     ['a span of 0', { widgets: ['tasks'], spans: [0] }],
-    ['a span of 4', { widgets: ['tasks'], spans: [4] }],
+    ['a span of 5', { widgets: ['tasks'], spans: [5] }],
     ['a fractional span', { widgets: ['tasks'], spans: [1.5] }],
     ['a span as text', { widgets: ['tasks'], spans: ['2'] }],
   ])('refuses %s', (_name, body) => {
@@ -82,18 +82,26 @@ describe('dashboard spans', () => {
     const result = dashboardLayoutRequestSchema.safeParse({ widgets: ['tasks'], spans: [] });
     expect(result.error?.issues[0]).toMatchObject({ path: ['spans'], message: 'spans_mismatch' });
   });
-  it('every widget has a default span of 1 to 3', () => {
-    for (const id of DASHBOARD_WIDGETS) expect([1, 2, 3]).toContain(WIDGET_DEFAULT_SPAN[id]);
+  it('accepts every quarter, the full row included', () => {
+    expect(
+      dashboardLayoutRequestSchema.safeParse({
+        widgets: ['tasks', 'time', 'roles', 'goals'],
+        spans: [1, 2, 3, 4],
+      }).success,
+    ).toBe(true);
   });
-  it('the default layout fills its rows at 3 columns (no gap before the last row)', () => {
+  it('every widget has a default span of 1 to 4', () => {
+    for (const id of DASHBOARD_WIDGETS) expect([1, 2, 3, 4]).toContain(WIDGET_DEFAULT_SPAN[id]);
+  });
+  it('the default layout fills its rows at 4 columns (no gap before the last row)', () => {
     const places = placeWidgets(
       DEFAULT_DASHBOARD.map((id) => WIDGET_DEFAULT_SPAN[id]),
-      3,
+      4,
     );
     const last = Math.max(...places.map((p) => p.row));
     for (let row = 0; row < last; row++) {
       const used = places.filter((p) => p.row === row).reduce((sum, p) => sum + p.width, 0);
-      expect(used, `row ${row}`).toBe(3);
+      expect(used, `row ${row}`).toBe(4);
     }
   });
 });
@@ -205,5 +213,22 @@ describe('moving in the grid', () => {
   it('changes nothing for an index out of range', () => {
     expect(move(9, 'up')).toBe(list.join(''));
     expect(gridMoveTarget(ones, -1, 'down', 3)).toBeNull();
+  });
+  it('works on the 4-column desktop grid with quarter widths', () => {
+    // [a b c(2)] [d(3) e] [f(4)] [g]
+    const spans: DashboardSpan[] = [1, 1, 2, 3, 1, 4, 1];
+    expect(placeWidgets(spans, 4).map((p) => p.row)).toEqual([0, 0, 0, 1, 1, 2, 3]);
+    // e sits in column 3, under c (columns 2-3): up takes c's place
+    expect(move(4, 'up', spans, 4)).toBe('abecdfg');
+    // a full-width widget never moves sideways, but up and down
+    expect(gridMoveTarget(spans, 5, 'left', 4)).toBeNull();
+    expect(gridMoveTarget(spans, 5, 'right', 4)).toBeNull();
+    expect(move(5, 'down', spans, 4)).toBe('abcdegf');
+    // on 3 columns a full-width (4) widget still fills its row
+    expect(placeWidgets([1, 4, 1], 3)).toEqual([
+      { row: 0, col: 0, width: 1 },
+      { row: 1, col: 0, width: 3 },
+      { row: 2, col: 0, width: 1 },
+    ]);
   });
 });

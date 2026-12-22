@@ -112,21 +112,21 @@ describe.skipIf(!urls)('dashboard layout over HTTP (real database)', () => {
   it('stores a width per widget and moves it with the widget', async () => {
     const res = await acme.admin.agent
       .put(`${api}/dashboard/layout`)
-      .send({ widgets: ['tasks', 'analytics', 'roles'], spans: [3, 1, 2] });
+      .send({ widgets: ['tasks', 'analytics', 'roles', 'goals'], spans: [4, 1, 2, 3] });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await read(dan)).toMatchObject({
-      widgets: ['tasks', 'analytics', 'roles'],
-      spans: [3, 1, 2],
+      widgets: ['tasks', 'analytics', 'roles', 'goals'],
+      spans: [4, 1, 2, 3],
     });
     const row = await system.dashboardLayout.findUniqueOrThrow({
       where: { tenantId: acme.tenantId },
     });
-    expect(row.widgetSpans).toEqual([3, 1, 2]);
+    expect(row.widgetSpans).toEqual([4, 1, 2, 3]);
   });
 
   it.each([
     ['fewer widths than widgets', { widgets: ['tasks', 'roles'], spans: [1] }],
-    ['a width of 4', { widgets: ['tasks'], spans: [4] }],
+    ['a width of 5', { widgets: ['tasks'], spans: [5] }],
     ['a width of 0', { widgets: ['tasks'], spans: [0] }],
     ['a width as text', { widgets: ['tasks'], spans: ['2'] }],
   ])('refuses %s', async (_name, body) => {
@@ -151,8 +151,8 @@ describe.skipIf(!urls)('dashboard layout over HTTP (real database)', () => {
     expect((await read(dan)).spans).toEqual([3, 1, 1]);
   });
 
-  it('the database refuses widths outside 1 to 3', async () => {
-    for (const widgetSpans of [[4], [0], [1, 2, -1]]) {
+  it('the database refuses widths outside 1 to 4', async () => {
+    for (const widgetSpans of [[5], [0], [1, 2, -1]]) {
       await expect(
         system.dashboardLayout.update({
           where: { tenantId: acme.tenantId },

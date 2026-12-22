@@ -1,6 +1,6 @@
 # ADR 0044: Dashboard grid (widths and moves in two directions)
 
-Status: accepted (2026-12-22). Extends ADR 0034.
+Status: accepted (2026-12-22). Extends ADR 0034. Amended the same day: widths are quarters (see below).
 
 ## Context
 
@@ -10,11 +10,14 @@ one. Widgets should be able to show more when they have more room.
 
 ## Decision
 
-- **Widths in thirds.** Every widget on the layout has a span `1 | 2 | 3` (`DashboardSpan`): a third, two thirds or the
-  full row of the desktop grid. Each widget has a default span in the catalog (`WIDGET_DEFAULT_SPAN` in contracts:
-  stat cards and list cards 1, chart cards 2). The grid has **3 columns from `lg`**, 2 from `sm` (span 1 = half, 2 and 3
-  = full) and 1 on phones (everything full width).
-- **Stored beside the ids**: `dashboard_layout.widget_spans smallint[] NOT NULL DEFAULT '{}'`, values 1–3 (CHECK). The
+- **Widths in quarters.** Every widget on the layout has a span `1 | 2 | 3 | 4` (`DashboardSpan`): a quarter, a half,
+  three quarters or the full row of the widest grid. Each widget has a default span in the catalog
+  (`WIDGET_DEFAULT_SPAN` in contracts: stat cards and list cards 1, chart cards 2). The grid has **4 columns from
+  `xl`**, 3 from `lg`, 2 from `sm` and 1 on phones; a span takes at most the columns there are (so on `lg` three
+  quarters and full are both the whole row). The first version used thirds (3 columns from `lg`), which made the small
+  boxes too wide; migration `20261222120000_dashboard_spans_quarters` maps stored thirds to 1/3 → 1/4, 2/3 → 1/2 and
+  full → full.
+- **Stored beside the ids**: `dashboard_layout.widget_spans smallint[] NOT NULL DEFAULT '{}'`, values 1–4 (CHECK). The
   arrays are parallel; there is deliberately **no length CHECK**, so the previous release (which writes `widgets`
   only) keeps working during a deploy. On read, `normalizeDashboard(ids, spans)` drops unknown and repeated ids together
   with their spans and gives any missing or invalid span the widget's default. Still not personal data.
@@ -32,15 +35,15 @@ one. Widgets should be able to show more when they have more room.
     The editor uses the column count of the current screen (`useGridColumns`), so on phones up/down are previous/next and
     left/right are disabled.
 - **Editing** (unchanged otherwise: Customize → Save / Cancel / Reset): each widget gets move left/up/down/right, a
-  width choice (three toggle buttons "One third", "Two thirds", "Full width" with `aria-pressed`, in a group named after
+  width choice (four toggle buttons "Quarter", "Half", "Three quarters", "Full width" with `aria-pressed`, in a group named after
   the widget) and remove. A changed width is visible at once in the preview.
 - **Views by width**: the page wraps each widget in `WidgetSpanContext`; `useWidgetSpan()` returns the span **as
-  rendered** (1 on phones, at most 2 on tablets). Shared pieces adapt to it (list rows flow into 1, 2 or 3 columns);
+  rendered** (1 on phones, at most 2 on tablets, 3 on `lg`). Shared pieces adapt to it (list rows flow into 1, 2 or 3 columns);
   widget-specific views per width come in the next step.
 
 ## Consequences
 
-- The default layout's order was adjusted so its rows fill up at 3 columns (the hours chart sits next to the calendar).
+- The default layout's order was adjusted so its rows fill up at 4 columns: four stat cards, then attendance, tasks and the hours chart (a half), then four list cards.
 - Existing stored layouts keep their order and get default spans.
 - A new widget adds its default span to `WIDGET_DEFAULT_SPAN` (typecheck fails otherwise).
 - Drag and drop, free placement with gaps, per-person layouts and heights stay out of scope.

@@ -18,14 +18,16 @@
   },
   "widthOf": "Width of {{name}}",
   "span": {
-    "1": "One third",
-    "2": "Two thirds",
-    "3": "Full width"
+    "1": "Quarter",
+    "2": "Half",
+    "3": "Three quarters",
+    "4": "Full width"
   },
   "spanShort": {
-    "1": "1/3",
-    "2": "2/3",
-    "3": "3/3"
+    "1": "1/4",
+    "2": "1/2",
+    "3": "3/4",
+    "4": "4/4"
   },
   "remove": "Remove {{name}}",
   "empty": "Nothing to show here yet.",

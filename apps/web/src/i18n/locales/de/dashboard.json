@@ -18,14 +18,16 @@
   },
   "widthOf": "Breite von {{name}}",
   "span": {
-    "1": "Ein Drittel",
-    "2": "Zwei Drittel",
-    "3": "Volle Breite"
+    "1": "Ein Viertel",
+    "2": "Halbe Breite",
+    "3": "Drei Viertel",
+    "4": "Volle Breite"
   },
   "spanShort": {
-    "1": "1/3",
-    "2": "2/3",
-    "3": "3/3"
+    "1": "1/4",
+    "2": "1/2",
+    "3": "3/4",
+    "4": "4/4"
   },
   "remove": "{{name}} entfernen",
   "empty": "Hier gibt es noch nichts zu sehen.",

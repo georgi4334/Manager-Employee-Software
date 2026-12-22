@@ -148,6 +148,7 @@ const ROW_COLUMNS: Record<DashboardSpan, string> = {
   1: 'divide-y divide-border',
   2: 'grid grid-cols-2 gap-x-6 [&>li]:border-b [&>li]:border-border',
   3: 'grid grid-cols-3 gap-x-6 [&>li]:border-b [&>li]:border-border',
+  4: 'grid grid-cols-3 gap-x-6 [&>li]:border-b [&>li]:border-border',
 };
 
 /** Rows of a list card; a wider widget lays them out in two or three columns (docs/adr/0044-dashboard-grid.md). */

@@ -49,8 +49,8 @@ export const DEFAULT_DASHBOARD: readonly DashboardWidget[] = [
   'notifications',
 ];
 
-/** A widget's width in thirds of the desktop row (docs/adr/0044-dashboard-grid.md). */
-export const DASHBOARD_SPANS = [1, 2, 3] as const;
+/** A widget's width in quarters of the widest desktop row (docs/adr/0044-dashboard-grid.md). */
+export const DASHBOARD_SPANS = [1, 2, 3, 4] as const;
 export type DashboardSpan = (typeof DASHBOARD_SPANS)[number];
 
 /** The width a widget gets when it is added, and when a stored layout has none for it. */
@@ -84,7 +84,7 @@ export const WIDGET_DEFAULT_SPAN: Record<DashboardWidget, DashboardSpan> = {
 };
 
 const widgetSchema = z.enum(DASHBOARD_WIDGETS);
-const spanSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+const spanSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 
 export const dashboardLayoutRequestSchema = z
   .object({
