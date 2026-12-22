@@ -36,7 +36,8 @@ were not checked: two neighbouring hues were too close for normal vision in ligh
 
 ## Consequences
 
-- New widget ids (all optional, not in the default layout): hours trend, top projects, budgets, absence by type, who is
+- New widget ids (all in the default layout since 2026-12-22, in pairs of halves before the notifications so every row
+  stays full at four columns; workspaces with a stored layout keep theirs): hours trend, top projects, budgets, absence by type, who is
   away, headcount by department, work mode, workload heatmap, task flow, project health, goal status, review cycle.
   The hours widget becomes billable / not billable per day; the goals card lists more goals when wider.
   Ids and permissions (`features/dashboard/chart-widgets.tsx`, default width a half): `chart_hours_trend`,

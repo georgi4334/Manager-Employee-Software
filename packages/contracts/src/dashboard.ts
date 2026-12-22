@@ -58,6 +58,19 @@ export const DEFAULT_DASHBOARD: readonly DashboardWidget[] = [
   'waiting',
   'projects',
   'goals',
+  // charts in pairs of halves, so every row stays full at four columns (docs/adr/0045-dashboard-charts.md)
+  'chart_hours_trend',
+  'chart_top_projects',
+  'chart_task_flow',
+  'chart_project_health',
+  'chart_workload_heatmap',
+  'chart_away',
+  'chart_absence_types',
+  'chart_budgets',
+  'chart_departments',
+  'chart_work_mode',
+  'chart_goal_status',
+  'chart_review_cycle',
   'notifications',
 ];
 
