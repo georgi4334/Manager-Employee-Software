@@ -36,7 +36,7 @@ test('an employee rates themself and the administrator finds them by skill', asy
   await expect(eva.getByLabel('Level of TypeScript')).toHaveValue('4');
 
   // she sees only herself in the people list
-  await eva.getByRole('button', { name: 'People' }).click();
+  await eva.getByRole('button', { name: 'People', exact: true }).click();
   await expect(eva.getByText('1 person')).toBeVisible();
 
   await signIn(page, ADMIN_EMAIL);

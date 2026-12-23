@@ -8,6 +8,11 @@ const running = { startTime: '12:48', endTime: null, open: true, minutes: null }
 /** The figures under the ribbon, as "label: value" pairs. */
 function facts(): string[] {
   const list = screen.getByLabelText('The day in figures');
+  // valid <dl>: each group is a <div> directly in the list holding only <dt> and <dd> (axe definition-list)
+  for (const group of Array.from(list.children)) {
+    expect(group.tagName).toBe('DIV');
+    expect(Array.from(group.children).map((child) => child.tagName)).toEqual(['DT', 'DD']);
+  }
   return within(list)
     .getAllByRole('term')
     .map((term) => `${term.textContent}: ${term.nextElementSibling?.textContent}`);

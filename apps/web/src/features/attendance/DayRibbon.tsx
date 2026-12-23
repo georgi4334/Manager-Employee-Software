@@ -145,17 +145,21 @@ function Fact({
   valueClassName?: string;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2">
-      <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center">
-        {mark}
-      </span>
-      <div className="min-w-0">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className={cn('text-sm font-semibold tabular-nums', valueClassName)}>
-          {value}
-          {hint && <span className="ml-1 text-xs font-normal text-muted-foreground">{hint}</span>}
-        </dd>
-      </div>
+    // A <div> inside a <dl> may hold only <dt>/<dd>, so the mark sits inside the <dt>, placed on the tile.
+    <div className="relative min-w-0 rounded-lg border border-border bg-surface py-2 pl-[2.625rem] pr-3">
+      <dt className="text-xs text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className="absolute left-3 top-1/2 grid size-5 -translate-y-1/2 place-items-center"
+        >
+          {mark}
+        </span>
+        {label}
+      </dt>
+      <dd className={cn('text-sm font-semibold tabular-nums', valueClassName)}>
+        {value}
+        {hint && <span className="ml-1 text-xs font-normal text-muted-foreground">{hint}</span>}
+      </dd>
     </div>
   );
 }
