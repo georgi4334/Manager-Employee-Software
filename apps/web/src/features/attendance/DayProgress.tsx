@@ -9,38 +9,48 @@ import { cn } from '@/shared/lib/cn';
 import { TargetBar, type BarTone } from '@/shared/ui/progress';
 import { useDuration } from './RecordRow';
 
+/**
+ * One hue per level so neighbours never blur together: in progress blue, short red, almost amber, complete green,
+ * overtime violet. `pill` is the outlined chip, `fill` the solid colour (status bar, icon circle) and `onFill` the
+ * icon colour on it; the level is always written in words too.
+ */
 export const LEVEL_STYLE: Record<
   AttendanceDayLevel,
-  { bar: BarTone; pill: string; fill: string; icon: typeof Clock }
+  { bar: BarTone; pill: string; fill: string; onFill: string; icon: typeof Clock }
 > = {
   in_progress: {
-    bar: 'primary',
-    pill: 'border-primary/40 bg-accent text-accent-foreground',
-    fill: 'bg-primary',
+    bar: 'info',
+    pill: 'border-info/40 text-info',
+    fill: 'bg-info',
+    onFill: 'text-info-foreground',
     icon: Clock,
   },
   short: {
     bar: 'danger',
     pill: 'border-danger/40 text-danger',
     fill: 'bg-danger',
+    onFill: 'text-danger-foreground',
     icon: AlertTriangle,
   },
   almost: {
     bar: 'warning',
     pill: 'border-warning/40 text-warning',
     fill: 'bg-warning',
+    onFill: 'text-warning-foreground',
     icon: TriangleAlert,
   },
   complete: {
     bar: 'success',
     pill: 'border-success/40 text-success',
     fill: 'bg-success',
+    onFill: 'text-success-foreground',
     icon: CheckCircle2,
   },
   over: {
-    bar: 'danger',
-    pill: 'border-danger/40 text-danger',
-    fill: 'bg-danger',
+    bar: 'overtime',
+    pill: 'border-overtime/40 text-overtime',
+    fill: 'bg-overtime',
+    onFill: 'text-overtime-foreground',
     icon: TrendingUp,
   },
 };
@@ -177,7 +187,7 @@ export function PeriodSummary({ summary }: { summary: AttendanceDaySummary }) {
         className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2"
       >
         {levels.map((level) => {
-          const { pill, icon: Icon } = LEVEL_STYLE[level];
+          const { fill, onFill, icon: Icon } = LEVEL_STYLE[level];
           return (
             <li
               key={level}
@@ -185,7 +195,7 @@ export function PeriodSummary({ summary }: { summary: AttendanceDaySummary }) {
             >
               <span
                 aria-hidden="true"
-                className={cn('grid size-9 shrink-0 place-items-center rounded-full border', pill)}
+                className={cn('grid size-9 shrink-0 place-items-center rounded-full', fill, onFill)}
               >
                 <Icon className="size-4" />
               </span>

@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 /** Status tokens a bar may be filled with; each has a matching text colour for labels inside the fill. */
-export type BarTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'muted';
+export type BarTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'overtime' | 'muted';
 
 const BAR: Record<BarTone, { bar: string; fg: string }> = {
   primary: { bar: 'var(--primary)', fg: 'var(--primary-foreground)' },
@@ -10,6 +10,7 @@ const BAR: Record<BarTone, { bar: string; fg: string }> = {
   warning: { bar: 'var(--warning)', fg: 'var(--warning-foreground)' },
   danger: { bar: 'var(--danger)', fg: 'var(--danger-foreground)' },
   info: { bar: 'var(--info)', fg: 'var(--info-foreground)' },
+  overtime: { bar: 'var(--overtime)', fg: 'var(--overtime-foreground)' },
   muted: { bar: 'var(--muted-foreground)', fg: 'var(--background)' },
 };
 

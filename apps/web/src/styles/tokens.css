@@ -29,6 +29,9 @@
   --danger-foreground: #ffffff;
   --info: #0369a1;
   --info-foreground: #ffffff;
+  /* time beyond the day's target (attendance): its own hue, apart from short (danger) and almost (warning) */
+  --overtime: #6d28d9;
+  --overtime-foreground: #ffffff;
 
   --ring: #e0502d;
 
@@ -128,6 +131,8 @@
   --danger-foreground: #2a0a0a;
   --info: #38bdf8;
   --info-foreground: #031c2c;
+  --overtime: #a78bfa;
+  --overtime-foreground: #1e0b3d;
 
   --ring: #ff7a59;
 
@@ -202,6 +207,8 @@
   --color-danger-foreground: var(--danger-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-overtime: var(--overtime);
+  --color-overtime-foreground: var(--overtime-foreground);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
   --color-sidebar: var(--sidebar);

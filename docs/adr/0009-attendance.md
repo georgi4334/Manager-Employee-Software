@@ -126,3 +126,12 @@ shown" at the end. A failed page keeps the days already shown and shows the erro
 the current days until the new first page arrives. The Team tab pages its person-days the same way (no `employeeId`:
 everybody in the caller's scope; the shared `PagedDays` renders both lists). `GET /attendance/records` stays for other
 clients and is no longer read by the web app.
+
+## Update: one hue per status
+
+In the period summary, "Almost there" (amber), "Overtime" (red like "Short") and "In progress" (orange, the brand)
+looked alike. Each level now has its own hue everywhere it is drawn (day bars, pills, the status bar, the summary
+tiles): in progress **blue** (`info`), short red (`danger`), almost amber (`warning`), complete green (`success`),
+overtime **violet** (new token pair `--overtime` / `--overtime-foreground`: `#6d28d9` on white 7.1:1, `#a78bfa` on the
+dark surfaces 5.8:1 or more; a `BarTone` `overtime`). The summary tiles show the icon in a circle filled with the
+status colour. Colour still never carries the meaning alone: the level is written in words with its own icon.

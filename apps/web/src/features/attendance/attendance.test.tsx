@@ -27,6 +27,7 @@ import {
   userWithRole,
 } from '@/tests/server';
 import { renderApp } from '@/tests/utils';
+import { LEVEL_STYLE } from './DayProgress';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ME = uuid(50);
@@ -646,6 +647,24 @@ describe('history', () => {
     expect(summary).toHaveTextContent('1Short');
     expect(summary).toHaveTextContent('1Overtime');
     expect(summary).not.toHaveTextContent('Almost there');
+  });
+
+  it('gives every status its own colour, and the summary tiles a filled icon circle in it', async () => {
+    const fills = Object.values(LEVEL_STYLE).map((style) => style.fill);
+    expect(new Set(fills).size).toBe(fills.length);
+    serve({
+      records: [
+        record(1, { date: '2026-10-21', minutes: 480 }),
+        record(2, { date: '2026-10-20', minutes: 600, endTime: '19:00' }),
+      ],
+    });
+    await renderApp('/attendance?tab=history');
+    const tiles = within(await screen.findByRole('list', { name: 'Days by status' })).getAllByRole(
+      'listitem',
+    );
+    const circle = (tile: HTMLElement) => tile.querySelector('[aria-hidden="true"]');
+    expect(circle(tiles[0]!)).toHaveClass('bg-success', 'text-success-foreground');
+    expect(circle(tiles[1]!)).toHaveClass('bg-overtime', 'text-overtime-foreground');
   });
 
   it('treats a weekend as a day off: recorded time there is extra, never short', async () => {
