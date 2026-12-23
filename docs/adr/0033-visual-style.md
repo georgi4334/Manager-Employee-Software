@@ -110,7 +110,10 @@ All are decoration: the numbers, the target and the state are always written nex
   dates (period start/end, self and manager deadlines; a passed deadline with missing parts in an open cycle is late).
 - **Day ribbon** (`features/attendance/DayRibbon.tsx`, pure `dayRibbon`): the day on a clock (07:00–19:00, widened to fit): worked
   blocks where they happened, dashed breaks, a Now line for an open record and a marker where the target is (or will be) reached.
-  The line under it says the total, the breaks and the target time. Used on Attendance Today and in day cards. The presence list
+  Under it, `DayFacts` writes the day in figures as small outlined tiles (a `dl`): Target, Target reached (or "Target at …
+  if you keep going"), Breaks, and Over target or Still to go. Each tile carries the ribbon's own mark (the green target
+  line, the dashed break, the level's colour and icon; overtime is violet, never red) and compact durations ("25 min",
+  "8 h"). The tiles sit on `bg-surface`, where the status colours keep 4.5:1. Used on Attendance Today and in day cards. The presence list
   keeps the target line, because presence carries no times.
 
 ## Update: one late mark
