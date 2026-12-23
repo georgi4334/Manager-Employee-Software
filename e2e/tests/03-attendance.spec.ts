@@ -31,7 +31,10 @@ test('an administrator types in a forgotten period of their own', async ({ page 
   await form.getByRole('button', { name: 'Save' }).click();
   await page.goto('/attendance?tab=history');
   await expect(page.getByText('09:00 – 17:30')).toBeVisible();
-  await expect(page.getByText(/Total: \d+ h \d+ min/)).toBeVisible();
+  // the period summary adds the day up (docs/adr/0009-attendance.md)
+  const summary = page.getByRole('region', { name: 'Period summary' });
+  await expect(summary.getByText('Recorded', { exact: true })).toBeVisible();
+  await expect(summary).toContainText(/\d+ h/);
 });
 
 test('an overlapping period is refused with a clear message', async ({ page }) => {

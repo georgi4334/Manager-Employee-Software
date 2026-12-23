@@ -21,7 +21,8 @@ test('an employee downloads everything held about them', async ({ page }, testIn
     'approved',
     'pending',
   ]);
-  expect(doc.attendance.length).toBeGreaterThanOrEqual(2);
+  // the check-in and check-out of the attendance spec (employees no longer type in periods)
+  expect(doc.attendance.length).toBeGreaterThanOrEqual(1);
   expect(doc.calendarEvents.map((e: { title: string }) => e.title)).toEqual(['Dentist']);
   expect(JSON.stringify(doc)).not.toMatch(/passwordHash|tokenHash/);
 });
