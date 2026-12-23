@@ -756,6 +756,8 @@ describe('team', () => {
     expect(rows[0]).toHaveTextContent('Person1 Test');
     expect(rows[0]).toHaveTextContent('Since 08:30 (Remote)');
     expect(rows[0]).toHaveTextContent('Working');
+    expect(within(rows[0]!).getByText('Working')).toHaveClass('bg-info', 'text-info-foreground');
+    expect(within(rows[2]!).getByText('On leave')).not.toHaveClass('bg-info');
     expect(rows[1]).toHaveTextContent('8 h 0 min');
     expect(rows[2]).toHaveTextContent('On leave');
     expect(rows[3]).toHaveTextContent('Not recorded');

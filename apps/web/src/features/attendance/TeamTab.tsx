@@ -28,8 +28,9 @@ import { useAttendanceErrors } from './use-attendance-errors';
 import { cn } from '@/shared/lib/cn';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// working is solid blue like the in-progress line on its card; leave stays outlined blue
 const STATE_STYLE = {
-  working: 'border-primary/40 bg-accent text-accent-foreground',
+  working: 'border-info bg-info text-info-foreground',
   done: 'border-border bg-secondary text-secondary-foreground',
   leave: 'border-info/40 text-info',
   none: 'border-border text-muted-foreground',
