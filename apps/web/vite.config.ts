@@ -7,7 +7,8 @@ import { defineConfig } from 'vitest/config';
 const apiProxy = { '/api': { target: process.env.VITE_DEV_API_TARGET ?? 'http://localhost:3000' } };
 
 export default defineConfig({
-  server: { proxy: apiProxy },
+  // Fixed port: the API only accepts this origin (CORS_ORIGINS / WEB_APP_URL), so never fall back to another one.
+  server: { port: 5173, strictPort: true, proxy: apiProxy },
   preview: { proxy: apiProxy },
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
