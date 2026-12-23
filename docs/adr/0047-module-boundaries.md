@@ -66,6 +66,33 @@ Reviews don't catch these links. They are also what makes a module hard to chang
     `inactive` with its termination date, then the hooks in registration order. Hooks see that state, get the former
     reports (`formerReportIds`) and must not depend on each other; a failing hook rolls everything back.
   - `employees` now `uses` only `audit`, `auth`, `organization`, `roles` and `users`.
+- **Every table has an owner.** `apps/api/eslint/tables.mjs` gives each module:
+  - `owns`: the tables it creates and changes; every table of `prisma/schema.prisma` has exactly one owner;
+  - `reads`: other modules' tables it reads;
+  - `writes`: other modules' tables it also changes.
+
+  Reading another module's table stays allowed, because joining through services would cost queries for no safety
+  gain (RLS already scopes every read), but it must be declared, so the coupling shows up in review. Writes into another
+  module's table are the exception, each with its reason in the map: auth creates accounts, organization keeps the
+  reporting line on `employee` and touches team goals and 1:1s, workspace settings edit the tenant row and the default
+  country, privacy reaches every table with personal data (ADR 0011: a new such table is added to its lists too), and
+  tenants provisions workspaces and fills the demo seed.
+
+  `test/table-ownership.test.ts` scans `src/modules` with the TypeScript compiler: Prisma delegate calls
+  (`tx.leaveRequest.findMany(...)`, `this.system.tenant...`, as reads or writes by the method) and table names in raw SQL
+  (`$queryRaw`, `$executeRaw`, the `Unsafe` calls and `Prisma.sql`: `FROM`/`JOIN` read, `UPDATE`/`INSERT INTO`/
+  `DELETE FROM` write). It fails on an undeclared access (naming file and line), on a declared access the code does not
+  make, and on a table without exactly one owner. It does not see nested writes or relation reads (`include`, a
+  relation in `select`), nor `common/` and `infrastructure/` (`DbOrgRelations` reads `employee`).
+
+- **The wiring matches the map.** `test/di-wiring.test.ts` boots the real application with a mocked database (like the
+  route inventory) and reads Nest's module container. Every module folder must be wired into `AppModule`; a module's
+  Nest imports and everything its providers and controllers inject (constructor types, `@Inject` tokens, factory
+  inputs) may come only from modules in its `uses`. This covers what lint cannot see: a global module or a token reaches
+  a provider without a file import. The global feature modules are a fixed list (`audit`, `notifications`, `roles`),
+  because they skip the imports list. The test also checks the registrations: the sweep steps (auto check-outs before
+  the open-record reminder), the sweep job `erased` and the six employee hooks.
+
 - **Clean-ups made together with the rule** (code moved, behaviour unchanged):
   - The generic helpers left `projects`:
     - `common/errors/app-errors.ts`: `notFound`, `forbidden`, `conflict`, `invalid`, `guardUnique`;
@@ -84,7 +111,7 @@ Reviews don't catch these links. They are also what makes a module hard to chang
 - A new dependency between modules, or a new public file, is a one-line change to `modules.mjs` that shows up in
   review. The lint message names the entry that is missing.
 - A new module must be added to the map; the test fails otherwise.
-- Not in this step:
-  - boundaries in the database: modules still read the tables they need through `TenantDb` (for example the privacy
-    export);
-  - a check of the runtime dependency-injection wiring.
+- A new table is an `owns` entry; reading or writing another module's table is a `reads`/`writes` entry. The test names
+  the file and line of the access that is missing from the map.
+- A new global module, sweep step, sweep job or employee hook changes `test/di-wiring.test.ts` on purpose.
+- Not covered: nested writes and relation reads, and table access from `common/` and `infrastructure/`.
