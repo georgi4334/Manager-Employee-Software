@@ -29,14 +29,13 @@ import { AuditService } from '../audit/audit.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
 import {
   conflict,
-  dateIn,
-  dateOut,
   forbidden,
   guardUnique,
   invalid,
   notFound,
-} from '../projects/projects.shared.js';
-import { workspaceToday } from '../projects/projects.present.js';
+} from '../../common/errors/app-errors.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
 
 const PERSON = { id: true, firstName: true, lastName: true } as const;
 

@@ -15,7 +15,7 @@ import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
-import { conflict, forbidden, invalid, notFound } from '../projects/projects.shared.js';
+import { conflict, forbidden, invalid, notFound } from '../../common/errors/app-errors.js';
 
 const PERSON = { id: true, firstName: true, lastName: true } as const;
 const SELECT = {

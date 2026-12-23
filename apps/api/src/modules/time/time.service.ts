@@ -20,16 +20,15 @@ import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AuthorizationService } from '../../common/auth/authorization.service.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
 import {
   conflict,
-  dateIn,
-  dateOut,
   forbidden,
   guardUnique,
   invalid,
   notFound,
-} from '../projects/projects.shared.js';
+} from '../../common/errors/app-errors.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
 import {
   ENTRY_SELECT,
   assertUnlocked,

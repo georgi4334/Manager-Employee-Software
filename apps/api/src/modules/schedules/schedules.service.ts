@@ -13,8 +13,9 @@ import { AppException } from '../../common/errors/app-exception.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
-import { dateIn, dateOut, notFound } from '../projects/projects.shared.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
+import { notFound } from '../../common/errors/app-errors.js';
 
 /** Working hours per person (docs/adr/0026-working-hours.md): effective-dated weekly minutes. */
 @Injectable()

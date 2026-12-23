@@ -1,22 +1,7 @@
-import {
-  overdueDays,
-  peakAllocation,
-  todayIn,
-  type Assignment,
-  type Milestone,
-} from '@intime/contracts';
+import { overdueDays, peakAllocation, type Assignment, type Milestone } from '@intime/contracts';
 import type { Prisma } from '../../generated/prisma/client.js';
-import type { TenantContext, TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
-import { dateOut } from './projects.shared.js';
-
-/** "Today" in the workspace time zone. */
-export async function workspaceToday(tx: TenantTx, context: TenantContext): Promise<string> {
-  const tenant = await tx.tenant.findUnique({
-    where: { id: context.requireTenantId() },
-    select: { defaultTimezone: true },
-  });
-  return todayIn(tenant?.defaultTimezone ?? 'UTC');
-}
+import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
+import { dateOut } from '../../infrastructure/prisma/db-values.js';
 
 type MilestoneRow = Prisma.MilestoneGetPayload<object>;
 

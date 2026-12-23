@@ -17,7 +17,7 @@ import { LeaveBalancesService } from '../leave/leave-balances.service.js';
 import { LeaveRequestsService } from '../leave/leave-requests.service.js';
 import { LeaveTypesService } from '../leave/leave-types.service.js';
 import { ProjectAccess } from '../projects/project-access.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
 import { TasksService } from '../projects/tasks.service.js';
 import type { ProviderTool } from './ai-provider.client.js';
 

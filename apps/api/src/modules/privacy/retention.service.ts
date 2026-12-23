@@ -16,8 +16,8 @@ import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantContext } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
-import { dateOut } from '../projects/projects.shared.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
+import { dateOut } from '../../infrastructure/prisma/db-values.js';
 
 /** The workspace's retention policy: none stored means the Bulgarian preset, switched off (docs/adr/0027). */
 export async function loadPolicy(tx: TenantTx): Promise<RetentionPolicy> {

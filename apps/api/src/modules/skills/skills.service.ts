@@ -22,7 +22,7 @@ import {
   guardUnique,
   invalid,
   notFound,
-} from '../projects/projects.shared.js';
+} from '../../common/errors/app-errors.js';
 
 const PERSON = { id: true, firstName: true, lastName: true } as const;
 const RATING = {

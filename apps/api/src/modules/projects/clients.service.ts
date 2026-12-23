@@ -9,7 +9,7 @@ import type { RequestAuth } from '../../common/auth/auth.types.js';
 import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { conflict, guardUnique, notFound } from './projects.shared.js';
+import { conflict, guardUnique, notFound } from '../../common/errors/app-errors.js';
 
 /** Clients of the company (docs/adr/0013-clients-and-projects.md). Never deleted, only archived. */
 @Injectable()

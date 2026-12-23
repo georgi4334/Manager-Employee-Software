@@ -14,24 +14,17 @@ import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenan
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ProjectAccess } from './project-access.service.js';
+import { ASSIGNMENT_SELECT, presentAssignments, presentMilestone } from './projects.present.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
+import { PROJECT_SELECT, type ProjectRow } from './projects.shared.js';
 import {
-  ASSIGNMENT_SELECT,
-  presentAssignments,
-  presentMilestone,
-  workspaceToday,
-} from './projects.present.js';
-import {
-  PROJECT_SELECT,
   conflict,
-  dateIn,
-  dateOut,
-  escapeLike,
   forbidden,
   guardUnique,
   invalid,
   notFound,
-  type ProjectRow,
-} from './projects.shared.js';
+} from '../../common/errors/app-errors.js';
+import { dateIn, dateOut, escapeLike } from '../../infrastructure/prisma/db-values.js';
 
 /** Projects (docs/adr/0013-clients-and-projects.md). Health is computed from the milestones, never stored. */
 @Injectable()

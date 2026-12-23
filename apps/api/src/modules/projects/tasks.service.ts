@@ -15,8 +15,9 @@ import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
 import { ProjectAccess } from './project-access.service.js';
-import { workspaceToday } from './projects.present.js';
-import { dateIn, dateOut, escapeLike, forbidden, invalid, notFound } from './projects.shared.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
+import { dateIn, dateOut, escapeLike } from '../../infrastructure/prisma/db-values.js';
+import { forbidden, invalid, notFound } from '../../common/errors/app-errors.js';
 import { ProjectsService } from './projects.service.js';
 
 const SELECT = {

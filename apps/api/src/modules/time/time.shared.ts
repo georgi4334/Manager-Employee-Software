@@ -7,7 +7,8 @@ import {
 } from '@intime/contracts';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { TenantContext, TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
-import { conflict, dateIn, dateOut } from '../projects/projects.shared.js';
+import { conflict } from '../../common/errors/app-errors.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
 
 export const ENTRY_SELECT = {
   id: true,

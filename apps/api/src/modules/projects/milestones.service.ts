@@ -4,8 +4,10 @@ import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { TenantContext } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { presentMilestone, workspaceToday } from './projects.present.js';
-import { dateIn, notFound } from './projects.shared.js';
+import { presentMilestone } from './projects.present.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
+import { dateIn } from '../../infrastructure/prisma/db-values.js';
+import { notFound } from '../../common/errors/app-errors.js';
 import { ProjectsService } from './projects.service.js';
 
 /** Milestones follow the rights on their project (`project.manage`). */

@@ -4,8 +4,8 @@ import { AppException } from '../../common/errors/app-exception.js';
 import { SystemPrismaService } from '../../infrastructure/prisma/system-prisma.service.js';
 import { TenantContext } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
-import { dateOut } from '../projects/projects.shared.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
+import { dateOut } from '../../infrastructure/prisma/db-values.js';
 import { ErasureService } from './erasure.service.js';
 import { loadPolicy } from './retention.service.js';
 

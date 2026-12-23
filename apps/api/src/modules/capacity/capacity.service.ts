@@ -19,7 +19,8 @@ import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { LeaveSettingsService } from '../leave/leave-settings.service.js';
 import { ProjectAccess } from '../projects/project-access.service.js';
 import { SchedulesService } from '../schedules/schedules.service.js';
-import { dateIn, dateOut, escapeLike, notFound } from '../projects/projects.shared.js';
+import { dateIn, dateOut, escapeLike } from '../../infrastructure/prisma/db-values.js';
+import { notFound } from '../../common/errors/app-errors.js';
 
 /**
  * Planned versus actual load and availability (docs/adr/0018-capacity.md): computed from staffing, holidays, approved
