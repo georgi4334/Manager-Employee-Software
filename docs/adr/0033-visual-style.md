@@ -112,3 +112,13 @@ All are decoration: the numbers, the target and the state are always written nex
   blocks where they happened, dashed breaks, a Now line for an open record and a marker where the target is (or will be) reached.
   The line under it says the total, the breaks and the target time. Used on Attendance Today and in day cards. The presence list
   keeps the target line, because presence carries no times.
+
+## Update: one late mark
+
+"Late" and "overdue" were drawn by hand in each feature (outlined red pills, red text), so they were easy to miss and looked
+different from page to page. There is now one mark, `LateBadge` (`shared/ui/late-badge.tsx`): the solid danger pair
+(`bg-danger text-danger-foreground`, 4.5:1 in light and dark) with a warning icon, so it reads without colour too. The word
+carries the meaning: "Late" by default (`common:late`), or the feature's more precise text ("3 days late", "2 overdue",
+"Self-review overdue"). It is used for late inbox rows, overdue review steps, late points on `MilestoneTrack` (cycle
+deadlines, project milestones), overdue checklist steps and counts, overdue goals and the dashboard's overdue tasks and
+waiting counts. A new late or overdue state uses it, never a hand-made red pill. Chart segments keep their own colours.

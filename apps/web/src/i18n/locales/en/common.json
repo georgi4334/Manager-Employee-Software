@@ -63,6 +63,7 @@
   "minute": "Minute",
   "datePlaceholder": "YYYY-MM-DD",
   "timePlaceholder": "HH:MM",
+  "late": "Late",
   "milestone": {
     "done": "done",
     "late": "late",

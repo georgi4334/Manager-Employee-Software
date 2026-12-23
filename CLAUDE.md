@@ -295,6 +295,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 
 - Colours and radii live only in `tokens.css`. Dark side panel (`bg-sidebar`, `text-sidebar-*`) with a curved content panel; cards outlined (`rounded-xl border`), secondary buttons outlined, tabs an orange pill. `--primary` carries text (AA); `--brand` is for fills without text.
 - A new colour pair must be checked for 4.5:1 in light and dark before it is used for text.
+- Every late/overdue state is `LateBadge` (`shared/ui/late-badge.tsx`: solid danger pill, warning icon, "Late" or a precise text); never a hand-made red pill or red text.
 - Progress (ADR 0033): target-based values use `TargetBar` (marker + striped overflow), the one number of a card `Capsule` (glass tube), dated sequences `MilestoneTrack` (evenly spaced, Today pin, vertical on phones), an attendance day `DayRibbon` (clock blocks). All are decoration: values and states are written in text.
 - Overlays (profile drawer, search, dialogs, the phone More sheet) sit on the `.scrim` layer: a dim tint plus a light 6px blur (none with reduced transparency).
 - **Liquid glass**: information containers use the `.glass` class (and `.glass-hover` when interactive) over the tinted `.glass-canvas` content panel, never `border border-border bg-surface shadow-card`. Inputs, alerts, drop-downs and the calendar grids stay solid; reduced transparency and missing `backdrop-filter` fall back to `--glass-solid`.

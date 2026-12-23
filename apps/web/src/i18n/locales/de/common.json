@@ -63,6 +63,7 @@
   "minute": "Minute",
   "datePlaceholder": "JJJJ-MM-TT",
   "timePlaceholder": "HH:MM",
+  "late": "Überfällig",
   "milestone": {
     "done": "erledigt",
     "late": "verspätet",

@@ -80,6 +80,7 @@ import {
 } from './stat-widgets';
 import { useWidgetSpan } from './grid';
 import { cn } from '@/shared/lib/cn';
+import { LateBadge } from '@/shared/ui/late-badge';
 import { formatDate, formatDay, formatNumber, formatRelative } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { byDueDate, dueChip, shares, slotOf } from './chart-data';
@@ -164,9 +165,9 @@ function WaitingCard() {
                 {t('widgets.waiting.total', { count: inbox.items.length })}
               </span>
               {lateTotal > 0 && (
-                <span className="text-sm font-medium text-danger">
+                <LateBadge className="self-center">
                   {t('widgets.waiting.late', { count: lateTotal })}
-                </span>
+                </LateBadge>
               )}
             </p>
             <HBars
@@ -179,9 +180,7 @@ function WaitingCard() {
                 tone: late[kind] > 0 ? 'danger' : 'neutral',
                 note:
                   late[kind] > 0 ? (
-                    <span className="text-danger">
-                      {t('widgets.waiting.late', { count: late[kind] })}
-                    </span>
+                    <LateBadge>{t('widgets.waiting.late', { count: late[kind] })}</LateBadge>
                   ) : undefined,
               }))}
             />
@@ -443,7 +442,7 @@ function DueChip({ dueDate, today }: { dueDate: string | null; today: string }) 
     case 'none':
       return null;
     case 'overdue':
-      return <Pill tone="danger">{t('widgets.tasks.dueOverdue', { count: chip.days })}</Pill>;
+      return <LateBadge>{t('widgets.tasks.dueOverdue', { count: chip.days })}</LateBadge>;
     case 'today':
       return <Pill tone="warning">{t('widgets.tasks.dueToday')}</Pill>;
     case 'tomorrow':
@@ -486,9 +485,9 @@ function TasksCard() {
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
               <span className="font-semibold">{t('widgets.tasks.open', { count: open })}</span>
               {overdue > 0 && (
-                <span className="font-medium text-danger">
+                <LateBadge className="self-center">
                   {t('widgets.tasks.overdue', { count: overdue })}
-                </span>
+                </LateBadge>
               )}
             </p>
             {totals.every((q) => q.data) && (

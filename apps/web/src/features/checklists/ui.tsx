@@ -9,6 +9,7 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '@/features/auth/use-auth';
 import { cn } from '@/shared/lib/cn';
+import { LateBadge } from '@/shared/ui/late-badge';
 
 /** "Today" in the user's time zone, for due states. */
 export function useToday(): string {
@@ -56,9 +57,8 @@ export function StatusPill({ status }: { status: ChecklistStatus }) {
   );
 }
 
-const STATE_STYLE: Record<ChecklistItemState, string> = {
+const STATE_STYLE: Record<Exclude<ChecklistItemState, 'overdue'>, string> = {
   done: 'border-success text-success',
-  overdue: 'border-danger text-danger',
   due_soon: 'border-warning text-warning',
   open: 'border-border text-muted-foreground',
 };
@@ -66,6 +66,7 @@ const STATE_STYLE: Record<ChecklistItemState, string> = {
 /** The due state of a step in words (colour is decoration). */
 export function StateChip({ state }: { state: ChecklistItemState }) {
   const { t } = useTranslation('checklists');
+  if (state === 'overdue') return <LateBadge>{t('state.overdue')}</LateBadge>;
   return (
     <span
       className={cn(

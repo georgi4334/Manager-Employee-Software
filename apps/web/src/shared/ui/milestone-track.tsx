@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/cn';
 import { formatDay } from '@/shared/lib/format';
 import { milestonePosition } from '@/shared/lib/milestone-position';
+import { LateBadge } from './late-badge';
 
 export type MilestoneState = 'done' | 'late' | 'next' | 'upcoming';
 
@@ -134,12 +135,20 @@ export function MilestoneTrack({
               </span>
               <span className="block text-xs text-muted-foreground">
                 {formatDay(p.date, language)}
-                <span className="sr-only">
-                  {' · '}
-                  {t(`milestone.${p.state}`)}
-                </span>
+                {p.state !== 'late' && (
+                  <span className="sr-only">
+                    {' · '}
+                    {t(`milestone.${p.state}`)}
+                  </span>
+                )}
               </span>
-              {p.note && <span className="block text-xs font-medium text-danger">{p.note}</span>}
+              {p.state === 'late' ? (
+                <span className="mt-1 block">
+                  <LateBadge>{p.note}</LateBadge>
+                </span>
+              ) : (
+                p.note && <span className="block text-xs text-muted-foreground">{p.note}</span>
+              )}
             </span>
           </li>
         ))}
