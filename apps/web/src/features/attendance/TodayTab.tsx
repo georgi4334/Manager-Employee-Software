@@ -4,8 +4,10 @@ import {
   attendanceTarget,
   type AttendanceMode,
 } from '@intime/contracts';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePermission } from '@/features/auth/permissions';
 import { isApiError } from '@/shared/api/api-error';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -14,20 +16,28 @@ import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Select } from '@/shared/ui/select';
 import { formatDay } from '@/shared/lib/format';
+import { useViewedAt } from '@/shared/lib/use-viewed-at';
 import { useAttendanceStatus, useCheckIn, useCheckOut } from './hooks';
 import { LevelPill } from './DayProgress';
 import { DayRibbon } from './DayRibbon';
+import { liveMinutes } from './live';
 import { RecordForm } from './RecordForm';
 import { RecordRow, useDuration } from './RecordRow';
 import { useAttendanceErrors } from './use-attendance-errors';
 
-/** Check in and out, today's records and typing in a forgotten period. */
+/**
+ * Check in and out and today's records. While a record is open, the total and the ribbon count up to the moment the
+ * page is looked at (`useViewedAt`: on open and when it comes back to the front), not on a timer. Typing in a forgotten
+ * period needs `attendance.correct` (ADR 0009; the server decides, hiding the button is cosmetic).
+ */
 export function TodayTab() {
   const { t, i18n } = useTranslation('attendance');
   const language = i18n.resolvedLanguage ?? 'en';
   const errors = useAttendanceErrors();
   const duration = useDuration();
   const status = useAttendanceStatus();
+  const viewedAt = useViewedAt();
+  const canCorrect = usePermission('attendance.correct');
   const [adding, setAdding] = useState(false);
 
   if (status.isPending) {
@@ -45,7 +55,8 @@ export function TodayTab() {
     );
   }
 
-  const { today, open, records, minutes } = status.data;
+  const { today, open, records } = status.data;
+  const minutes = liveMinutes(status.data, viewedAt);
   const target = attendanceTarget(today);
   const level = attendanceDayLevel(minutes, { open: Boolean(open), target });
   return (
@@ -63,9 +74,24 @@ export function TodayTab() {
       </Card>
 
       <section className="space-y-2" aria-labelledby="today-records">
-        <h2 id="today-records" className="text-base font-semibold">
-          {t('today.records')}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="today-records" className="text-base font-semibold">
+            {t('today.records')}
+          </h2>
+          {canCorrect && !adding && (
+            <Button variant="secondary" onClick={() => setAdding(true)}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t('form.addTitle')}
+            </Button>
+          )}
+        </div>
+        {adding && (
+          <Card className="space-y-3">
+            <CardTitle>{t('form.addTitle')}</CardTitle>
+            <p className="text-sm text-muted-foreground">{t('form.addHint')}</p>
+            <RecordForm defaultDate={today} onDone={() => setAdding(false)} />
+          </Card>
+        )}
         {records.length === 0 ? (
           <Card>
             <p className="text-center text-sm text-muted-foreground">{t('today.empty')}</p>
@@ -80,18 +106,6 @@ export function TodayTab() {
           </Card>
         )}
       </section>
-
-      {adding ? (
-        <Card className="space-y-3">
-          <CardTitle>{t('form.addTitle')}</CardTitle>
-          <p className="text-sm text-muted-foreground">{t('form.addHint')}</p>
-          <RecordForm defaultDate={today} onDone={() => setAdding(false)} />
-        </Card>
-      ) : (
-        <Button variant="secondary" onClick={() => setAdding(true)}>
-          {t('form.addTitle')}
-        </Button>
-      )}
     </div>
   );
 }

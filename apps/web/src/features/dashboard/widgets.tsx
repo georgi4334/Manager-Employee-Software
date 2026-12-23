@@ -39,6 +39,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiStatus } from '@/features/assistant/hooks';
 import { useAttendanceStatus } from '@/features/attendance/hooks';
+import { liveMinutes } from '@/features/attendance/live';
 import { userHasPermission, type PermissionRequirement } from '@/features/auth/permissions';
 import { useEvents } from '@/features/calendar/hooks';
 import { useCapacity } from '@/features/capacity/hooks';
@@ -80,6 +81,7 @@ import {
 } from './stat-widgets';
 import { useWidgetSpan } from './grid';
 import { cn } from '@/shared/lib/cn';
+import { useViewedAt } from '@/shared/lib/use-viewed-at';
 import { LateBadge } from '@/shared/ui/late-badge';
 import { formatDate, formatDay, formatNumber, formatRelative } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
@@ -200,6 +202,8 @@ function AttendanceCard() {
   const { t } = useLang();
   const query = useAttendanceStatus();
   const status = query.data;
+  // counts the open record up to when the dashboard is looked at, like Attendance › Today
+  const viewedAt = useViewedAt();
   return (
     <Card id="attendance" icon={Clock} to="/attendance">
       <State query={query}>
@@ -211,7 +215,9 @@ function AttendanceCard() {
                 : t('widgets.attendance.out')}
             </Pill>
             <p className="text-sm">
-              {t('widgets.attendance.today', { duration: formatDuration(status.minutes ?? 0) })}
+              {t('widgets.attendance.today', {
+                duration: formatDuration(liveMinutes(status, viewedAt)),
+              })}
             </p>
           </div>
         )}

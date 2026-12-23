@@ -94,3 +94,13 @@ checks in and out; their manager or HR fixes a forgotten check-out. Correctors k
 the last 7 days, never older ones. `canEdit` follows the same rule, so the Edit/Delete buttons and "Add a period" are
 hidden for plain employees (cosmetic; the server refuses with `FORBIDDEN`). Checking out is unchanged and needs only
 `attendance.record`.
+
+## Update: the open record counts up when looked at
+
+`GET /attendance/status` counts finished records only (`minutes`), so "Recorded today" and the ribbon stood still while
+someone was checked in. The web app now adds the open part itself (`liveMinutes` in `features/attendance/live.ts`: from
+the check-in to the moment of looking, capped at 16 h, only for a record that started today). "The moment of looking" is
+`useViewedAt` (`shared/lib/use-viewed-at.ts`): when the page opens and when it comes back to the front (tab shown again,
+window focused); **no timer runs in between**. The status query also re-reads on window focus, so changes made elsewhere
+show up then. The dashboard attendance card uses the same. "Add a period" sits next to the "Today's records" heading and
+opens the form right under it; on the Team tab "Add a record for someone" sits next to the "Records" heading the same way.

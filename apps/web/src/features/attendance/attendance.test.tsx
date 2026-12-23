@@ -5,10 +5,10 @@ import type {
   Presence,
   PresenceItem,
 } from '@intime/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import bgAttendance from '@/i18n/locales/bg/attendance.json';
 import deAttendance from '@/i18n/locales/de/attendance.json';
 import enAttendance from '@/i18n/locales/en/attendance.json';
@@ -252,6 +252,63 @@ describe('the clock', () => {
     expect(screen.getByText('Plan')).toBeInTheDocument();
   });
 
+  describe('while checked in', () => {
+    // only the clock is faked: requests and user events keep their real timers
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+    const working = () =>
+      status({
+        today: '2026-10-20',
+        open: openRecord({ startTime: '08:00', checkInAt: '2026-10-20T06:00:00.000Z' }),
+        records: [openRecord({ startTime: '08:00', checkInAt: '2026-10-20T06:00:00.000Z' })],
+        minutes: 0,
+      });
+
+    it('counts the open record up to the moment the page is looked at', async () => {
+      vi.setSystemTime(new Date('2026-10-20T07:30:00.000Z'));
+      serve({ status: working() });
+      await renderApp('/attendance');
+      expect(await screen.findByText('Recorded today: 1 h 30 min')).toBeInTheDocument();
+    });
+
+    it('catches up when the page comes back to the front, with no timer in between', async () => {
+      vi.setSystemTime(new Date('2026-10-20T07:30:00.000Z'));
+      serve({ status: working() });
+      await renderApp('/attendance');
+      await screen.findByText('Recorded today: 1 h 30 min');
+      // two and a half hours later, nothing has moved while nobody looked
+      vi.setSystemTime(new Date('2026-10-20T10:00:00.000Z'));
+      expect(screen.getByText('Recorded today: 1 h 30 min')).toBeInTheDocument();
+      act(() => {
+        fireEvent(window, new Event('focus'));
+      });
+      expect(await screen.findByText('Recorded today: 4 h 0 min')).toBeInTheDocument();
+    });
+  });
+
+  it('offers "Add a period" next to the records heading only to people who may correct', async () => {
+    serve();
+    await renderApp('/attendance'); // an employee by default
+    await screen.findByRole('heading', { name: "Today's records" });
+    expect(screen.queryByRole('button', { name: 'Add a period' })).toBeNull();
+  });
+
+  it('puts "Add a period" in the records heading and opens the form right under it', async () => {
+    as('manager');
+    serve({ status: status({ records: [record(1)], minutes: 510 }) });
+    await renderApp('/attendance');
+    const section = (await screen.findByRole('heading', { name: "Today's records" })).closest(
+      'section',
+    )!;
+    const user = userEvent.setup();
+    await user.click(within(section).getByRole('button', { name: 'Add a period' }));
+    const form = within(section).getByRole('form', { name: 'Add a period' });
+    // the form comes before the list, so it opens where the button was
+    const list = within(section).getByRole('list', { name: "Today's records" });
+    expect(form.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(section).queryByRole('button', { name: 'Add a period' })).toBeNull();
+  });
+
   it('says so when nothing is recorded and shows a connection problem', async () => {
     serve();
     await renderApp('/attendance');
@@ -275,6 +332,9 @@ describe('the clock', () => {
 
 // ---------------------------------------------------------------------------------------------------
 describe('typing in a period', () => {
+  // only people who may correct attendance type in periods (ADR 0009); a manager here
+  beforeEach(() => as('manager'));
+
   async function open() {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add a period' }));
@@ -622,6 +682,28 @@ describe('team', () => {
     });
     await renderApp('/attendance?tab=team');
     expect(await screen.findByText('Dan Dimitrov')).toBeInTheDocument();
+  });
+
+  it('puts "Add a record for someone" next to the Records heading, the form right under it', async () => {
+    as('manager');
+    serve({ presence: [presenceItem(1)] });
+    await renderApp('/attendance?tab=team');
+    const heading = await screen.findByRole('heading', { name: 'Records' });
+    const user = userEvent.setup();
+    const button = screen.getByRole('button', { name: 'Add a record for someone' });
+    expect(heading.parentElement).toContainElement(button); // in the heading row
+    await user.click(button);
+    const form = screen.getByRole('form', { name: 'Add a period' });
+    // the form card follows the heading row, before the period fields and the list
+    expect(heading.parentElement!.nextElementSibling).toContainElement(form);
+    expect(screen.queryByRole('button', { name: 'Add a record for someone' })).toBeNull();
+  });
+
+  it('gives employees no way to add records for anybody', async () => {
+    serve();
+    await renderApp('/attendance');
+    await screen.findByRole('heading', { name: "Today's records" });
+    expect(screen.queryByRole('button', { name: 'Add a record for someone' })).toBeNull();
   });
 
   it('lets people who can correct add a record for somebody', async () => {

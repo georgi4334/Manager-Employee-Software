@@ -12,8 +12,15 @@ import {
   type RecordParams,
 } from './api';
 
+/** Re-read when the page comes back to the front, so a day that went on elsewhere is current when looked at. */
 export const useAttendanceStatus = (enabled = true) =>
-  useQuery({ queryKey: attendanceKeys.status, queryFn: fetchStatus, enabled, retry: false });
+  useQuery({
+    queryKey: attendanceKeys.status,
+    queryFn: fetchStatus,
+    enabled,
+    retry: false,
+    refetchOnWindowFocus: true,
+  });
 
 export const usePresence = (enabled = true) =>
   useQuery({ queryKey: attendanceKeys.presence, queryFn: fetchPresence, enabled, retry: false });

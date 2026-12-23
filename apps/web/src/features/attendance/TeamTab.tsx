@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import {
   PRESENCE_SORTS,
   addDays,
@@ -87,7 +88,22 @@ export function TeamTab({ today }: { today: string }) {
       </div>
 
       <div className="space-y-3">
-        <h2 className="text-base font-semibold">{t('team.records')}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">{t('team.records')}</h2>
+          {canCorrect && !adding && (
+            <Button variant="secondary" onClick={() => setAdding(true)}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t('team.addTitle')}
+            </Button>
+          )}
+        </div>
+        {canCorrect && adding && (
+          <Card className="space-y-3">
+            <CardTitle>{t('team.addTitle')}</CardTitle>
+            <p className="text-sm text-muted-foreground">{t('team.addHint')}</p>
+            <RecordForm people={people} defaultDate={today} onDone={() => setAdding(false)} />
+          </Card>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('history.from')}>
             {(field) => (
@@ -125,19 +141,6 @@ export function TeamTab({ today }: { today: string }) {
           </>
         )}
       </div>
-
-      {canCorrect &&
-        (adding ? (
-          <Card className="space-y-3">
-            <CardTitle>{t('team.addTitle')}</CardTitle>
-            <p className="text-sm text-muted-foreground">{t('team.addHint')}</p>
-            <RecordForm people={people} defaultDate={today} onDone={() => setAdding(false)} />
-          </Card>
-        ) : (
-          <Button variant="secondary" onClick={() => setAdding(true)}>
-            {t('team.addTitle')}
-          </Button>
-        ))}
     </div>
   );
 }
