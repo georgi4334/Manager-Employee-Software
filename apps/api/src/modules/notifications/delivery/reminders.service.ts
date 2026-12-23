@@ -7,13 +7,17 @@ import { TenantDb } from '../../../infrastructure/tenancy/tenant-db.service.js';
 import { EVENT_DEFINITIONS, type EventParams, type EventType } from '../events.js';
 import { SweepRegistry, type SweepStep, type SweepWorkspace } from '../sweep.js';
 
-/** One count per registered step, under its name (`attendance`, `timers`, `events`, `checklists`, `autoCheckouts`). */
+/**
+ * One count per registered step and job, under its name (`autoCheckouts`, `attendance`, `timers`, `events`,
+ * `checklists`, `erased`).
+ */
 export type ReminderStats = Record<string, number>;
 
 /**
  * The hourly sweep (docs/adr/0017-integrations.md): for every workspace it runs the timed work the modules registered
- * (`SweepRegistry`), such as auto check-outs and the reminders about open records, timers, events and checklist steps.
- * The system connection only lists the workspaces; everything else runs inside the tenant like any request.
+ * (`SweepRegistry`), such as auto check-outs and the reminders about open records, timers, events and checklist steps,
+ * then the registered jobs (the automatic erasure). The system connection only lists the workspaces; everything else
+ * runs inside the tenant like any request.
  */
 @Injectable()
 export class RemindersService {
@@ -28,7 +32,10 @@ export class RemindersService {
 
   async run(now = new Date()): Promise<ReminderStats> {
     const steps = this.sweep.list();
-    const stats: ReminderStats = Object.fromEntries(steps.map((step) => [step.name, 0]));
+    const jobs = this.sweep.listJobs();
+    const stats: ReminderStats = Object.fromEntries(
+      [...steps, ...jobs].map((entry) => [entry.name, 0]),
+    );
     const tenants = await this.system.tenant.findMany({ select: { id: true } });
     for (const { id } of tenants) {
       try {
@@ -36,6 +43,14 @@ export class RemindersService {
         for (const [name, count] of Object.entries(done)) stats[name] = (stats[name] ?? 0) + count;
       } catch (error) {
         this.logger.error({ err: error, tenantId: id }, 'Reminders failed for a workspace');
+      }
+    }
+    // A failing job costs only its own count.
+    for (const job of jobs) {
+      try {
+        stats[job.name] = await job.run(now);
+      } catch (error) {
+        this.logger.error({ err: error, job: job.name }, 'A sweep job failed');
       }
     }
     return stats;

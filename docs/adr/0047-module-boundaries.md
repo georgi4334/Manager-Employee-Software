@@ -53,6 +53,10 @@ Reviews don't catch these links. They are also what makes a module hard to chang
 - **The sweep knows no feature.** The reminders it used to run itself (open records, timers, calendar events,
   checklist steps) are steps too, each registered by its own module and reading that module's tables (ADR 0017).
   `notifications` keeps the runner, the registry and the outbox.
+- **Notifications import no module.** The worker and the hook used to call `privacy`'s `RetentionRunner` themselves.
+  Privacy now registers it as the sweep job `erased` (`RetentionSweep`); a job, not a step, because it runs on its
+  own transactions and once a day per workspace (ADR 0017). `notifications` `uses` nothing, `privacy` uses
+  `notifications` for the registry, and `RetentionRunner` is no longer public.
 - **Employees import no feature.** A start or a departure used to call seven modules from `EmployeesService`.
   Modules now register hooks with `EmployeeLifecycle` (`common/lifecycle/employee-lifecycle.ts`, a global provider)
   from a small `*.lifecycle.ts` provider each: `projects`, `time`, `goals`, `one-on-ones`, `leave` (inherited leave

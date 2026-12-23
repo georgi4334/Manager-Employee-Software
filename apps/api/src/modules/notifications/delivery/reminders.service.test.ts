@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SystemPrismaService } from '../../../infrastructure/prisma/system-prisma.service.js';
 import type { TenantContext } from '../../../infrastructure/tenancy/tenant-context.js';
 import type { TenantDb } from '../../../infrastructure/tenancy/tenant-db.service.js';
-import { SweepRegistry, type SweepStep } from '../sweep.js';
+import { SweepRegistry, type SweepJob, type SweepStep } from '../sweep.js';
 import { RemindersService } from './reminders.service.js';
 
 const USER = '0192f5a0-0000-7000-8000-00000000000a';
@@ -10,7 +10,7 @@ const NOW = new Date('2026-10-26T20:00:00Z');
 const notice = { recipientUserId: USER, date: '2026-10-26', time: '18:00' };
 
 /** The given steps over two workspaces; the transaction holds only what the sweep itself touches. */
-function build(steps: SweepStep[], workspaces = ['t1', 't2']) {
+function build(steps: SweepStep[], workspaces = ['t1', 't2'], jobs: SweepJob[] = []) {
   const tx = {
     outboxEvent: { createMany: vi.fn(async () => ({ count: 1 })) },
     tenant: { findUnique: vi.fn(async () => ({ defaultTimezone: 'UTC' })) },
@@ -22,6 +22,7 @@ function build(steps: SweepStep[], workspaces = ['t1', 't2']) {
   const db = { tx: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) };
   const sweep = new SweepRegistry();
   for (const step of steps) sweep.register(step);
+  for (const job of jobs) sweep.registerJob(job);
   const service = new RemindersService(
     system as unknown as SystemPrismaService,
     context as unknown as TenantContext,
@@ -109,6 +110,34 @@ describe('RemindersService (the sweep)', () => {
     });
     const { service } = build([steady, flaky]);
     expect(await service.run(NOW)).toEqual({ timers: 1, events: 1 });
+  });
+
+  it('runs each job once, after the steps of every workspace, and counts it under its name', async () => {
+    const order: string[] = [];
+    const timers = step('timers', async (_tx, workspace) => {
+      order.push(`timers:${workspace.tenantId}`);
+      return 1;
+    });
+    const erased = {
+      name: 'erased',
+      run: vi.fn(async (now: Date) => {
+        order.push(`erased:${now.toISOString()}`);
+        return 3;
+      }),
+    };
+    const { service, db } = build([timers], ['t1', 't2'], [erased]);
+    expect(await service.run(NOW)).toEqual({ timers: 2, erased: 3 });
+    expect(order).toEqual(['timers:t1', 'timers:t2', `erased:${NOW.toISOString()}`]);
+    // A job brings its own connections and transactions: none is opened for it.
+    expect(db.tx).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs the jobs even without a workspace, and a failing job costs only its own count', async () => {
+    const broken = { name: 'erased', run: vi.fn(async () => Promise.reject(new Error('db down'))) };
+    const fine = { name: 'purged', run: vi.fn(async () => 2) };
+    const { service } = build([step('timers', async () => 1)], [], [broken, fine]);
+    expect(await service.run(NOW)).toEqual({ timers: 0, erased: 0, purged: 2 });
+    expect(fine.run).toHaveBeenCalledWith(NOW);
   });
 
   it('carries on with the other workspaces when a transaction cannot start', async () => {

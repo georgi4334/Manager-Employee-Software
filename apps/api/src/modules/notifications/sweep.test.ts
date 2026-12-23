@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RESERVED_SWEEP_NAMES, SweepRegistry } from './sweep.js';
+import { SweepRegistry } from './sweep.js';
 
 const run = async () => 0;
 
@@ -18,11 +18,24 @@ describe('SweepRegistry', () => {
     expect(registry.list()).toHaveLength(1);
   });
 
-  it("refuses the name of the hook's own count", () => {
+  it('lists the jobs apart from the steps, in the order they were registered', () => {
     const registry = new SweepRegistry();
-    expect(RESERVED_SWEEP_NAMES).toEqual(['erased']);
+    registry.register({ name: 'timers', run });
+    registry.registerJob({ name: 'erased', run });
+    registry.registerJob({ name: 'purged', run });
+    expect(registry.list().map((step) => step.name)).toEqual(['timers']);
+    expect(registry.listJobs().map((job) => job.name)).toEqual(['erased', 'purged']);
+  });
+
+  it('keeps one set of names for steps and jobs, since both are counted under their name', () => {
+    const registry = new SweepRegistry();
+    registry.registerJob({ name: 'erased', run });
     expect(() => registry.register({ name: 'erased', run })).toThrow(/erased/);
-    expect(registry.list()).toEqual([]);
+    registry.register({ name: 'timers', run });
+    expect(() => registry.registerJob({ name: 'timers', run })).toThrow(/timers/);
+    expect(() => registry.registerJob({ name: 'Erased', run })).toThrow();
+    expect(registry.list()).toHaveLength(1);
+    expect(registry.listJobs()).toHaveLength(1);
   });
 
   it('refuses names that are not one camelCase word', () => {

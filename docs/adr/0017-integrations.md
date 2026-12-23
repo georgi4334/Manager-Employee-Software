@@ -75,8 +75,12 @@ The sweep itself knows no feature (ADR 0047). Each module registers its timed wo
 - A step gets the workspace's `tenantId`, `now`, `zone()` and `queue(type, params)`. `queue` validates the event like
   `OutboxService` and inserts it in the same transaction (the sweep cannot use `OutboxService`, see above).
 - A step's count appears under its name in the stats and in the hook's answer, which therefore still lists
-  `attendance`, `timers`, `events`, `checklists` and `autoCheckouts`. Names are one camelCase word, unique, and never
-  the hook's `erased`.
+  `attendance`, `timers`, `events`, `checklists` and `autoCheckouts`. Names are one camelCase word and unique.
+- Work that does not fit one workspace's transaction is a **job** (`SweepRegistry.registerJob({ name, run(now) })`):
+  it runs once per sweep, after the steps of every workspace, with its own connections and transactions, and keeps its
+  own pace. The only job is `erased`, the automatic erasure of former employees (`RetentionSweep` in privacy,
+  ADR 0027): it lists the workspaces itself, checks each once a day and erases every person in a transaction of its
+  own. Steps and jobs share one set of names; a failing job is logged and counts `0`, the rest of the sweep stands.
 - A failing step rolls back its workspace's run, like any other failure there; the other workspaces go on.
 - When the sweep did anything, the worker goes round once more to deliver what it queued.
 

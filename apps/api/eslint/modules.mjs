@@ -33,10 +33,10 @@ export const MODULES = {
       'leave-types.service',
     ],
   },
-  notifications: { uses: ['privacy'], exposes: ['outbox.service', 'sweep'] },
+  notifications: { uses: [], exposes: ['outbox.service', 'sweep'] },
   'one-on-ones': { uses: ['notifications'], exposes: [] },
   organization: { uses: ['audit'], exposes: ['organization.service'] },
-  privacy: { uses: ['audit'], exposes: ['retention.runner'] },
+  privacy: { uses: ['audit', 'notifications'], exposes: [] },
   projects: {
     uses: ['audit', 'notifications'],
     exposes: ['project-access.service', 'tasks.service'],

@@ -4,10 +4,10 @@ import { PrivacyController } from './privacy.controller.js';
 import { PrivacyService } from './privacy.service.js';
 import { RetentionRunner } from './retention.runner.js';
 import { RetentionService } from './retention.service.js';
+import { RetentionSweep } from './retention.sweep.js';
 
 @Module({
   controllers: [PrivacyController],
-  providers: [PrivacyService, ErasureService, RetentionService, RetentionRunner],
-  exports: [RetentionRunner],
+  providers: [PrivacyService, ErasureService, RetentionService, RetentionRunner, RetentionSweep],
 })
 export class PrivacyModule {}
