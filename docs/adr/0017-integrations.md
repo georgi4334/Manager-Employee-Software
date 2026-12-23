@@ -58,19 +58,27 @@ system connection; it uses it only to list workspaces, everything else runs thro
    comparison). A scheduled GitHub Actions workflow (`reminders.yml`, hourly, gated by the repository variable
    `REMINDERS_URL` and the secret `REMINDERS_TOKEN`) is the free pinger; it also wakes a sleeping free-tier API.
 
-Modules add their own timed work without the sweep knowing them (ADR 0047): at startup (`onModuleInit`) they register
-a step with `SweepRegistry.register({ name, run(tx, workspace) })` (`notifications/sweep.ts`).
+The sweep itself knows no feature (ADR 0047). Each module registers its timed work at startup (`onModuleInit`) with
+`SweepRegistry.register({ name, run(tx, workspace) })` (`notifications/sweep.ts`):
 
-- For every workspace the sweep runs the registered steps first, in the order they were registered, inside the same
-  transaction as its reminders (RLS applies). So what a step settles is never reminded about.
+| Step            | Registered by                  | What it does                                                  |
+| --------------- | ------------------------------ | ------------------------------------------------------------- |
+| `autoCheckouts` | `AttendanceSweep` (attendance) | closes due auto check-outs at their moment (ADR 0009)         |
+| `attendance`    | `AttendanceSweep` (attendance) | the reminder about a record open for 12 hours                 |
+| `timers`        | `TimeSweep` (time)             | the reminder about a timer running for 10 hours               |
+| `events`        | `CalendarSweep` (calendar)     | event reminders (ADR 0029)                                    |
+| `checklists`    | `ChecklistsSweep` (checklists) | reminders of checklist steps due today or tomorrow (ADR 0040) |
+
+- For every workspace the sweep runs all steps in one transaction (RLS applies), in the order they were registered. A
+  module that needs an order between its own steps registers them in that order: attendance closes auto check-outs
+  before it reminds about open records, so a record that closed by itself is never reported.
 - A step gets the workspace's `tenantId`, `now`, `zone()` and `queue(type, params)`. `queue` validates the event like
   `OutboxService` and inserts it in the same transaction (the sweep cannot use `OutboxService`, see above).
-- A step's count appears under its name in the stats and in the hook's answer. Names are one camelCase word, unique,
-  and never one of the sweep's own counts (`attendance`, `timers`, `events`, `checklists`) or the hook's `erased`.
+- A step's count appears under its name in the stats and in the hook's answer, which therefore still lists
+  `attendance`, `timers`, `events`, `checklists` and `autoCheckouts`. Names are one camelCase word, unique, and never
+  the hook's `erased`.
 - A failing step rolls back its workspace's run, like any other failure there; the other workspaces go on.
 - When the sweep did anything, the worker goes round once more to deliver what it queued.
-
-The first step is attendance's auto check-out (`AutoCheckoutSweep`, ADR 0009).
 
 Notification params carry the date only. The e-mail never carries details (ADR 0004).
 

@@ -6,7 +6,8 @@ Status: accepted · Phase 5 · Builds on [ADR 0028](0028-calendar-advanced.md), 
 
 ADR 0028 left reminders for later because they are time-based. ADR 0017 already added the pattern: an hourly sweep
 (`RemindersService`, run by the worker while the API is active and by the external pinger), with "once" stored in the
-database. Events reuse it. **Granularity is one hour**, because that is how often the free tier can be woken; the choices below
+database. Events reuse it as the sweep step `events` (`remindEvents` in `calendar/calendar-reminders.ts`, registered by
+`CalendarSweep`). **Granularity is one hour**, because that is how often the free tier can be woken; the choices below
 are therefore whole hours and the page says so.
 
 ## Decisions

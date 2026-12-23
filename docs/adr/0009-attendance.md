@@ -172,9 +172,9 @@ minutes" / "Your 8 hours end at 16:00". A lead whose moment has already passed c
   day), `day_off` (no target), `target_reached`.
 - **Exact, however late it is processed**: `settleAutoCheckouts` closes due records **at their moment** (conditional
   update, so a race with a check-out is harmless). It runs before the own status, check-in and check-out, before the
-  lists, days and presence, and in the hourly sweep as the step `autoCheckouts` that `AutoCheckoutSweep` registers
-  with the sweep registry (ADR 0017; registered steps run before the reminders), so a record is closed even when nobody
-  looks and is never reported as a forgotten check-out.
+  lists, days and presence, and in the hourly sweep as the step `autoCheckouts`, which `AttendanceSweep` registers
+  (ADR 0017) before its reminder about open records (`attendance`), so a record is closed even when nobody looks and
+  is never reported as a forgotten check-out.
 - Checking out by hand clears the moment; records typed in, changed or deleted for the person move it
   (`realignAutoCheckout`, dropped once the target is reached). An auto-closed record keeps the moment
   (`check_out_at = auto_checkout_at`); the record stays `source = clock` and nothing is audited (the person's own choice);

@@ -18,14 +18,10 @@ describe('SweepRegistry', () => {
     expect(registry.list()).toHaveLength(1);
   });
 
-  it("refuses the names of the sweep's own counts and the hook's answer", () => {
+  it("refuses the name of the hook's own count", () => {
     const registry = new SweepRegistry();
-    for (const name of RESERVED_SWEEP_NAMES) {
-      expect(() => registry.register({ name, run })).toThrow();
-    }
-    expect(RESERVED_SWEEP_NAMES).toEqual(
-      expect.arrayContaining(['attendance', 'timers', 'events', 'checklists', 'erased']),
-    );
+    expect(RESERVED_SWEEP_NAMES).toEqual(['erased']);
+    expect(() => registry.register({ name: 'erased', run })).toThrow(/erased/);
     expect(registry.list()).toEqual([]);
   });
 

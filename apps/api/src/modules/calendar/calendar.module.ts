@@ -4,6 +4,7 @@ import { SchedulesModule } from '../schedules/schedules.module.js';
 import { CalendarFindTimeService } from './calendar-find-time.service.js';
 import { CalendarController } from './calendar.controller.js';
 import { CalendarService } from './calendar.service.js';
+import { CalendarSweep } from './calendar.sweep.js';
 import { HolidayFeedClient, OpenHolidaysClient } from './holiday-feed.client.js';
 import { PublicHolidaysService } from './public-holidays.service.js';
 
@@ -14,6 +15,7 @@ import { PublicHolidaysService } from './public-holidays.service.js';
     CalendarService,
     CalendarFindTimeService,
     PublicHolidaysService,
+    CalendarSweep,
     { provide: HolidayFeedClient, useClass: OpenHolidaysClient },
   ],
 })

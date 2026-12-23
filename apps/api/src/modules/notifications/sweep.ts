@@ -20,21 +20,15 @@ export interface SweepStep {
   run(tx: TenantTx, workspace: SweepWorkspace): Promise<number>;
 }
 
-/** The counts the sweep and its hook already answer with. */
-export const RESERVED_SWEEP_NAMES: readonly string[] = [
-  'attendance',
-  'timers',
-  'events',
-  'checklists',
-  'erased',
-];
+/** The hook adds the retention run's count under this name. */
+export const RESERVED_SWEEP_NAMES: readonly string[] = ['erased'];
 
 const STEP_NAME = /^[a-z][A-Za-z0-9]*$/;
 
 /**
  * Modules register their timed work here at startup, so the sweep runs it without knowing the modules
- * (docs/adr/0047-module-boundaries.md). Steps run before the sweep's own reminders, in the order they were
- * registered, so what they settle is never reminded about.
+ * (docs/adr/0047-module-boundaries.md). Steps run in the order they were registered, all steps of a workspace in one
+ * transaction. A module that needs an order between its own steps registers them in that order.
  */
 @Injectable()
 export class SweepRegistry {

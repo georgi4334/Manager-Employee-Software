@@ -90,7 +90,8 @@ items**, whatever their permissions; everybody else gets `404`. Templates are re
   for a reminder when it is not done, its checklist is `open`, it has an assignee, `reminded_at` is null and its due
   date is **today or tomorrow** in the workspace time zone (`checklistReminderDue` in contracts, pure). Overdue steps
   are not reminded: the person already sees them as overdue in "Waiting for me".
-- The sweep (`remindChecklists` in `notifications/delivery/checklist-reminders.ts`) runs from `RemindersService`, so
+- The sweep step `checklists` (`remindChecklists` in `checklists/checklist-reminders.ts`, registered by `ChecklistsSweep`,
+  ADR 0017) runs from `RemindersService`, so
   from the hourly worker sweep and from `POST /internal/reminders/run`, whose answer gains `checklists`. "Once" is a
   conditional update that sets `reminded_at` only while it is still null (a second run or server finds it taken).
 - Recipient: the assignee, only with an active employee record and an account. HR-group steps (no assignee) remind

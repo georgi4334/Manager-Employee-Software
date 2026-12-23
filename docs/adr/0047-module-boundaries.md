@@ -50,6 +50,9 @@ Reviews don't catch these links. They are also what makes a module hard to chang
     (ADR 0009), while attendance publishes through the outbox.
   - It went with the sweep registry (ADR 0017). Attendance registers its auto check-out with `SweepRegistry`
     (`notifications/sweep.ts`) at startup, and the sweep runs what is registered without knowing the module.
+- **The sweep knows no feature.** The reminders it used to run itself (open records, timers, calendar events,
+  checklist steps) are steps too, each registered by its own module and reading that module's tables (ADR 0017).
+  `notifications` keeps the runner, the registry and the outbox.
 - **Clean-ups made together with the rule** (code moved, behaviour unchanged):
   - The generic helpers left `projects`:
     - `common/errors/app-errors.ts`: `notFound`, `forbidden`, `conflict`, `invalid`, `guardUnique`;
@@ -69,8 +72,6 @@ Reviews don't catch these links. They are also what makes a module hard to chang
   review. The lint message names the entry that is missing.
 - A new module must be added to the map; the test fails otherwise.
 - Not in this step:
-  - boundaries in the database: modules still read the tables they need through `TenantDb` (for example the reminder
-    sweep and the privacy export);
-  - a check of the runtime dependency-injection wiring;
-  - moving the sweep's own reminders (open records, timers, calendar events, checklist steps) into their modules as
-    registered steps. They read those modules' tables but import nothing from them.
+  - boundaries in the database: modules still read the tables they need through `TenantDb` (for example the privacy
+    export);
+  - a check of the runtime dependency-injection wiring.
