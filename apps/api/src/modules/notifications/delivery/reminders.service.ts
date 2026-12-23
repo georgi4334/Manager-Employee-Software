@@ -66,8 +66,19 @@ export class RemindersService {
    */
   private async queue(
     tx: TenantTx,
-    type: 'attendance.reminder' | 'time.timer_reminder' | 'calendar.reminder' | 'checklist.due',
-    params: { recipientUserId: string; date: string; eventId?: string; checklistId?: string },
+    type:
+      | 'attendance.reminder'
+      | 'attendance.auto_checked_out'
+      | 'time.timer_reminder'
+      | 'calendar.reminder'
+      | 'checklist.due',
+    params: {
+      recipientUserId: string;
+      date: string;
+      time?: string;
+      eventId?: string;
+      checklistId?: string;
+    },
   ): Promise<void> {
     const parsed = EVENT_DEFINITIONS[type].params.parse(params);
     await tx.outboxEvent.createMany({ data: [{ type, params: parsed }] });
@@ -81,7 +92,17 @@ export class RemindersService {
       let timers = 0;
 
       // records set to check out by themselves close first (at their own moment), so they are never reminded about
-      autoCheckouts += await settleAutoCheckouts(tx, now);
+      autoCheckouts += await settleAutoCheckouts(tx, {
+        now,
+        zone: async () =>
+          (
+            await tx.tenant.findUnique({
+              where: { id: tenantId },
+              select: { defaultTimezone: true },
+            })
+          )?.defaultTimezone ?? 'UTC',
+        notify: (notice) => this.queue(tx, 'attendance.auto_checked_out', notice),
+      });
       const open = await tx.attendanceRecord.findMany({
         where: {
           checkOutAt: null,

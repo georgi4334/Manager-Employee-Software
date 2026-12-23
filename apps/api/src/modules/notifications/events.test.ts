@@ -54,6 +54,7 @@ describe('event catalog', () => {
         action: 'scheduled',
       },
       'attendance.reminder': { recipientUserId: USER, date: '2026-10-26' },
+      'attendance.auto_checked_out': { recipientUserId: USER, date: '2026-10-26', time: '16:00' },
       'time.timer_reminder': { recipientUserId: USER, date: '2026-10-26' },
       'timesheet.decided': { recipientUserId: USER, weekStart: '2026-10-26', decision: 'approved' },
     };

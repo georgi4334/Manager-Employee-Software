@@ -127,6 +127,12 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hello,\n\na goal was set for you in ${v.workspace} on InTime.\n\n` +
         `Open InTime to see it:\n${v.link}`,
     },
+    'attendance.auto_checked_out': {
+      subject: (v) => `You were checked out automatically in ${v.workspace}`,
+      text: (v) =>
+        `Hello,\n\nyour working day in ${v.workspace} on InTime reached its target and you were checked out ` +
+        `automatically, as you had chosen.\n\nOpen InTime to see your day:\n${v.link}`,
+    },
     'attendance.reminder': {
       subject: (v) => `A check-in in ${v.workspace} is still open`,
       text: (v) =>
@@ -256,6 +262,12 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hallo,\n\nfür Sie wurde in ${v.workspace} auf InTime ein Ziel gesetzt.\n\n` +
         `Öffnen Sie InTime, um es zu sehen:\n${v.link}`,
     },
+    'attendance.auto_checked_out': {
+      subject: (v) => `Sie wurden in ${v.workspace} automatisch abgemeldet`,
+      text: (v) =>
+        `Hallo,\n\nIhr Arbeitstag in ${v.workspace} auf InTime hat sein Ziel erreicht, und Sie wurden wie gewählt ` +
+        `automatisch abgemeldet.\n\nÖffnen Sie InTime, um Ihren Tag zu sehen:\n${v.link}`,
+    },
     'attendance.reminder': {
       subject: (v) => `Eine Anmeldung in ${v.workspace} ist noch offen`,
       text: (v) =>
@@ -384,6 +396,12 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
       text: (v) =>
         `Здравейте,\n\nзададена ви е цел в ${v.workspace} в InTime.\n\n` +
         `Отворете InTime, за да я видите:\n${v.link}`,
+    },
+    'attendance.auto_checked_out': {
+      subject: (v) => `Отписахте се автоматично в ${v.workspace}`,
+      text: (v) =>
+        `Здравейте,\n\nработният ви ден в ${v.workspace} в InTime достигна целта си и бяхте отписани ` +
+        `автоматично, както сте избрали.\n\nОтворете InTime, за да видите деня си:\n${v.link}`,
     },
     'attendance.reminder': {
       subject: (v) => `Отметка за пристигане в ${v.workspace} е още отворена`,

@@ -170,6 +170,15 @@ export function useNotificationText() {
         text: t('types.attendance.reminder.text', { date: formatDay(str(params.date), language) }),
       };
     }
+    if (type === 'attendance.auto_checked_out') {
+      return {
+        title: t('types.attendance.auto_checked_out.title'),
+        text: t('types.attendance.auto_checked_out.text', {
+          date: formatDay(str(params.date), language),
+          time: str(params.time),
+        }),
+      };
+    }
     if (type === 'time.timer_reminder') {
       return {
         title: t('types.time.timer_reminder.title'),

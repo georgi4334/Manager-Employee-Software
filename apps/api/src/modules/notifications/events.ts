@@ -29,6 +29,17 @@ export const ATTENDANCE_EVENTS = {
       { recipientUserId, type: 'attendance.corrected' as const, params },
     ],
   }),
+  /** The person's open record checked out by itself when the day reached its target: the day and the time. */
+  'attendance.auto_checked_out': eventDef({
+    params: z.object({
+      recipientUserId: z.uuid(),
+      date: z.string().regex(DATE),
+      time: z.string().regex(/^\d{2}:\d{2}$/),
+    }),
+    notify: ({ recipientUserId, ...params }) => [
+      { recipientUserId, type: 'attendance.auto_checked_out' as const, params },
+    ],
+  }),
 } as const;
 
 export const PROJECT_EVENTS = {

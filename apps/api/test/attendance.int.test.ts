@@ -754,6 +754,16 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       expect(status.open).toBeNull();
       expect(status.autoCheckout).toBeNull();
       expect((await stored(row.id)).checkOutAt?.toISOString()).toBe(due.toISOString());
+      // the person is told once: the day and the time on the workspace clock, nothing else
+      await statusOf(person);
+      const notices = (await notesOf(person)).filter(
+        (n) => n.type === 'attendance.auto_checked_out',
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]!.params).toEqual({
+        date: todayIn(ZONE, hoursAgo(10)),
+        time: utcToZoned(due, ZONE).time,
+      });
       // nothing waits for a manual check-out, and the next day starts normally
       expect((await checkOut(person)).status).toBe(409);
       expect((await checkIn(person)).status).toBe(201);
@@ -767,6 +777,13 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       const stats = await app.get(RemindersService).run();
       expect(stats.autoCheckouts).toBeGreaterThanOrEqual(1);
       expect((await stored(row.id)).checkOutAt?.toISOString()).toBe(due.toISOString());
+      // a second run closes nothing and tells nobody again
+      await app.get(RemindersService).run();
+      const notices = (await notesOf(person)).filter(
+        (n) => n.type === 'attendance.auto_checked_out',
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]!.params).toMatchObject({ time: utcToZoned(due, ZONE).time });
     });
 
     it('settles a due record of somebody else before lists and presence show it', async () => {
@@ -788,6 +805,9 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       const after = await stored(row.id);
       expect(after.autoCheckoutAt).toBeNull();
       expect(after.checkOutAt).not.toBeNull();
+      expect((await notesOf(person)).some((n) => n.type === 'attendance.auto_checked_out')).toBe(
+        false,
+      );
     });
 
     it('refuses without an open record, with a bad body, or once the target is reached', async () => {

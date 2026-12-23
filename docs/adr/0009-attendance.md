@@ -176,8 +176,8 @@ minutes" / "Your 8 hours end at 16:00". A lead whose moment has already passed c
   closed even when nobody looks and is never reported as a forgotten check-out.
 - Checking out by hand clears the moment; records typed in, changed or deleted for the person move it
   (`realignAutoCheckout`, dropped once the target is reached). An auto-closed record keeps the moment
-  (`check_out_at = auto_checkout_at`); the record stays `source = clock` and nothing is audited or notified (the
-  person's own choice). The status carries `autoCheckout { at, time }`; the web stops "Recorded today" at it and reads
+  (`check_out_at = auto_checkout_at`); the record stays `source = clock` and nothing is audited (the person's own choice);
+  the owner is told once (`attendance.auto_checked_out`: the day and the time, in-app by default, email off by default). The status carries `autoCheckout { at, time }`; the web stops "Recorded today" at it and reads
   the status again once the moment has passed. The data export lists `autoCheckoutAt`; erasure keeps attendance times as
   before.
 - The target is the standard day (8 h Monday to Friday, `attendanceTarget`), like the rest of this ADR.

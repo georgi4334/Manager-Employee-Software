@@ -89,7 +89,7 @@ export class AttendanceService {
     return this.db.tx(async (tx) => {
       const { employee, today } = await this.own(tx, actor);
       const now = new Date();
-      await settleAutoCheckouts(tx, now, employee.id);
+      await this.settle(tx, employee.id, now);
       const open = await tx.attendanceRecord.findFirst({
         where: { employeeId: employee.id, checkOutAt: null },
         select: { id: true, employeeId: true, workDate: true, checkInAt: true },
@@ -118,7 +118,7 @@ export class AttendanceService {
 
   private async statusIn(tx: TenantTx, actor: RequestAuth): Promise<AttendanceStatus> {
     const { employee, zone, today } = await this.own(tx, actor);
-    await settleAutoCheckouts(tx, new Date(), employee.id);
+    await this.settle(tx, employee.id, new Date());
     const rows = await tx.attendanceRecord.findMany({
       where: { employeeId: employee.id, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
       select: SELECT,
@@ -143,7 +143,7 @@ export class AttendanceService {
     return this.db.tx(async (tx) => {
       const { employee, zone } = await this.own(tx, actor);
       const now = new Date();
-      await settleAutoCheckouts(tx, now, employee.id);
+      await this.settle(tx, employee.id, now);
       if (
         await tx.attendanceRecord.findFirst({
           where: { employeeId: employee.id, checkOutAt: null },
@@ -178,7 +178,7 @@ export class AttendanceService {
     return this.db.tx(async (tx) => {
       const { employee, zone } = await this.own(tx, actor);
       // a record already closed by itself is not closed again later
-      await settleAutoCheckouts(tx, new Date(), employee.id);
+      await this.settle(tx, employee.id, new Date());
       const open = await tx.attendanceRecord.findFirst({
         where: { employeeId: employee.id, checkOutAt: null },
         select: { id: true, checkInAt: true },
@@ -335,7 +335,7 @@ export class AttendanceService {
   days(actor: RequestAuth, query: DayQuery): Promise<AttendanceDayPage> {
     return this.db.tx(async (tx) => {
       const ctx = await this.zoneAndToday(tx);
-      await settleAutoCheckouts(tx);
+      await this.settle(tx);
       const where = await this.periodWhere(tx, actor, query);
       const page = { skip: query.skip, take: query.take };
       if (!where) return { items: [], total: 0, ...page, summary: summarizeAttendanceDays([]) };
@@ -383,7 +383,7 @@ export class AttendanceService {
   list(actor: RequestAuth, query: RecordQuery): Promise<AttendanceRecordList> {
     return this.db.tx(async (tx) => {
       const ctx = await this.zoneAndToday(tx);
-      await settleAutoCheckouts(tx);
+      await this.settle(tx);
       const where = await this.periodWhere(tx, actor, query);
       if (!where) return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
       const [rows, total] = await Promise.all([
@@ -409,7 +409,7 @@ export class AttendanceService {
   presence(actor: RequestAuth): Promise<Presence> {
     return this.db.tx(async (tx) => {
       const { zone, today } = await this.zoneAndToday(tx);
-      await settleAutoCheckouts(tx);
+      await this.settle(tx);
       const visible = await this.visibleEmployees(tx, actor);
       const employees = await tx.employee.findMany({
         where: { status: 'active', ...(visible ? { id: { in: [...visible] } } : {}) },
@@ -469,6 +469,16 @@ export class AttendanceService {
   }
 
   // ----- helpers -------------------------------------------------------------------------------
+
+  /** Closes due auto check-outs at their moment and tells their owners (ADR 0009). */
+  private settle(tx: TenantTx, employeeId?: string, now = new Date()): Promise<number> {
+    return settleAutoCheckouts(tx, {
+      now,
+      employeeId,
+      zone: async () => (await this.zoneAndToday(tx)).zone,
+      notify: (notice) => this.outbox.publish(tx, 'attendance.auto_checked_out', notice),
+    });
+  }
 
   private async zoneAndToday(tx: TenantTx): Promise<{ zone: string; today: string }> {
     const tenant = await tx.tenant.findUnique({

@@ -1,4 +1,4 @@
-import { attendanceTarget, autoCheckoutAt, minutesBetween } from '@intime/contracts';
+import { attendanceTarget, autoCheckoutAt, minutesBetween, utcToZoned } from '@intime/contracts';
 import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 
 /** Due records closed per call; the next read or sweep takes the rest. */
@@ -7,33 +7,63 @@ const SETTLE_BATCH = 500;
 const dateIn = (value: string): Date => new Date(`${value}T00:00:00Z`);
 const dateOut = (date: Date): string => date.toISOString().slice(0, 10);
 
+/** What a settled record tells its owner (`attendance.auto_checked_out`): the day and the time, nothing else. */
+export interface AutoCheckoutNotice {
+  recipientUserId: string;
+  date: string;
+  time: string;
+}
+
+export interface SettleOptions {
+  now?: Date;
+  /** Only this person's records (their own clock); otherwise every due record of the workspace. */
+  employeeId?: string;
+  /** The workspace time zone, looked up only when something was closed. */
+  zone: () => Promise<string>;
+  /** Queues the notice inside the same transaction (the outbox). */
+  notify: (notice: AutoCheckoutNotice) => Promise<void>;
+}
+
 /**
  * Closes open records whose auto check-out moment has passed **at that moment**, not when this runs (ADR 0009), so the
- * hours are exact however late a read or the hourly sweep comes. Runs inside the tenant transaction (RLS applies);
- * the conditional update makes a concurrent check-out or second run harmless.
+ * hours are exact however late a read or the hourly sweep comes, and tells each active owner with an account once (the
+ * conditional update makes a concurrent check-out or a second run close and tell nothing). Runs inside the tenant
+ * transaction (RLS applies).
  */
-export async function settleAutoCheckouts(
-  tx: TenantTx,
-  now = new Date(),
-  employeeId?: string,
-): Promise<number> {
+export async function settleAutoCheckouts(tx: TenantTx, options: SettleOptions): Promise<number> {
+  const now = options.now ?? new Date();
   const due = await tx.attendanceRecord.findMany({
     where: {
       checkOutAt: null,
       autoCheckoutAt: { lte: now },
-      ...(employeeId ? { employeeId } : {}),
+      ...(options.employeeId ? { employeeId: options.employeeId } : {}),
     },
-    select: { id: true, autoCheckoutAt: true },
+    select: {
+      id: true,
+      autoCheckoutAt: true,
+      workDate: true,
+      employee: { select: { userId: true, status: true } },
+    },
     orderBy: { autoCheckoutAt: 'asc' },
     take: SETTLE_BATCH,
   });
   let closed = 0;
+  let zone: string | undefined;
   for (const record of due) {
     const done = await tx.attendanceRecord.updateMany({
       where: { id: record.id, checkOutAt: null },
       data: { checkOutAt: record.autoCheckoutAt },
     });
-    closed += done.count;
+    if (done.count !== 1) continue;
+    closed += 1;
+    const { userId, status } = record.employee;
+    if (!userId || status !== 'active' || !record.autoCheckoutAt) continue;
+    zone ??= await options.zone();
+    await options.notify({
+      recipientUserId: userId,
+      date: dateOut(record.workDate),
+      time: utcToZoned(record.autoCheckoutAt, zone).time,
+    });
   }
   return closed;
 }

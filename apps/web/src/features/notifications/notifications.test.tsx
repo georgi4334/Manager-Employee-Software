@@ -447,6 +447,7 @@ const SAMPLES: Record<NotificationType, Record<string, unknown>> = {
   'account.roles_changed': { roleNames: ['HR'] },
   'attendance.corrected': { date: '2026-10-26', action: 'updated' },
   'attendance.reminder': { date: '2026-10-26' },
+  'attendance.auto_checked_out': { date: '2026-10-26', time: '16:00' },
   'project.assigned': { projectId: uuid(9), projectName: 'Website' },
   'task.assigned': { projectId: uuid(9), taskKey: 'WEB-12' },
   'goal.assigned': { goalId: uuid(9) },
