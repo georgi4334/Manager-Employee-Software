@@ -53,6 +53,15 @@ Reviews don't catch these links. They are also what makes a module hard to chang
 - **The sweep knows no feature.** The reminders it used to run itself (open records, timers, calendar events,
   checklist steps) are steps too, each registered by its own module and reading that module's tables (ADR 0017).
   `notifications` keeps the runner, the registry and the outbox.
+- **Employees import no feature.** A start or a departure used to call seven modules from `EmployeesService`.
+  Modules now register hooks with `EmployeeLifecycle` (`common/lifecycle/employee-lifecycle.ts`, a global provider)
+  from a small `*.lifecycle.ts` provider each: `projects`, `time`, `goals`, `one-on-ones`, `leave` (inherited leave
+  approvals) and `checklists` (also on creation). `employees` keeps only what belongs to the record itself: the account
+  (`users`) and the reporting line (`organization`).
+  - Order of a deactivation, in one transaction: account disabled, reports move up (ADR 0007), the record becomes
+    `inactive` with its termination date, then the hooks in registration order. Hooks see that state, get the former
+    reports (`formerReportIds`) and must not depend on each other; a failing hook rolls everything back.
+  - `employees` now `uses` only `audit`, `auth`, `organization`, `roles` and `users`.
 - **Clean-ups made together with the rule** (code moved, behaviour unchanged):
   - The generic helpers left `projects`:
     - `common/errors/app-errors.ts`: `notFound`, `forbidden`, `conflict`, `invalid`, `guardUnique`;

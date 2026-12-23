@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { apiErrorBodySchema, employeeListSchema, employeeSchema } from '@intime/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EmployeeLifecycle } from '../src/common/lifecycle/employee-lifecycle.js';
 import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.service.js';
 import { TenantContext, type TenantTx } from '../src/infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../src/infrastructure/tenancy/tenant-db.service.js';
@@ -452,6 +453,17 @@ describe.skipIf(!urls)('employees over HTTP (real database)', () => {
   });
 
   describe('deactivating and reactivating', () => {
+    it('lets every module that reacts to a departure register its hooks', () => {
+      expect([...app.get(EmployeeLifecycle).names()].sort()).toEqual([
+        'checklists',
+        'goals',
+        'leave',
+        'one-on-ones',
+        'projects',
+        'time',
+      ]);
+    });
+
     it('ends the account immediately, keeps the record and can be undone', async () => {
       const leaver = await onboard(acme, hr, 'leaver@acme.eu', { hireDate: '2024-03-01' });
       expect((await leaver.agent.get('/api/v1/auth/me')).status).toBe(200);

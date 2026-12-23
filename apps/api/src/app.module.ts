@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthorizationModule } from './common/auth/authorization.module.js';
+import { LifecycleModule } from './common/lifecycle/lifecycle.module.js';
 import { OriginGuard } from './common/auth/origin.guard.js';
 import { PermissionGuard } from './common/auth/permission.guard.js';
 import { LoggerModule } from 'nestjs-pino';
@@ -98,6 +99,7 @@ const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
     AuditModule,
     NotificationsModule,
     AuthorizationModule,
+    LifecycleModule,
     AuthModule,
     TenantsModule,
     UsersModule,
