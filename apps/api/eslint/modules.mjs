@@ -9,7 +9,7 @@
 export const MODULES = {
   ai: { uses: ['audit', 'capacity', 'goals', 'leave', 'projects'], exposes: [] },
   analytics: { uses: ['projects'], exposes: [] },
-  attendance: { uses: ['audit', 'notifications'], exposes: ['auto-checkout'] },
+  attendance: { uses: ['audit', 'notifications'], exposes: [] },
   audit: { uses: [], exposes: ['audit.service'] },
   auth: { uses: ['roles'], exposes: ['auth.guard', 'invitation.service', 'session.service'] },
   calendar: { uses: ['audit', 'leave', 'notifications', 'schedules'], exposes: [] },
@@ -45,7 +45,7 @@ export const MODULES = {
       'leave-types.service',
     ],
   },
-  notifications: { uses: ['attendance', 'privacy'], exposes: ['outbox.service'] },
+  notifications: { uses: ['privacy'], exposes: ['outbox.service', 'sweep'] },
   'one-on-ones': { uses: ['notifications'], exposes: ['one-on-ones.service'] },
   organization: { uses: ['audit'], exposes: ['organization.service'] },
   privacy: { uses: ['audit'], exposes: ['retention.runner'] },
@@ -75,14 +75,8 @@ export const MODULES = {
   workspace: { uses: ['audit'], exposes: [] },
 };
 
-/** Cycles that exist on purpose, each with its reason. Any other cycle fails the test, and so does a listed one that is gone. */
-export const ALLOWED_CYCLES = [
-  {
-    modules: ['attendance', 'notifications'],
-    why:
-      'The hourly sweep (notifications/delivery/reminders.service.ts) closes due auto check-outs with ' +
-      'attendance/auto-checkout.ts, and attendance publishes through the outbox. auto-checkout.ts imports nothing ' +
-      'from notifications (it is handed a notify callback), so no file imports another in a circle. The way out is ' +
-      'a sweep that modules register their timed work with.',
-  },
-];
+/**
+ * Cycles that exist on purpose, each as `{ modules: [...], why: '...' }`. There are none: any cycle fails the test, and
+ * so does a listed one that is gone.
+ */
+export const ALLOWED_CYCLES = [];

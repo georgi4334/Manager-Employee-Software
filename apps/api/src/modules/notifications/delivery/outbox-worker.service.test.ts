@@ -209,6 +209,25 @@ describe('reminders in the worker', () => {
     expect(processor.claim).toHaveBeenCalledTimes(2);
     expect(reminders.run).toHaveBeenCalledTimes(1);
   });
+
+  it('also goes round once more when only a registered step did something', async () => {
+    const { worker, reminders, processor } = build();
+    reminders.run.mockResolvedValueOnce({
+      attendance: 0,
+      timers: 0,
+      events: 0,
+      checklists: 0,
+      autoCheckouts: 1,
+    });
+    await worker.runOnce(new Date('2026-10-26T10:00:00Z'));
+    expect(processor.claim).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not go round again when the sweep did nothing', async () => {
+    const { worker, processor } = build();
+    await worker.runOnce(new Date('2026-10-26T10:00:00Z'));
+    expect(processor.claim).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('OutboxWorker: automatic retention of former employees', () => {

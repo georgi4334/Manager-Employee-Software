@@ -58,6 +58,20 @@ system connection; it uses it only to list workspaces, everything else runs thro
    comparison). A scheduled GitHub Actions workflow (`reminders.yml`, hourly, gated by the repository variable
    `REMINDERS_URL` and the secret `REMINDERS_TOKEN`) is the free pinger; it also wakes a sleeping free-tier API.
 
+Modules add their own timed work without the sweep knowing them (ADR 0047): at startup (`onModuleInit`) they register
+a step with `SweepRegistry.register({ name, run(tx, workspace) })` (`notifications/sweep.ts`).
+
+- For every workspace the sweep runs the registered steps first, in the order they were registered, inside the same
+  transaction as its reminders (RLS applies). So what a step settles is never reminded about.
+- A step gets the workspace's `tenantId`, `now`, `zone()` and `queue(type, params)`. `queue` validates the event like
+  `OutboxService` and inserts it in the same transaction (the sweep cannot use `OutboxService`, see above).
+- A step's count appears under its name in the stats and in the hook's answer. Names are one camelCase word, unique,
+  and never one of the sweep's own counts (`attendance`, `timers`, `events`, `checklists`) or the hook's `erased`.
+- A failing step rolls back its workspace's run, like any other failure there; the other workspaces go on.
+- When the sweep did anything, the worker goes round once more to deliver what it queued.
+
+The first step is attendance's auto check-out (`AutoCheckoutSweep`, ADR 0009).
+
 Notification params carry the date only. The e-mail never carries details (ADR 0004).
 
 ### 4. Web

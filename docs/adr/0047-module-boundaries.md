@@ -45,12 +45,11 @@ Reviews don't catch these links. They are also what makes a module hard to chang
   - the root config turns the rule on with this map;
   - the graph of `uses` has **no cycle** except those in `ALLOWED_CYCLES`. Each listed cycle has a reason, and a listed
     cycle that disappears must be removed from the list too.
-- **One cycle is allowed for now: `attendance ↔ notifications`.**
-  - The hourly sweep (`notifications/delivery/reminders.service.ts`) closes due auto check-outs with
-    `attendance/auto-checkout.ts` (ADR 0009). Attendance in turn publishes through the outbox.
-  - No two files import each other in a circle: `auto-checkout.ts` imports nothing from notifications, because it is
-    handed a `notify` callback.
-  - The way out is a sweep that modules register their timed work with, so the sweep no longer needs to know them.
+- **No cycle is allowed.** `ALLOWED_CYCLES` can hold an exception with its reason, but it is empty.
+  - The last cycle was `attendance ↔ notifications`: the hourly sweep called `attendance/auto-checkout.ts` directly
+    (ADR 0009), while attendance publishes through the outbox.
+  - It went with the sweep registry (ADR 0017). Attendance registers its auto check-out with `SweepRegistry`
+    (`notifications/sweep.ts`) at startup, and the sweep runs what is registered without knowing the module.
 - **Clean-ups made together with the rule** (code moved, behaviour unchanged):
   - The generic helpers left `projects`:
     - `common/errors/app-errors.ts`: `notFound`, `forbidden`, `conflict`, `invalid`, `guardUnique`;
@@ -73,4 +72,5 @@ Reviews don't catch these links. They are also what makes a module hard to chang
   - boundaries in the database: modules still read the tables they need through `TenantDb` (for example the reminder
     sweep and the privacy export);
   - a check of the runtime dependency-injection wiring;
-  - splitting up the shared sweep.
+  - moving the sweep's own reminders (open records, timers, calendar events, checklist steps) into their modules as
+    registered steps. They read those modules' tables but import nothing from them.

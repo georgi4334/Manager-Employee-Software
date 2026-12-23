@@ -9,6 +9,7 @@ import { NotificationsController } from './notifications.controller.js';
 import { RemindersController } from './reminders.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { OutboxService } from './outbox.service.js';
+import { SweepRegistry } from './sweep.js';
 
 @Global()
 @Module({
@@ -22,7 +23,8 @@ import { OutboxService } from './outbox.service.js';
     EmailDispatcher,
     NotificationRetention,
     RemindersService,
+    SweepRegistry,
   ],
-  exports: [OutboxService, OutboxWorker],
+  exports: [OutboxService, OutboxWorker, SweepRegistry],
 })
 export class NotificationsModule {}
