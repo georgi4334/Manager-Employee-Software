@@ -295,6 +295,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 
 - Colours and radii live only in `tokens.css`. Dark side panel (`bg-sidebar`, `text-sidebar-*`) with a curved content panel; cards outlined (`rounded-xl border`), secondary buttons outlined, tabs an orange pill. `--primary` carries text (AA); `--brand` is for fills without text.
 - A new colour pair must be checked for 4.5:1 in light and dark before it is used for text.
+- Bars docked at the bottom of the screen use the `--dock*` tokens (`bg-dock`, `text-dock-foreground`, `border-dock-border`, `--dock-shadow`), never the side panel's: dark mode lifts them with a brand edge and glow.
 - Every late/overdue state is `LateBadge` (`shared/ui/late-badge.tsx`: solid danger pill, warning icon, "Late" or a precise text); never a hand-made red pill or red text.
 - Progress (ADR 0033): target-based values use `TargetBar` (marker + striped overflow), the one number of a card `Capsule` (glass tube), dated sequences `MilestoneTrack` (evenly spaced, Today pin, vertical on phones), an attendance day `DayRibbon` (clock blocks). All are decoration: values and states are written in text.
 - Overlays (profile drawer, search, dialogs, the phone More sheet) sit on the `.scrim` layer: a dim tint plus a light 6px blur (none with reduced transparency).
@@ -314,7 +315,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 ## Waiting for me (docs/adr/0038-waiting-for-me.md)
 
 - Web only, no table or endpoint: `/inbox` reads the existing scoped lists with the user's rights (pending leave with `canApprove`, submitted weeks with `canDecide`, unsubmitted review parts in open cycles, open feedback reports, invitations of the next 60 days with `myResponse = needs_action`, one per event). `buildInbox`/`inboxSources` in `features/inbox/use-inbox.ts` are pure and tested; queries reuse the pages' query keys, so a decision anywhere updates the inbox.
-- Leave and timesheets can be decided in bulk (the same single requests one after another; reject asks first; the inbox rejects without a comment). Reviews, feedback and invitations link to or act on their own page.
+- Leave and timesheets can be decided in bulk (the same single requests one after another; reject asks first; the inbox rejects without a comment); each of those sections has a "Select all" box (mixed when partly ticked, only the rows the filter shows in that section); the bar rises in/sinks out (`motion-dock`), and what failed stays selected so the error stays visible. Reviews, feedback and invitations link to or act on their own page.
 - The menu entry (group `top`, no permission) carries the total (`InboxBadge`; the number is `aria-hidden`, the words follow the label). Phones: Dashboard, Waiting, Leave, Calendar, More (Attendance is under More). Widget `waiting` is in the default dashboard. The badge reads the lists on every page: web tests get neutral defaults for them in `tests/server.ts`; a test that counts requests to these lists must expect the badge's own. A new kind = source + row + `inbox.json` texts.
 
 ## Command palette (docs/adr/0039-command-palette.md)

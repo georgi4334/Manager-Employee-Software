@@ -245,6 +245,55 @@ describe('Waiting for me', () => {
     expect(screen.queryByRole('region', { name: 'Selected items' })).toBeNull();
   });
 
+  it('selects a whole section at once and approves it', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    const calls = serve({
+      leave: [leave(1, { employee: EVA }), leave(2, { employee: TOM })],
+      sheets: [sheet(1, { employee: TOM })],
+    });
+    await renderApp('/inbox');
+    const user = userEvent.setup();
+    const all = await main().findByRole('checkbox', { name: 'Select all Leave requests' });
+    await user.click(all);
+    const leaveList = main().getByRole('list', { name: /Leave requests/ });
+    for (const box of within(leaveList).getAllByRole('checkbox')) expect(box).toBeChecked();
+    // the other section is left alone
+    expect(main().getByRole('checkbox', { name: 'Select all Timesheets' })).not.toBeChecked();
+    const sheets = main().getByRole('list', { name: /Timesheets/ });
+    expect(within(sheets).getByRole('checkbox', { name: 'Select Tom Berg' })).not.toBeChecked();
+    expect(main().getByText('2 of 2 selected')).toBeInTheDocument();
+    const bar = screen.getByRole('region', { name: 'Selected items' });
+    await user.click(within(bar).getByRole('button', { name: 'Approve 2' }));
+    await waitFor(() =>
+      expect(calls.decisions).toEqual([`leave:${uuid(101)}:approve`, `leave:${uuid(102)}:approve`]),
+    );
+  });
+
+  it('shows a partly ticked section as mixed and clears it when all are ticked', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    serve({ leave: [leave(1, { employee: EVA }), leave(2, { employee: TOM })] });
+    await renderApp('/inbox');
+    const user = userEvent.setup();
+    await user.click(await main().findByRole('checkbox', { name: 'Select Eva Martin' }));
+    const all = main().getByRole('checkbox', { name: 'Select all Leave requests' });
+    expect(all).toBePartiallyChecked();
+    expect(main().getByText('1 of 2 selected')).toBeInTheDocument();
+    await user.click(all);
+    expect(all).toBeChecked();
+    await user.click(all);
+    expect(all).not.toBeChecked();
+    expect(main().getByRole('checkbox', { name: 'Select Eva Martin' })).not.toBeChecked();
+    expect(screen.queryByRole('region', { name: 'Selected items' })).toBeNull();
+  });
+
+  it('offers select all only where items can be decided in bulk', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    serve({ mine: [review(1)], events: [event(1)] });
+    await renderApp('/inbox');
+    await main().findByRole('list', { name: /Reviews/ });
+    expect(main().queryByRole('checkbox', { name: /Select all/ })).toBeNull();
+  });
+
   it('asks before rejecting in bulk and can be cancelled', async () => {
     server.use(...signedInHandlers(userWithRole('admin')));
     const calls = serve({ leave: [leave(1, { employee: EVA }), leave(2, { employee: TOM })] });
@@ -278,6 +327,31 @@ describe('Waiting for me', () => {
     await user.click(screen.getByRole('button', { name: 'Approve 2' }));
     await waitFor(() => expect(calls.decisions).toHaveLength(2));
     expect(await screen.findByText('1 approved')).toBeInTheDocument();
+    // the failed one stays selected: the bar stays with the error, ready to try again
+    const bar = screen.getByRole('region', { name: 'Selected items' });
+    expect(bar).toHaveTextContent('1 selected');
+    expect(bar).toHaveTextContent('1 could not be done:');
+    expect(main().getByRole('checkbox', { name: 'Select Eva Martin' })).toBeChecked();
+  });
+
+  it('starts fresh when a new selection opens the bar again', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    serve({ leave: [leave(1, { employee: EVA }), leave(2, { employee: TOM })] });
+    await renderApp('/inbox');
+    const user = userEvent.setup();
+    const eva = await main().findByRole('checkbox', { name: 'Select Eva Martin' });
+    await user.click(eva);
+    await user.click(screen.getByRole('button', { name: 'Reject 1' }));
+    expect(screen.getByRole('region', { name: 'Selected items' })).toHaveTextContent(
+      'Reject 1 item?',
+    );
+    // unticking closes the bar; ticking again does not bring back the question
+    await user.click(eva);
+    expect(screen.queryByRole('region', { name: 'Selected items' })).toBeNull();
+    await user.click(eva);
+    const bar = screen.getByRole('region', { name: 'Selected items' });
+    expect(within(bar).getByRole('button', { name: 'Approve 1' })).toBeInTheDocument();
+    expect(bar).not.toHaveTextContent('Reject 1 item?');
   });
 
   it('shows an error with a retry when a list cannot be loaded', async () => {

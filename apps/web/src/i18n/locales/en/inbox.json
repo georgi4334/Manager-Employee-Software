@@ -37,7 +37,11 @@
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
   },
-  "late": "Late",
+  "selectAll": {
+    "text": "Select all",
+    "label": "Select all {{group}}",
+    "some": "{{count}} of {{total}} selected"
+  },
   "approve": "Approve",
   "reject": "Reject",
   "select": "Select {{name}}",

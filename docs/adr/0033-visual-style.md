@@ -122,3 +122,12 @@ carries the meaning: "Late" by default (`common:late`), or the feature's more pr
 "Self-review overdue"). It is used for late inbox rows, overdue review steps, late points on `MilestoneTrack` (cycle
 deadlines, project milestones), overdue checklist steps and counts, overdue goals and the dashboard's overdue tasks and
 waiting counts. A new late or overdue state uses it, never a hand-made red pill. Chart segments keep their own colours.
+
+## Update: docked bars
+
+The inbox bulk bar borrowed the side panel's colours (`bg-sidebar`), which are almost the dark page's own colour, so in
+dark mode it nearly disappeared. Bars docked at the bottom of the screen now have their own tokens: `--dock`,
+`--dock-foreground`, `--dock-border`, `--dock-shadow` (classes `bg-dock text-dock-foreground border-dock-border
+shadow-[var(--dock-shadow)]`). Light keeps the dark bar on the light page; dark lifts it to a warm surface (`#3d2c27`)
+with a brand edge (`#c5634a`, 4.7:1 against the page) and a soft orange glow. Text is 12:1 on it, primary buttons 5.2:1
+against it.

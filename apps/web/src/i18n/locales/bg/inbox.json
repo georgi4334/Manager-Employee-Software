@@ -37,7 +37,11 @@
     "days_one": "{{count}} ден",
     "days_other": "{{count}} дни"
   },
-  "late": "Закъсняло",
+  "selectAll": {
+    "text": "Избери всички",
+    "label": "Избери всички: {{group}}",
+    "some": "Избрани {{count}} от {{total}}"
+  },
   "approve": "Одобри",
   "reject": "Отхвърли",
   "select": "Избери {{name}}",

@@ -37,6 +37,11 @@
   --sidebar-foreground: #ece5e2;
   --sidebar-muted: #a89f9b;
   --sidebar-border: #2e2421;
+  /* Bars docked at the bottom of the screen (inbox bulk bar): dark on the light page. */
+  --dock: #170f0e;
+  --dock-foreground: #ece5e2;
+  --dock-border: #170f0e;
+  --dock-shadow: 0 18px 40px -12px rgb(28 25 23 / 0.45), 0 2px 6px rgb(28 25 23 / 0.12);
 
   /* Categorical chart hues in a fixed, validated order (docs/adr/0045-dashboard-charts.md): adjacent pairs stay
      apart for colour-blind readers; chart-8 is the neutral "other / not billable". Never cycle past 7. */
@@ -130,6 +135,11 @@
   --sidebar-foreground: #ece5e2;
   --sidebar-muted: #a89f9b;
   --sidebar-border: #2a1f1c;
+  /* Lifted above the dark page with a brand edge and glow; text 12:1, edge 4.7:1 against the page. */
+  --dock: #3d2c27;
+  --dock-foreground: #fbf4f1;
+  --dock-border: #c5634a;
+  --dock-shadow: 0 20px 48px -12px rgb(0 0 0 / 0.85), 0 0 36px -8px rgb(255 122 89 / 0.45);
 
   --chart-1: #e76624;
   --chart-2: #338ced;
@@ -198,6 +208,9 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-border: var(--sidebar-border);
+  --color-dock: var(--dock);
+  --color-dock-foreground: var(--dock-foreground);
+  --color-dock-border: var(--dock-border);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

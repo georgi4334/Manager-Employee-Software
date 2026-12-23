@@ -26,7 +26,12 @@ People asked for one place that lists everything waiting for them, with the usua
   Reviews, Feedback, Invitations) with counts; a group with nothing in it is not shown; an empty inbox says so.
 - **Bulk**: leave requests and timesheets have checkboxes; a bar ("N selected · Approve N · Reject N · Clear") runs the
   same single requests one after another; rejecting asks for a confirmation; the result says how many worked and shows the
-  first error. No bulk for reviews, feedback or invitations.
+  first error. No bulk for reviews, feedback or invitations. Each bulk section starts with a "Select all" box (lined up with
+  the rows' boxes, mixed when only some rows are ticked, "N of M selected" beside it) that ticks every row the filter shows
+  in that section, or clears them when all are ticked; it never reaches into another section.
+  The bar rises in with the first selection and sinks out when nothing is selected any more (`motion-dock`, through
+  `usePresence`; it keeps its last count while leaving and is `inert` then); the count rises in again when it changes.
+  After a bulk run, what failed stays selected, so the bar stays with the error and the retry is one click away.
 - **Menu**: "Waiting for me" sits under Dashboard (group `top`, no permission: everybody can have invitations or their own
   review) with the total as a badge. On phones it takes a bottom-bar slot (Dashboard, Waiting, Leave, Calendar, More;
   Attendance moves to "More"). The badge needs the lists on every page: they are cached for a minute.
