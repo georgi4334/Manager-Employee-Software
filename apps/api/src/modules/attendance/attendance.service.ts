@@ -3,6 +3,11 @@ import {
   ATTENDANCE_SELF_EDIT_DAYS,
   MAX_ATTENDANCE_MINUTES,
   MAX_ATTENDANCE_RANGE_DAYS,
+  groupAttendanceDays,
+  sortAttendanceDays,
+  summarizeAttendanceDays,
+  type AttendanceDayPage,
+  type DayQuery,
   addDays,
   daysBetween,
   minutesBetween,
@@ -37,6 +42,9 @@ const conflict = (field: string, message: string) =>
 const invalid = (path: string, code: string, message: string) =>
   new AppException('VALIDATION_FAILED', { details: [{ path, code, message }] });
 const forbidden = (message: string) => new AppException('FORBIDDEN', { message });
+
+/** Records one day page may group (a period of people times days); beyond this, ask for a shorter period. */
+const MAX_DAY_ROWS = 5000;
 
 const SELECT = {
   id: true,
@@ -263,24 +271,63 @@ export class AttendanceService {
 
   // ----- reading -------------------------------------------------------------------------------
 
+  /**
+   * Days of a period, grouped per person and day and sorted like the web lists (pure functions in contracts), `take`
+   * of them from `skip` on, with the summary of the whole period. Same scope as `list`; days are grouped on the
+   * server because a day split over two record pages would show two half days.
+   */
+  days(actor: RequestAuth, query: DayQuery): Promise<AttendanceDayPage> {
+    return this.db.tx(async (tx) => {
+      const ctx = await this.zoneAndToday(tx);
+      const where = await this.periodWhere(tx, actor, query);
+      const page = { skip: query.skip, take: query.take };
+      if (!where) return { items: [], total: 0, ...page, summary: summarizeAttendanceDays([]) };
+      const rows = await tx.attendanceRecord.findMany({
+        where,
+        select: SELECT,
+        orderBy: [{ workDate: 'asc' }, { checkInAt: 'asc' }, { id: 'asc' }],
+        take: MAX_DAY_ROWS + 1,
+      });
+      if (rows.length > MAX_DAY_ROWS) {
+        throw invalid('to', 'too_many', 'The period holds too many records; choose a shorter one');
+      }
+      const days = groupAttendanceDays(await this.present(tx, actor, rows, ctx.zone, ctx.today));
+      const sorted = sortAttendanceDays(days, query.sort);
+      return {
+        items: sorted.slice(query.skip, query.skip + query.take),
+        total: sorted.length,
+        ...page,
+        summary: summarizeAttendanceDays(days),
+      };
+    });
+  }
+
+  /** The records filter of a period inside the caller's `attendance.view` scope; null when nothing can match. */
+  private async periodWhere(
+    tx: TenantTx,
+    actor: RequestAuth,
+    query: { employeeId?: string; from: string; to: string },
+  ): Promise<Prisma.AttendanceRecordWhereInput | null> {
+    if (daysBetween(query.from, query.to) + 1 > MAX_ATTENDANCE_RANGE_DAYS) {
+      throw invalid('to', 'too_long', 'The period is too long');
+    }
+    const visible = await this.visibleEmployees(tx, actor);
+    if (query.employeeId && visible && !visible.has(query.employeeId)) return null;
+    return {
+      workDate: { gte: dateIn(query.from), lte: dateIn(query.to) },
+      ...(query.employeeId
+        ? { employeeId: query.employeeId }
+        : visible
+          ? { employeeId: { in: [...visible] } }
+          : {}),
+    };
+  }
+
   list(actor: RequestAuth, query: RecordQuery): Promise<AttendanceRecordList> {
     return this.db.tx(async (tx) => {
-      if (daysBetween(query.from, query.to) + 1 > MAX_ATTENDANCE_RANGE_DAYS) {
-        throw invalid('to', 'too_long', 'The period is too long');
-      }
       const ctx = await this.zoneAndToday(tx);
-      const visible = await this.visibleEmployees(tx, actor);
-      if (query.employeeId && visible && !visible.has(query.employeeId)) {
-        return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
-      }
-      const where: Prisma.AttendanceRecordWhereInput = {
-        workDate: { gte: dateIn(query.from), lte: dateIn(query.to) },
-        ...(query.employeeId
-          ? { employeeId: query.employeeId }
-          : visible
-            ? { employeeId: { in: [...visible] } }
-            : {}),
-      };
+      const where = await this.periodWhere(tx, actor, query);
+      if (!where) return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
       const [rows, total] = await Promise.all([
         tx.attendanceRecord.findMany({
           where,

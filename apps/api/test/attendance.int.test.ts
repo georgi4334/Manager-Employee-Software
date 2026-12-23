@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   addDays,
   apiErrorBodySchema,
+  attendanceDayPageSchema,
   attendanceRecordListSchema,
   attendanceRecordSchema,
   attendanceStatusSchema,
@@ -678,6 +679,92 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
   });
 
   // ---------------------------------------------------------------------------------------------
+  describe('days, a page at a time', () => {
+    const days = async (who: Member, query: object) => {
+      const res = await who.agent.get('/api/v1/attendance/days').query(query);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return attendanceDayPageSchema.parse(res.body);
+    };
+    // a person of their own, typed in by HR: five days, the middle one split in two records
+    let person: Member & { employeeId: string };
+    const span = { from: ago(60), to: ago(56) };
+    beforeAll(async () => {
+      person = await onboard(acme, 'daysx');
+      await manage(acme, person.employeeId, mia.employeeId);
+      const starts = ['08:00', '12:00', '09:00', '11:00', '10:00']; // each until 18:00
+      for (const [i, start] of starts.entries()) {
+        const date = ago(60 - i);
+        if (i === 2) {
+          for (const [from, to] of [
+            ['08:00', '12:00'],
+            ['12:30', '16:30'],
+          ] as const) {
+            const res = await entry(hr, { ...day(date, from, to), employeeId: person.employeeId });
+            expect(res.status).toBe(201);
+          }
+          continue;
+        }
+        const res = await entry(hr, {
+          ...day(date, start, '18:00'),
+          employeeId: person.employeeId,
+        });
+        expect(res.status).toBe(201);
+      }
+    });
+
+    it('groups a split day into one, and pages by skip and take', async () => {
+      const first = await days(person, { ...span, take: 2 });
+      expect(first.total).toBe(5);
+      expect(first.items.map((d) => d.date)).toEqual([ago(56), ago(57)]); // newest first
+      const split = await days(person, { ...span, skip: 2, take: 1 });
+      expect(split.items[0]).toMatchObject({ date: ago(58), minutes: 480 });
+      expect(split.items[0]?.records).toHaveLength(2);
+      const last = await days(person, { ...span, skip: 4, take: 10 });
+      expect(last.items.map((d) => d.date)).toEqual([ago(60)]);
+      expect((await days(person, { ...span, skip: 5 })).items).toEqual([]);
+    });
+
+    it('sorts over the whole period, not inside a page', async () => {
+      const most = await days(person, { ...span, sort: 'most', take: 1 });
+      expect(most.items[0]?.date).toBe(ago(60)); // 08:00-18:00, the longest day
+      const fewest = await days(person, { ...span, sort: 'fewest', take: 1 });
+      expect(fewest.items[0]?.date).toBe(ago(59)); // 12:00-18:00
+    });
+
+    it('sums the whole period in the summary, whatever page is asked for', async () => {
+      const page = await days(person, { ...span, skip: 4, take: 1 });
+      // 600 + 360 + 480 + 420 + 480 minutes
+      expect(page.summary.minutes).toBe(2340);
+      expect(page.summary.days).toBe(5);
+      const counted = Object.values(page.summary.levels).reduce((a, b) => a + b, 0);
+      expect(counted).toBe(5);
+    });
+
+    it('keeps to the scope: a manager sees the report, a colleague nothing', async () => {
+      expect((await days(mia, { ...span, employeeId: person.employeeId })).total).toBe(5);
+      const colleague = await days(gus, { ...span, employeeId: person.employeeId });
+      expect(colleague).toMatchObject({ items: [], total: 0 });
+      expect(colleague.summary.minutes).toBe(0);
+      const isolated = await days(globex.admin, { ...span, employeeId: person.employeeId });
+      expect(isolated.total).toBe(0);
+    });
+
+    it('refuses a bad page or period', async () => {
+      for (const query of [
+        { ...span, take: 51 },
+        { ...span, skip: -1 },
+        { ...span, sort: 'random' },
+        { from: ago(200), to: ago(0) },
+      ]) {
+        const res = await person.agent.get('/api/v1/attendance/days').query(query);
+        expect([res.status, errorBody(res).code], JSON.stringify(query)).toEqual([
+          400,
+          'VALIDATION_FAILED',
+        ]);
+      }
+    });
+  });
+
   describe('presence today', () => {
     it('shows working, done, on leave and not recorded, inside the scope', async () => {
       // A finished record that lies inside today even just after midnight (workspace time): at most an hour,

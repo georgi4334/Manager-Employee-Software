@@ -4,7 +4,9 @@ import {
   attendanceDayLevel,
   attendanceProgress,
   attendanceTarget,
+  dayQuerySchema,
   groupAttendanceDays,
+  summarizeAttendanceDays,
   sortAttendanceDays,
   sortPresence,
 } from './attendance-days.js';
@@ -193,5 +195,53 @@ describe('sortPresence', () => {
     expect(names('most')).toEqual(['Ada', 'Bob', 'Cleo']);
     expect(names('fewest')).toEqual(['Cleo', 'Bob', 'Ada']);
     expect(names('status')).toEqual(['Bob', 'Ada', 'Cleo']);
+  });
+});
+
+describe('summarizeAttendanceDays', () => {
+  it('counts days per level and adds up the finished minutes of the whole period', () => {
+    const days = groupAttendanceDays([
+      record({ date: '2026-10-19', minutes: 480 }), // complete
+      record({ date: '2026-10-20', minutes: 240 }),
+      record({ date: '2026-10-20', minutes: 200, checkInAt: '2026-10-20T12:00:00Z' }), // 440: almost
+      record({ date: '2026-10-21', minutes: 300 }), // short
+      record({ date: '2026-10-22', minutes: 600 }), // over
+      record({ date: '2026-10-23', minutes: null, open: true, endTime: null, checkOutAt: null }),
+    ]);
+    expect(summarizeAttendanceDays(days)).toEqual({
+      minutes: 480 + 440 + 300 + 600,
+      days: 5,
+      levels: { in_progress: 1, short: 1, almost: 1, complete: 1, over: 1 },
+    });
+  });
+
+  it('is all zero for an empty period', () => {
+    expect(summarizeAttendanceDays([])).toEqual({
+      minutes: 0,
+      days: 0,
+      levels: { in_progress: 0, short: 0, almost: 0, complete: 0, over: 0 },
+    });
+  });
+});
+
+describe('dayQuerySchema', () => {
+  const base = { from: '2026-10-01', to: '2026-10-31' };
+  it('pages 10 days by default from the start, newest first', () => {
+    expect(dayQuerySchema.parse(base)).toEqual({ ...base, sort: 'newest', skip: 0, take: 10 });
+  });
+  it('takes skip/take from the query string', () => {
+    expect(dayQuerySchema.parse({ ...base, skip: '20', take: '10' })).toMatchObject({
+      skip: 20,
+      take: 10,
+    });
+  });
+  it.each([
+    ['take above the maximum', { take: 51 }],
+    ['take of zero', { take: 0 }],
+    ['negative skip', { skip: -1 }],
+    ['an unknown sort', { sort: 'random' }],
+    ['an end before the start', { from: '2026-10-31', to: '2026-10-01' }],
+  ])('refuses %s', (_label, extra) => {
+    expect(dayQuerySchema.safeParse({ ...base, ...extra }).success).toBe(false);
   });
 });

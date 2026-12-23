@@ -4,14 +4,17 @@ import {
   checkInRequestSchema,
   checkOutRequestSchema,
   createRecordRequestSchema,
+  dayQuerySchema,
   recordQuerySchema,
   updateRecordRequestSchema,
+  type AttendanceDayPage,
   type AttendanceRecord,
   type AttendanceRecordList,
   type AttendanceStatus,
   type CheckInRequest,
   type CheckOutRequest,
   type CreateRecordRequest,
+  type DayQuery,
   type Presence,
   type RecordQuery,
   type UpdateRecordRequest,
@@ -98,6 +101,19 @@ export class AttendanceController {
     @Query(new ZodValidationPipe(recordQuerySchema)) query: RecordQuery,
   ): Promise<AttendanceRecordList> {
     return this.attendance.list(actor, query);
+  }
+
+  @Get('days')
+  @RequirePermission('attendance.view')
+  @ApiOperation({
+    summary:
+      'Days of the people the caller may see, grouped and sorted, a page at a time (skip/take) with a summary',
+  })
+  days(
+    @CurrentAuth() actor: RequestAuth,
+    @Query(new ZodValidationPipe(dayQuerySchema)) query: DayQuery,
+  ): Promise<AttendanceDayPage> {
+    return this.attendance.days(actor, query);
   }
 
   @Get('today')
