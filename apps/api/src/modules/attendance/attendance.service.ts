@@ -17,6 +17,8 @@ import {
   type AttendanceRecord,
   type AttendanceRecordList,
   type AttendanceStatus,
+  type AutoCheckoutRequest,
+  attendanceTarget,
   type CheckInRequest,
   type CheckOutRequest,
   type CreateRecordRequest,
@@ -33,6 +35,7 @@ import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenan
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
+import { autoMomentFor, realignAutoCheckout, settleAutoCheckouts } from './auto-checkout.js';
 
 const dateOut = (date: Date): string => date.toISOString().slice(0, 10);
 const dateIn = (value: string): Date => new Date(`${value}T00:00:00Z`);
@@ -55,6 +58,7 @@ const SELECT = {
   mode: true,
   note: true,
   source: true,
+  autoCheckoutAt: true,
   employee: { select: { id: true, firstName: true, lastName: true, userId: true, status: true } },
 } satisfies Prisma.AttendanceRecordSelect;
 
@@ -74,26 +78,72 @@ export class AttendanceService {
   // ----- the own clock -------------------------------------------------------------------------
 
   status(actor: RequestAuth): Promise<AttendanceStatus> {
+    return this.db.tx((tx) => this.statusIn(tx, actor));
+  }
+
+  /**
+   * Turns the auto check-out of the own open record on or off (ADR 0009): it closes itself, to the minute, when today's
+   * total reaches the target. Only today's record, only on a day with a target, only while the target is ahead.
+   */
+  setAutoCheckout(actor: RequestAuth, body: AutoCheckoutRequest): Promise<AttendanceStatus> {
     return this.db.tx(async (tx) => {
-      const { employee, zone, today } = await this.own(tx, actor);
-      const rows = await tx.attendanceRecord.findMany({
-        where: { employeeId: employee.id, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
-        select: SELECT,
-        orderBy: { checkInAt: 'asc' },
+      const { employee, today } = await this.own(tx, actor);
+      const now = new Date();
+      await settleAutoCheckouts(tx, now, employee.id);
+      const open = await tx.attendanceRecord.findFirst({
+        where: { employeeId: employee.id, checkOutAt: null },
+        select: { id: true, employeeId: true, workDate: true, checkInAt: true },
       });
-      const records = await this.present(tx, actor, rows, zone, today);
-      const open = records.find((r) => r.open) ?? null;
-      const minutes = records
-        .filter((r) => r.date === today)
-        .reduce((total, r) => total + (r.minutes ?? 0), 0);
-      return { today, open, records, minutes };
+      if (!open) throw conflict('open', 'There is no open record');
+      let at: Date | null = null;
+      if (body.enabled) {
+        if (dateOut(open.workDate) !== today) {
+          throw invalid('enabled', 'not_today', 'Only a record started today checks out by itself');
+        }
+        if (attendanceTarget(today) === 0) {
+          throw invalid('enabled', 'day_off', 'A day off has no target to check out at');
+        }
+        at = await autoMomentFor(tx, open);
+        if (!at || at <= now) {
+          throw invalid('enabled', 'target_reached', "Today's target is already reached");
+        }
+      }
+      await tx.attendanceRecord.updateMany({
+        where: { id: open.id, checkOutAt: null },
+        data: { autoCheckoutAt: at },
+      });
+      return this.statusIn(tx, actor);
     });
+  }
+
+  private async statusIn(tx: TenantTx, actor: RequestAuth): Promise<AttendanceStatus> {
+    const { employee, zone, today } = await this.own(tx, actor);
+    await settleAutoCheckouts(tx, new Date(), employee.id);
+    const rows = await tx.attendanceRecord.findMany({
+      where: { employeeId: employee.id, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
+      select: SELECT,
+      orderBy: { checkInAt: 'asc' },
+    });
+    const records = await this.present(tx, actor, rows, zone, today);
+    const open = records.find((r) => r.open) ?? null;
+    const minutes = records
+      .filter((r) => r.date === today)
+      .reduce((total, r) => total + (r.minutes ?? 0), 0);
+    const auto = rows.find((r) => r.checkOutAt === null)?.autoCheckoutAt ?? null;
+    return {
+      today,
+      open,
+      records,
+      minutes,
+      autoCheckout: auto ? { at: auto.toISOString(), time: utcToZoned(auto, zone).time } : null,
+    };
   }
 
   checkIn(actor: RequestAuth, body: CheckInRequest): Promise<AttendanceRecord> {
     return this.db.tx(async (tx) => {
       const { employee, zone } = await this.own(tx, actor);
       const now = new Date();
+      await settleAutoCheckouts(tx, now, employee.id);
       if (
         await tx.attendanceRecord.findFirst({
           where: { employeeId: employee.id, checkOutAt: null },
@@ -127,6 +177,8 @@ export class AttendanceService {
   checkOut(actor: RequestAuth, body: CheckOutRequest): Promise<AttendanceRecord> {
     return this.db.tx(async (tx) => {
       const { employee, zone } = await this.own(tx, actor);
+      // a record already closed by itself is not closed again later
+      await settleAutoCheckouts(tx, new Date(), employee.id);
       const open = await tx.attendanceRecord.findFirst({
         where: { employeeId: employee.id, checkOutAt: null },
         select: { id: true, checkInAt: true },
@@ -142,7 +194,8 @@ export class AttendanceService {
       }
       const changed = await tx.attendanceRecord.updateMany({
         where: { id: open.id, checkOutAt: null },
-        data: { checkOutAt: at },
+        // checked out by hand: the auto moment is no longer what happened
+        data: { checkOutAt: at, autoCheckoutAt: null },
       });
       if (changed.count !== 1) throw conflict('open', 'The record was closed in the meantime');
       return this.one(tx, actor, open.id, zone);
@@ -202,6 +255,7 @@ export class AttendanceService {
       } catch (error) {
         throw this.mapDbError(error);
       }
+      await realignAutoCheckout(tx, target.id);
       if (!forSelf) await this.afterCorrection(tx, actor, target, id, body.date, 'created');
       return this.one(tx, actor, id, ctx.zone);
     });
@@ -253,6 +307,7 @@ export class AttendanceService {
       } catch (error) {
         throw this.mapDbError(error);
       }
+      await realignAutoCheckout(tx, row.employeeId);
       if (!byOwner) await this.afterCorrection(tx, actor, row.employee, id, newDate, 'updated');
       return this.one(tx, actor, id, ctx.zone);
     });
@@ -264,6 +319,7 @@ export class AttendanceService {
       const row = await this.find(tx, id);
       const byOwner = await this.assertMayChange(tx, actor, row, ctx.today);
       await tx.attendanceRecord.delete({ where: { id } });
+      await realignAutoCheckout(tx, row.employeeId);
       if (!byOwner)
         await this.afterCorrection(tx, actor, row.employee, id, dateOut(row.workDate), 'deleted');
     });
@@ -279,6 +335,7 @@ export class AttendanceService {
   days(actor: RequestAuth, query: DayQuery): Promise<AttendanceDayPage> {
     return this.db.tx(async (tx) => {
       const ctx = await this.zoneAndToday(tx);
+      await settleAutoCheckouts(tx);
       const where = await this.periodWhere(tx, actor, query);
       const page = { skip: query.skip, take: query.take };
       if (!where) return { items: [], total: 0, ...page, summary: summarizeAttendanceDays([]) };
@@ -326,6 +383,7 @@ export class AttendanceService {
   list(actor: RequestAuth, query: RecordQuery): Promise<AttendanceRecordList> {
     return this.db.tx(async (tx) => {
       const ctx = await this.zoneAndToday(tx);
+      await settleAutoCheckouts(tx);
       const where = await this.periodWhere(tx, actor, query);
       if (!where) return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
       const [rows, total] = await Promise.all([
@@ -351,6 +409,7 @@ export class AttendanceService {
   presence(actor: RequestAuth): Promise<Presence> {
     return this.db.tx(async (tx) => {
       const { zone, today } = await this.zoneAndToday(tx);
+      await settleAutoCheckouts(tx);
       const visible = await this.visibleEmployees(tx, actor);
       const employees = await tx.employee.findMany({
         where: { status: 'active', ...(visible ? { id: { in: [...visible] } } : {}) },

@@ -7,6 +7,7 @@ import type { TenantTx } from '../../../infrastructure/tenancy/tenant-context.js
 import { EVENT_DEFINITIONS } from '../events.js';
 import { remindEvents } from './calendar-reminders.js';
 import { remindChecklists } from './checklist-reminders.js';
+import { settleAutoCheckouts } from '../../attendance/auto-checkout.js';
 
 const HOUR_MS = 3_600_000;
 /** Per workspace and run; what is left is picked up by the next run. */
@@ -17,6 +18,8 @@ export interface ReminderStats {
   timers: number;
   events: number;
   checklists: number;
+  /** Records closed by their own auto check-out (ADR 0009). */
+  autoCheckouts: number;
 }
 
 /**
@@ -34,7 +37,13 @@ export class RemindersService {
   ) {}
 
   async run(now = new Date()): Promise<ReminderStats> {
-    const stats: ReminderStats = { attendance: 0, timers: 0, events: 0, checklists: 0 };
+    const stats: ReminderStats = {
+      attendance: 0,
+      timers: 0,
+      events: 0,
+      checklists: 0,
+      autoCheckouts: 0,
+    };
     const tenants = await this.system.tenant.findMany({ select: { id: true } });
     for (const { id } of tenants) {
       try {
@@ -43,6 +52,7 @@ export class RemindersService {
         stats.timers += done.timers;
         stats.events += done.events;
         stats.checklists += done.checklists;
+        stats.autoCheckouts += done.autoCheckouts;
       } catch (error) {
         this.logger.error({ err: error, tenantId: id }, 'Reminders failed for a workspace');
       }
@@ -67,8 +77,11 @@ export class RemindersService {
     return this.db.tx(async (tx) => {
       const day = (date: Date) => date.toISOString().slice(0, 10);
       let attendance = 0;
+      let autoCheckouts = 0;
       let timers = 0;
 
+      // records set to check out by themselves close first (at their own moment), so they are never reminded about
+      autoCheckouts += await settleAutoCheckouts(tx, now);
       const open = await tx.attendanceRecord.findMany({
         where: {
           checkOutAt: null,
@@ -126,7 +139,7 @@ export class RemindersService {
       const checklists = await remindChecklists(tx, tenantId, now, (r) =>
         this.queue(tx, 'checklist.due', r),
       );
-      return { attendance, timers, events, checklists };
+      return { attendance, timers, events, checklists, autoCheckouts };
     });
   }
 }

@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   checkInRequestSchema,
@@ -18,6 +29,8 @@ import {
   type Presence,
   type RecordQuery,
   type UpdateRecordRequest,
+  autoCheckoutRequestSchema,
+  type AutoCheckoutRequest,
 } from '@intime/contracts';
 import { z } from 'zod';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
@@ -58,6 +71,18 @@ export class AttendanceController {
     @Body(new ZodValidationPipe(checkOutRequestSchema)) body: CheckOutRequest,
   ): Promise<AttendanceRecord> {
     return this.attendance.checkOut(actor, body);
+  }
+
+  @Put('auto-checkout')
+  @RequirePermission('attendance.record')
+  @ApiOperation({
+    summary: "Let today's open record check out by itself when the day reaches its target (8 h)",
+  })
+  setAutoCheckout(
+    @CurrentAuth() actor: RequestAuth,
+    @Body(new ZodValidationPipe(autoCheckoutRequestSchema)) body: AutoCheckoutRequest,
+  ): Promise<AttendanceStatus> {
+    return this.attendance.setAutoCheckout(actor, body);
   }
 
   @Post('records')

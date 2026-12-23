@@ -261,6 +261,8 @@ export const personalDataExportSchema = z.object({
       mode: z.string(),
       note: z.string().nullable(),
       source: z.string(),
+      /** Set when the record was to check out by itself (ADR 0009). */
+      autoCheckoutAt: dateTime.nullable(),
     }),
   ),
   calendarEvents: z.array(
