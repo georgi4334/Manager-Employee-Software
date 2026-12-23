@@ -36,3 +36,18 @@ people, projects and tasks, and starts the common actions, is the usual answer.
   entry in `features/palette/entries.ts` with a permission and en/de/bg texts in `palette.json`.
 - The task page reads `q` from the address, so links to a search work.
 - Opening the palette on a phone uses the same sheet; there is no keyboard shortcut there, only the button.
+
+## Update: trigger, scopes, highlights
+
+- **Trigger**: it stays in the header next to the notifications. On `md+` it is wider and reads "Search people,
+  projects, pages…" (also its name); the shortcut is two key caps (`Ctrl`/`Strg` or `⌘`, and `K`, `aria-hidden`, the
+  shortcut stays in `aria-keyshortcuts`). Hover and keyboard focus turn its border brand orange. Phones keep the icon
+  button.
+- **Scopes**: chips under the input (All, Pages, People, Projects, Tasks; a `radiogroup`) narrow the results. People,
+  Projects and Tasks appear only with the permission of their page; Pages covers pages, sections and actions. A scope
+  asks the server only for its own kind (Pages for nothing). Tab and Shift+Tab in the input switch the scope (the input
+  stays the only focus stop); a click on a chip does too and returns the focus. The live status names the scope.
+- **Highlights**: the typed words are bold in each label (`matchRanges` in `match.ts`, the same rules as
+  `matchScore`, mapped back to the original text so accents keep their place). Crumb entries are not marked.
+- **Guidance**: before typing, a tip ("Try a name, a project code or “leave”."); on `md+` a footer with the keys
+  (↑ ↓, ↵, Tab, Esc) and the visible result count.

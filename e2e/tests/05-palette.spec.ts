@@ -6,14 +6,14 @@ import { ADMIN_EMAIL } from '../support/constants';
 test('Ctrl+K finds a person and a task and jumps there', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   // the shortcut listens once the header is there
-  await expect(page.getByRole('button', { name: 'Search' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Search/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: 'Search and go' });
   await dialog.getByRole('combobox').fill('eva emp');
   await dialog.getByRole('option', { name: /Eva Employee/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Eva Employee' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: /^Search/ }).click();
   await dialog.getByRole('combobox').fill('design the login');
   await expect(dialog.getByRole('option', { name: /Design the login/ })).toBeVisible();
   await dialog.getByRole('option', { name: /Design the login/ }).click();
