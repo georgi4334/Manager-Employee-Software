@@ -1,9 +1,14 @@
-import type {
-  AttendanceRecord,
-  AttendanceStatus,
-  Employee,
-  Presence,
-  PresenceItem,
+import {
+  groupAttendanceDays,
+  sortAttendanceDays,
+  summarizeAttendanceDays,
+  type AttendanceDayPage,
+  type AttendanceRecord,
+  type AttendanceSort,
+  type AttendanceStatus,
+  type Employee,
+  type Presence,
+  type PresenceItem,
 } from '@intime/contracts';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -90,10 +95,12 @@ interface Served {
   records?: AttendanceRecord[];
   presence?: PresenceItem[];
   employee?: Employee | 'none';
+  /** Holds back the answer to a days page after the first, to see the loading state. */
+  daysDelay?: Promise<void>;
 }
 
 function serve(o: Served = {}) {
-  const calls = { records: [] as URL[] };
+  const calls = { days: [] as URL[] };
   server.use(
     http.get(`${API}/employees/me`, () =>
       o.employee === 'none'
@@ -107,10 +114,22 @@ function serve(o: Served = {}) {
         items: o.presence ?? [],
       } satisfies Presence),
     ),
-    http.get(`${API}/attendance/records`, ({ request: r }) => {
-      calls.records.push(new URL(r.url));
-      const items = o.records ?? [];
-      return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 200 });
+    // the server groups and sorts the whole period, then hands out one page of days
+    http.get(`${API}/attendance/days`, async ({ request: r }) => {
+      const url = new URL(r.url);
+      calls.days.push(url);
+      const skip = Number(url.searchParams.get('skip'));
+      const take = Number(url.searchParams.get('take'));
+      if (skip > 0 && o.daysDelay) await o.daysDelay;
+      const all = groupAttendanceDays(o.records ?? []);
+      const sorted = sortAttendanceDays(all, url.searchParams.get('sort') as AttendanceSort);
+      return HttpResponse.json({
+        items: sorted.slice(skip, skip + take),
+        total: sorted.length,
+        skip,
+        take,
+        summary: summarizeAttendanceDays(all),
+      } satisfies AttendanceDayPage);
     }),
   );
   return calls;
@@ -506,16 +525,93 @@ describe('changing and deleting records', () => {
 
 // ---------------------------------------------------------------------------------------------------
 describe('history', () => {
-  it('lists only your own records for the chosen period, with the total', async () => {
+  it('asks for your own days of the period ten at a time and sums up the period', async () => {
     const calls = serve({
       records: [record(1), record(2, { date: '2026-10-19', minutes: 60, endTime: '10:00' })],
     });
     await renderApp('/attendance?tab=history');
-    expect(await screen.findByText('Total: 9 h 30 min')).toBeInTheDocument();
-    const query = calls.records.at(-1)!.searchParams;
+    const summary = await screen.findByRole('region', { name: 'Period summary' });
+    expect(within(summary).getByText('Recorded').nextSibling).toHaveTextContent('9 h 30 min');
+    expect(within(summary).getByText('Days').nextSibling).toHaveTextContent('2');
+    expect(within(summary).getByText('Average day').nextSibling).toHaveTextContent('4 h 45 min');
+    const query = calls.days.at(-1)!.searchParams;
     expect(query.get('employeeId')).toBe(ME);
-    expect(query.get('to')).toBe(query.get('from') && query.get('to')); // both present
     expect(query.get('from')! < query.get('to')!).toBe(true);
+    expect(query.get('skip')).toBe('0');
+    expect(query.get('take')).toBe('10');
+    expect(query.get('sort')).toBe('newest');
+    expect(screen.getByText('All 2 days shown')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more days' })).not.toBeInTheDocument();
+  });
+
+  it('loads the next ten days on request, shows that it is loading and says when all are shown', async () => {
+    let release!: () => void;
+    const daysDelay = new Promise<void>((done) => (release = done));
+    // 23 weekdays and weekends back from 23 October, one record each
+    const records = Array.from({ length: 23 }, (_, i) =>
+      record(i + 10, {
+        id: uuid(300 + i),
+        date: `2026-10-${String(23 - i).padStart(2, '0')}`,
+      }),
+    );
+    const calls = serve({ records, daysDelay });
+    await renderApp('/attendance?tab=history');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Your records' });
+    expect(within(list).getAllByRole('article')).toHaveLength(10);
+    expect(screen.getByText('10 of 23 days shown')).toBeInTheDocument();
+    // the summary covers the whole period, not only the loaded days
+    expect(screen.getByRole('region', { name: 'Period summary' })).toHaveTextContent('23');
+
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    expect(await screen.findByText('Loading more days…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load more days' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(20));
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('10');
+    expect(screen.queryByText('Loading more days…')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(23));
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('20');
+    expect(screen.getByText('All 23 days shown')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more days' })).not.toBeInTheDocument();
+  });
+
+  it('loads the next page by itself when the end of the list scrolls into view', async () => {
+    const observers: { cb: IntersectionObserverCallback; node?: Element }[] = [];
+    class FakeObserver {
+      entry: { cb: IntersectionObserverCallback; node?: Element };
+      constructor(cb: IntersectionObserverCallback) {
+        this.entry = { cb };
+        observers.push(this.entry);
+      }
+      observe(node: Element) {
+        this.entry.node = node;
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    try {
+      const records = Array.from({ length: 12 }, (_, i) =>
+        record(i + 10, { id: uuid(300 + i), date: `2026-10-${String(23 - i).padStart(2, '0')}` }),
+      );
+      const calls = serve({ records });
+      await renderApp('/attendance?tab=history');
+      const list = await screen.findByRole('list', { name: 'Your records' });
+      await waitFor(() => expect(observers.some((o) => o.node)).toBe(true));
+      const watching = observers.filter((o) => o.node).at(-1)!;
+      act(() =>
+        watching.cb(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        ),
+      );
+      await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(12));
+      expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('10');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('groups a split day into one card with its total, an 8-hour line and the status in words', async () => {
@@ -546,9 +642,9 @@ describe('history', () => {
     expect(days[2]).toHaveTextContent('Overtime');
     expect(days[2]).toHaveTextContent('2 h 0 min over');
     const summary = screen.getByRole('list', { name: 'Days by status' });
-    expect(summary).toHaveTextContent('Complete1');
-    expect(summary).toHaveTextContent('Short1');
-    expect(summary).toHaveTextContent('Overtime1');
+    expect(summary).toHaveTextContent('1Complete');
+    expect(summary).toHaveTextContent('1Short');
+    expect(summary).toHaveTextContent('1Overtime');
     expect(summary).not.toHaveTextContent('Almost there');
   });
 
@@ -562,8 +658,8 @@ describe('history', () => {
     expect(day).not.toHaveTextContent('Short');
   });
 
-  it('sorts the days by hours, date or what needs attention', async () => {
-    serve({
+  it('sorts the days by hours, date or what needs attention, on the server', async () => {
+    const calls = serve({
       records: [
         record(1, { date: '2026-10-21', minutes: 480 }),
         record(2, { date: '2026-10-20', minutes: 200 }),
@@ -575,14 +671,17 @@ describe('history', () => {
     const list = await screen.findByRole('list', { name: 'Your records' });
     const firstDay = () => within(list).getAllByRole('article')[0]!;
     expect(firstDay()).toHaveTextContent('8 h 0 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Fewest hours');
-    expect(firstDay()).toHaveTextContent('3 h 20 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Most hours');
-    expect(firstDay()).toHaveTextContent('10 h 0 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Oldest first');
-    expect(firstDay()).toHaveTextContent('10 h 0 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Needs attention first');
-    expect(firstDay()).toHaveTextContent('Short');
+    const sorted = async (option: string, first: string) => {
+      await user.selectOptions(screen.getByLabelText('Sort by'), option);
+      await waitFor(() => expect(firstDay()).toHaveTextContent(first));
+    };
+    await sorted('Fewest hours', '3 h 20 min');
+    expect(calls.days.at(-1)!.searchParams.get('sort')).toBe('fewest');
+    await sorted('Most hours', '10 h 0 min');
+    await sorted('Oldest first', '10 h 0 min');
+    expect(calls.days.at(-1)!.searchParams.get('sort')).toBe('oldest');
+    await sorted('Needs attention first', 'Short');
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('0');
   });
 
   it('refuses an invalid period without asking the server', async () => {
@@ -590,12 +689,26 @@ describe('history', () => {
     await renderApp('/attendance?tab=history');
     const user = userEvent.setup();
     await screen.findByText('No records in this period.');
-    const before = calls.records.length;
+    const before = calls.days.length;
     const to = screen.getByLabelText('To');
     await user.clear(to);
     await user.type(to, '2000-01-01');
     expect(await screen.findByText('Choose a valid period.')).toBeInTheDocument();
-    expect(calls.records.length).toBe(before);
+    expect(calls.days.length).toBe(before);
+  });
+
+  it('shows the error of a page that fails to load and keeps the days already shown', async () => {
+    const records = Array.from({ length: 12 }, (_, i) =>
+      record(i + 10, { id: uuid(300 + i), date: `2026-10-${String(23 - i).padStart(2, '0')}` }),
+    );
+    serve({ records });
+    await renderApp('/attendance?tab=history');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Your records' });
+    server.use(http.get(`${API}/attendance/days`, () => errorResponse('INTERNAL_ERROR', 500)));
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(within(list).getAllByRole('article')).toHaveLength(10);
   });
 
   it('explains a missing employee record', async () => {
@@ -672,7 +785,34 @@ describe('team', () => {
     expect(first()).toHaveAccessibleName(/^Dan Zlatev/);
     const sorts = screen.getAllByLabelText('Sort by');
     await user.selectOptions(sorts.at(-1)!, 'Name (A–Z)');
-    expect(first()).toHaveAccessibleName(/^Maria Ivanova/);
+    await waitFor(() => expect(first()).toHaveAccessibleName(/^Maria Ivanova/));
+  });
+
+  it('pages the team days ten at a time over everybody in scope', async () => {
+    as('manager');
+    const records = Array.from({ length: 14 }, (_, i) =>
+      record(i + 10, {
+        id: uuid(300 + i),
+        date: `2026-10-${String(20 - (i % 7)).padStart(2, '0')}`,
+        employee:
+          i < 7
+            ? { id: OTHER, firstName: 'Dan', lastName: 'Zlatev' }
+            : { id: ME, firstName: 'Maria', lastName: 'Ivanova' },
+      }),
+    );
+    const calls = serve({ records });
+    await renderApp('/attendance?tab=team');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Records' });
+    expect(within(list).getAllByRole('article')).toHaveLength(10);
+    const query = calls.days.at(-1)!.searchParams;
+    expect(query.get('employeeId')).toBeNull();
+    expect(query.get('take')).toBe('10');
+    expect(screen.getByText('10 of 14 days shown')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(14));
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('10');
+    expect(screen.getByText('All 14 days shown')).toBeInTheDocument();
   });
 
   it('lists the records of the people the server returns, with names', async () => {

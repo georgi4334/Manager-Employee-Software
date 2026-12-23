@@ -107,6 +107,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - Lists and presence are scoped with `allowedEmployees`; presence combines today's records with approved leave (`leave_request_day`). Break/overtime rules and exports are out of scope for now.
 - While a record is open the web adds it to today's total up to the moment of looking (`liveMinutes`, `useViewedAt`: on open and when the page comes back to the front, no timer); the status query re-reads on window focus. "Add a period" (Today) and "Add a record for someone" (Team) sit next to their records heading and open the form under it.
 - Web lists show days, not loose records: `groupAttendanceDays` / `attendanceDayLevel` / `attendanceTarget` / `sortAttendanceDays` / `sortPresence` (contracts, pure) give each person-day a total, an 8-hour line (`DayProgress`) and a level in words (short < 7 h, almost, complete up to 8:15, over; in progress while open; weekends are days off). Informational only.
+- History and Team page by days on the server: `GET /attendance/days` (`dayQuerySchema`: `sort`, `skip`, `take` ≤ 50) groups and sorts the whole period and returns a page plus the period `summary` (`summarizeAttendanceDays`); the web loads 10 at a time (`useAttendanceDays` + `PagedDays`, `useLoadMore` near the end of the list and a visible "Load more days" button, skeletons while loading).
 
 ## Calendar (docs/adr/0010-calendar.md)
 

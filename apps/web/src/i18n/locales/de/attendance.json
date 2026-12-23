@@ -63,8 +63,13 @@
     "to": "Bis",
     "invalidRange": "Wählen Sie einen gültigen Zeitraum.",
     "empty": "Keine Einträge in diesem Zeitraum.",
-    "total": "Gesamt: {{duration}}",
-    "list": "Ihre Einträge"
+    "list": "Ihre Einträge",
+    "loading": "Deine Tage werden geladen…",
+    "loadingMore": "Weitere Tage werden geladen…",
+    "loadMore": "Weitere Tage laden",
+    "shown": "{{shown}} von {{total}} Tagen angezeigt",
+    "allShown_one": "{{count}} Tag angezeigt, das ist alles",
+    "allShown_other": "Alle {{count}} Tage angezeigt"
   },
   "team": {
     "today": "Heute",
@@ -107,7 +112,11 @@
     "status": "Anwesende zuerst"
   },
   "summary": {
-    "label": "Tage nach Status"
+    "label": "Tage nach Status",
+    "title": "Zusammenfassung des Zeitraums",
+    "recorded": "Erfasst",
+    "days": "Tage",
+    "average": "Durchschnittlicher Tag"
   },
   "day": {
     "records": "Einträge des Tages"

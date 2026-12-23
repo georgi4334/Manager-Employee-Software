@@ -1,4 +1,8 @@
-import { WORKDAY_MINUTES, type AttendanceDayLevel } from '@intime/contracts';
+import {
+  WORKDAY_MINUTES,
+  type AttendanceDayLevel,
+  type AttendanceDaySummary,
+} from '@intime/contracts';
 import { AlertTriangle, CheckCircle2, Clock, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/cn';
@@ -7,17 +11,38 @@ import { useDuration } from './RecordRow';
 
 export const LEVEL_STYLE: Record<
   AttendanceDayLevel,
-  { bar: BarTone; pill: string; icon: typeof Clock }
+  { bar: BarTone; pill: string; fill: string; icon: typeof Clock }
 > = {
   in_progress: {
     bar: 'primary',
     pill: 'border-primary/40 bg-accent text-accent-foreground',
+    fill: 'bg-primary',
     icon: Clock,
   },
-  short: { bar: 'danger', pill: 'border-danger/40 text-danger', icon: AlertTriangle },
-  almost: { bar: 'warning', pill: 'border-warning/40 text-warning', icon: TriangleAlert },
-  complete: { bar: 'success', pill: 'border-success/40 text-success', icon: CheckCircle2 },
-  over: { bar: 'danger', pill: 'border-danger/40 text-danger', icon: TrendingUp },
+  short: {
+    bar: 'danger',
+    pill: 'border-danger/40 text-danger',
+    fill: 'bg-danger',
+    icon: AlertTriangle,
+  },
+  almost: {
+    bar: 'warning',
+    pill: 'border-warning/40 text-warning',
+    fill: 'bg-warning',
+    icon: TriangleAlert,
+  },
+  complete: {
+    bar: 'success',
+    pill: 'border-success/40 text-success',
+    fill: 'bg-success',
+    icon: CheckCircle2,
+  },
+  over: {
+    bar: 'danger',
+    pill: 'border-danger/40 text-danger',
+    fill: 'bg-danger',
+    icon: TrendingUp,
+  },
 };
 
 /** The day's state in words with an icon; colour is never the only signal. */
@@ -104,21 +129,76 @@ export function ProgressText({
 
 const SUMMARY_ORDER: AttendanceDayLevel[] = ['complete', 'almost', 'short', 'over', 'in_progress'];
 
-/** How many days of the period reached each level; levels with no days are left out. */
-export function LevelSummary({ days }: { days: readonly { level: AttendanceDayLevel }[] }) {
+/**
+ * The period at a glance: the recorded total, how many days and the average day, a bar of the days by status and one
+ * tile per status with its count. The bar is decoration (`aria-hidden`); every number is written out.
+ */
+export function PeriodSummary({ summary }: { summary: AttendanceDaySummary }) {
   const { t } = useTranslation('attendance');
-  const counts = SUMMARY_ORDER.map((level) => ({
-    level,
-    count: days.filter((d) => d.level === level).length,
-  })).filter((c) => c.count > 0);
+  const duration = useDuration();
+  const levels = SUMMARY_ORDER.filter((level) => summary.levels[level] > 0);
+  // a running day has no total yet, so it does not pull the average down
+  const finished = summary.days - summary.levels.in_progress;
   return (
-    <ul className="flex flex-wrap gap-2" aria-label={t('summary.label')}>
-      {counts.map(({ level, count }) => (
-        <li key={level} className="flex items-center gap-1.5">
-          <LevelPill level={level} />
-          <span className="text-sm font-semibold tabular-nums">{count}</span>
-        </li>
-      ))}
-    </ul>
+    <section aria-label={t('summary.title')} className="space-y-4 rounded-xl glass p-4 sm:p-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div>
+          <p className="text-sm text-muted-foreground">{t('summary.recorded')}</p>
+          <p className="text-3xl font-semibold tabular-nums">{duration(summary.minutes)}</p>
+        </div>
+        <dl className="flex gap-6 text-sm">
+          <div>
+            <dt className="text-muted-foreground">{t('summary.days')}</dt>
+            <dd className="text-lg font-semibold tabular-nums">{summary.days}</dd>
+          </div>
+          {finished > 0 && (
+            <div>
+              <dt className="text-muted-foreground">{t('summary.average')}</dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {duration(Math.round(summary.minutes / finished))}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      {levels.length > 0 && (
+        <span aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+          {levels.map((level) => (
+            <span
+              key={level}
+              className={cn('h-full rounded-full', LEVEL_STYLE[level].fill)}
+              style={{ flexGrow: summary.levels[level] }}
+            />
+          ))}
+        </span>
+      )}
+      <ul
+        aria-label={t('summary.label')}
+        className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2"
+      >
+        {levels.map((level) => {
+          const { pill, icon: Icon } = LEVEL_STYLE[level];
+          return (
+            <li
+              key={level}
+              className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2.5"
+            >
+              <span
+                aria-hidden="true"
+                className={cn('grid size-9 shrink-0 place-items-center rounded-full border', pill)}
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xl font-semibold leading-tight tabular-nums">
+                  {summary.levels[level]}
+                </span>
+                <span className="block text-xs text-muted-foreground">{t(`level.${level}`)}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

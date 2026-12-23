@@ -4,8 +4,6 @@ import {
   addDays,
   attendanceDayLevel,
   attendanceTarget,
-  groupAttendanceDays,
-  sortAttendanceDays,
   sortPresence,
   type AttendanceSort,
   type PresenceItem,
@@ -19,10 +17,11 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
+import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
 import { useDuration } from './RecordRow';
-import { usePresence, useRecords } from './hooks';
+import { useAttendanceDays, usePresence } from './hooks';
 import { RecordForm } from './RecordForm';
-import { DayCard } from './DayCard';
+import { PagedDays } from './PagedDays';
 import { LevelPill, ProgressLine } from './DayProgress';
 import { SortSelect } from './SortSelect';
 import { useAttendanceErrors } from './use-attendance-errors';
@@ -36,6 +35,8 @@ const STATE_STYLE = {
   none: 'border-border text-muted-foreground',
 } as const;
 const TEAM_SORTS = ['newest', 'oldest', 'name', 'most', 'fewest', 'attention'] as const;
+/** Person-days per request, like History. */
+const DAYS_PAGE = 10;
 
 /** Who is in today, and the records of the people the caller may see (the server applies the scope). */
 export function TeamTab({ today }: { today: string }) {
@@ -49,7 +50,8 @@ export function TeamTab({ today }: { today: string }) {
   const [sort, setSort] = useState<AttendanceSort>('newest');
   const [presenceSort, setPresenceSort] = useState<PresenceSort>('status');
   const valid = DATE.test(from) && DATE.test(to) && from <= to;
-  const list = useRecords({ from, to, page: 1, pageSize: 200 }, valid);
+  const list = useAttendanceDays({ from, to, sort, take: DAYS_PAGE }, valid);
+  const first = valid ? list.data?.pages[0] : undefined;
   const people = (presence.data?.items ?? []).map((item) => ({
     id: item.employee.id,
     name: `${item.employee.firstName} ${item.employee.lastName}`,
@@ -122,23 +124,29 @@ export function TeamTab({ today }: { today: string }) {
           </Field>
         </div>
         {!valid && <p className="text-sm text-danger">{t('history.invalidRange')}</p>}
-        {list.isError && <Alert tone="danger">{errors.apiError(list.error)}</Alert>}
-        {list.data && list.data.items.length === 0 && (
+        {list.isError && !list.isFetchNextPageError && (
+          <Alert tone="danger">{errors.apiError(list.error)}</Alert>
+        )}
+        {list.isPending && valid && (
+          <SkeletonGroup label={t('history.loading')} className="space-y-3">
+            <SkeletonCard rows={3} />
+            <SkeletonCard rows={2} />
+          </SkeletonGroup>
+        )}
+        {first && first.total === 0 && (
           <Card>
             <p className="text-center text-sm text-muted-foreground">{t('history.empty')}</p>
           </Card>
         )}
-        {list.data && list.data.items.length > 0 && (
-          <>
-            <div className="flex justify-end">
-              <SortSelect value={sort} options={TEAM_SORTS} onChange={setSort} />
-            </div>
-            <ul className="space-y-3" aria-label={t('team.records')}>
-              {sortAttendanceDays(groupAttendanceDays(list.data.items), sort).map((day) => (
-                <DayCard key={day.key} day={day} showEmployee />
-              ))}
-            </ul>
-          </>
+        {first && first.total > 0 && (
+          <PagedDays
+            list={list}
+            label={t('team.records')}
+            sort={sort}
+            sorts={TEAM_SORTS}
+            onSort={setSort}
+            showEmployee
+          />
         )}
       </div>
     </div>

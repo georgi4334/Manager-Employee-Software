@@ -1,10 +1,11 @@
 import type {
+  AttendanceDayPage,
   AttendanceRecord,
-  AttendanceRecordList,
   AttendanceStatus,
   CheckInRequest,
   CheckOutRequest,
   CreateRecordRequest,
+  AttendanceSort,
   Presence,
   UpdateRecordRequest,
 } from '@intime/contracts';
@@ -15,29 +16,32 @@ export const attendanceKeys = {
   all: ['attendance'] as const,
   status: ['attendance', 'status'] as const,
   presence: ['attendance', 'presence'] as const,
-  records: (params: RecordParams) => ['attendance', 'records', params] as const,
+  days: (params: DayParams) => ['attendance', 'days', params] as const,
 };
 
-export interface RecordParams {
+/** A period of days; the page (`skip`) is added per request. */
+export interface DayParams {
   employeeId?: string;
   from: string;
   to: string;
-  page: number;
-  pageSize: number;
+  sort: AttendanceSort;
+  take: number;
 }
 
-export const fetchStatus = () => apiRequest<AttendanceStatus>('/attendance/status');
-export const fetchPresence = () => apiRequest<Presence>('/attendance/today');
-export const fetchRecords = (params: RecordParams) => {
+export const fetchDays = (params: DayParams, skip: number) => {
   const query = new URLSearchParams({
     from: params.from,
     to: params.to,
-    page: String(params.page),
-    pageSize: String(params.pageSize),
+    sort: params.sort,
+    skip: String(skip),
+    take: String(params.take),
   });
   if (params.employeeId) query.set('employeeId', params.employeeId);
-  return apiRequest<AttendanceRecordList>(`/attendance/records?${query}`);
+  return apiRequest<AttendanceDayPage>(`/attendance/days?${query}`);
 };
+
+export const fetchStatus = () => apiRequest<AttendanceStatus>('/attendance/status');
+export const fetchPresence = () => apiRequest<Presence>('/attendance/today');
 export const checkIn = (body: CheckInRequest) =>
   apiRequest<AttendanceRecord>('/attendance/check-in', { method: 'POST', body });
 export const checkOut = (body: CheckOutRequest) =>

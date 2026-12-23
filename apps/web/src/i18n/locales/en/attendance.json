@@ -63,8 +63,13 @@
     "to": "To",
     "invalidRange": "Choose a valid period.",
     "empty": "No records in this period.",
-    "total": "Total: {{duration}}",
-    "list": "Your records"
+    "list": "Your records",
+    "loading": "Loading your days…",
+    "loadingMore": "Loading more days…",
+    "loadMore": "Load more days",
+    "shown": "{{shown}} of {{total}} days shown",
+    "allShown_one": "All {{count}} day shown",
+    "allShown_other": "All {{count}} days shown"
   },
   "team": {
     "today": "Today",
@@ -107,7 +112,11 @@
     "status": "Working first"
   },
   "summary": {
-    "label": "Days by status"
+    "label": "Days by status",
+    "title": "Period summary",
+    "recorded": "Recorded",
+    "days": "Days",
+    "average": "Average day"
   },
   "day": {
     "records": "Records of the day"

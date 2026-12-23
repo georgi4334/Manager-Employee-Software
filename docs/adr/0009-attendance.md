@@ -104,3 +104,25 @@ the check-in to the moment of looking, capped at 16 h, only for a record that st
 window focused); **no timer runs in between**. The status query also re-reads on window focus, so changes made elsewhere
 show up then. The dashboard attendance card uses the same. "Add a period" sits next to the "Today's records" heading and
 opens the form right under it; on the Team tab "Add a record for someone" sits next to the "Records" heading the same way.
+
+## Update: History a page of days at a time
+
+A long period (up to 93 days, and the Team tab later) could not stay a single list of up to 200 records sorted in the
+browser: sorting and the totals were only right for what had been loaded. Now `GET /attendance/days`
+(`attendance.view`, query `dayQuerySchema`: `employeeId?`, `from`, `to`, `sort` of `ATTENDANCE_SORTS`, `skip` 0–10000,
+`take` 1–50, default 10) does the grouping and sorting on the server over the whole period and returns one page of
+**days** (`attendanceDayPageSchema`: `items`, `total` days, `skip`, `take`) plus a `summary` of the whole period
+(`summarizeAttendanceDays`: minutes, days, days per level). Visibility is the same as the records list (shared
+`periodWhere`: range check, `allowedEmployees`, an `employeeId` out of scope is an empty page). Paging is over days, not
+records, so a split day is never cut in two; the period is still read whole (at most 5000 records, else
+`VALIDATION_FAILED` `too_many`), which is cheap for 93 days and keeps the summary exact.
+
+The History tab shows a period summary card (recorded total, number of days, the average finished day, a bar of days
+by status as decoration, one tile per status with its count in words) and loads ten days at a time with
+`useInfiniteQuery`: the next page comes when the end of the list nears the screen (`useLoadMore`,
+`IntersectionObserver`) and from a visible "Load more days" button (keyboard, screen readers, no observer), with
+skeleton cards and "Loading more days…" while it loads, "10 of 23 days shown" under the button and "All 23 days
+shown" at the end. A failed page keeps the days already shown and shows the error. Changing the sort or period keeps
+the current days until the new first page arrives. The Team tab pages its person-days the same way (no `employeeId`:
+everybody in the caller's scope; the shared `PagedDays` renders both lists). `GET /attendance/records` stays for other
+clients and is no longer read by the web app.
