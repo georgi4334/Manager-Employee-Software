@@ -131,3 +131,19 @@ dark mode it nearly disappeared. Bars docked at the bottom of the screen now hav
 shadow-[var(--dock-shadow)]`). Light keeps the dark bar on the light page; dark lifts it to a warm surface (`#3d2c27`)
 with a brand edge (`#c5634a`, 4.7:1 against the page) and a soft orange glow. Text is 12:1 on it, primary buttons 5.2:1
 against it.
+
+## Update: breadcrumbs
+
+"Waiting for me" headed each group with a text link ("Open Leave › Approvals") with a typed "›", and the command palette
+showed sections as the same flat text, so paths read as run-on sentences. Paths now have one design in
+`shared/ui/path-link.tsx`:
+
+- `Crumbs`: the parts in a row, earlier parts muted, the last one `font-semibold`, a chevron icon between them. Screen
+  readers get the whole path as one text ("Leave › Approvals"); the drawn parts are hidden from them.
+- `PathLink`: the forward twin of `BackLink` (same glass pill, 44px high), `Crumbs` inside and an arrow circle that
+  nudges right on hover; a hidden `lead` ("Open") starts the link name.
+
+The parts are the menu label (`nav:*`) and the tab label (`<ns>:tabs.<name>`, as in `PAGE_SECTIONS`), so a path always
+says what the menu and the tabs say. Used by the inbox group links and the palette's section results (whose `label`
+stays the joined text for matching). Role paths in native selects stay plain text with the same "›". A new path in
+visible UI uses `Crumbs`, a link to a page or section `PathLink`; never a typed "›".

@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { usePresence } from '@/shared/lib/motion';
+import { Crumbs } from '@/shared/ui/path-link';
 import { useStaticEntries } from './entries';
 import { rank } from './match';
 import { useDebouncedQuery, useRemoteSearch } from './search';
@@ -21,6 +22,8 @@ interface Option {
   id: string;
   group: GroupId;
   label: string;
+  /** A section's path, shown as crumbs instead of the flat label. */
+  crumbs?: readonly string[];
   /** Second line: what this is or where it belongs. */
   detail?: string;
   to: string;
@@ -290,7 +293,11 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
                 >
                   <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{option.label}</span>
+                    {option.crumbs ? (
+                      <Crumbs parts={option.crumbs} className="font-medium" />
+                    ) : (
+                      <span className="block truncate font-medium">{option.label}</span>
+                    )}
                     {option.detail && (
                       <span className="block truncate text-xs text-muted-foreground">
                         {option.detail}

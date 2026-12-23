@@ -130,6 +130,10 @@ describe('command palette', () => {
     await user.click(screen.getByRole('button', { name: 'Search' }));
     await user.type(box(), 'leave appro');
     expect(options()[0]).toMatch(/^Leave › Approvals/);
+    // shown as crumbs: the section stands out, the page leads to it
+    const first = within(dialog()).getAllByRole('option')[0]!;
+    expect(within(first).getByText('Approvals')).toHaveClass('font-semibold');
+    expect(within(first).getByText('Leave')).toHaveClass('text-muted-foreground');
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'Leave' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();

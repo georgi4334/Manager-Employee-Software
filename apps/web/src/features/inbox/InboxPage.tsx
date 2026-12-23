@@ -25,19 +25,33 @@ import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { LateBadge } from '@/shared/ui/late-badge';
+import { PathLink } from '@/shared/ui/path-link';
 import { usePresence } from '@/shared/lib/motion';
 import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
 import { TabList } from '@/shared/ui/tabs';
 import { initials } from '@/shared/ui/tiles';
 import { countByKind, INBOX_KINDS, useInbox, type InboxItem, type InboxKind } from './use-inbox';
 
-const GROUP: Record<InboxKind, { icon: LucideIcon; to: string }> = {
-  leave: { icon: CalendarOff, to: '/leave?tab=approvals' },
-  timesheet: { icon: Timer, to: '/time?tab=approvals' },
-  review: { icon: ClipboardCheck, to: '/reviews' },
-  checklist: { icon: ListTodo, to: '/checklists' },
-  feedback: { icon: MessageSquareWarning, to: '/feedback?box=reported' },
-  invitation: { icon: CalendarCheck, to: '/calendar?view=agenda' },
+/** Where each group leads, named by the menu entry and the tab label (`<ns>:tabs.<name>`, see app/sections.ts). */
+const GROUP: Record<InboxKind, { icon: LucideIcon; to: string; crumbs: readonly string[] }> = {
+  leave: {
+    icon: CalendarOff,
+    to: '/leave?tab=approvals',
+    crumbs: ['nav:leave', 'leave:tabs.approvals'],
+  },
+  timesheet: {
+    icon: Timer,
+    to: '/time?tab=approvals',
+    crumbs: ['nav:time', 'time:tabs.approvals'],
+  },
+  review: { icon: ClipboardCheck, to: '/reviews', crumbs: ['nav:reviews'] },
+  checklist: { icon: ListTodo, to: '/checklists', crumbs: ['nav:checklists'] },
+  feedback: {
+    icon: MessageSquareWarning,
+    to: '/feedback?box=reported',
+    crumbs: ['nav:feedback', 'feedback:tabs.reported'],
+  },
+  invitation: { icon: CalendarCheck, to: '/calendar?view=agenda', crumbs: ['nav:calendar'] },
 };
 
 type Filter = 'all' | InboxKind;
@@ -192,8 +206,9 @@ function Group({
   selectAll?: { ticked: number; total: number; onToggle: () => void };
   children: ReactNode;
 }) {
-  const { t } = useTranslation('inbox');
-  const { icon: Icon, to } = GROUP[kind];
+  const { t } = useTranslation(['inbox', 'nav', 'leave', 'time', 'feedback']);
+  const { icon: Icon, to, crumbs } = GROUP[kind];
+  const label = t as unknown as (key: string) => string;
   const id = `inbox-${kind}`;
   return (
     <section aria-labelledby={id} className="space-y-2">
@@ -204,9 +219,12 @@ function Group({
         <h2 id={id} className="text-base font-semibold">
           {t(`group.${kind}`)} <span className="font-normal text-muted-foreground">{count}</span>
         </h2>
-        <Link to={to} className="ml-auto text-sm font-medium text-primary hover:underline">
-          {t(`open.${kind}`)}
-        </Link>
+        <PathLink
+          to={to}
+          lead={t('inbox:openLead')}
+          parts={crumbs.map((key) => label(key))}
+          className="ml-auto"
+        />
       </div>
       <div className="rounded-xl glass">
         {selectAll && (

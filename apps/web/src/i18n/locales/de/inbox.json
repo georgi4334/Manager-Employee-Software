@@ -24,14 +24,7 @@
     "invitation": "Einladungen",
     "checklist": "Checklisten-Schritte"
   },
-  "open": {
-    "leave": "Abwesenheit › Genehmigungen öffnen",
-    "timesheet": "Zeit › Genehmigungen öffnen",
-    "review": "Beurteilungen öffnen",
-    "feedback": "Feedback › Gemeldet öffnen",
-    "invitation": "Kalender öffnen",
-    "checklist": "Checklisten öffnen"
-  },
+  "openLead": "Öffnen",
   "age": {
     "today": "Heute",
     "days_one": "{{count}} Tag",

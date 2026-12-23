@@ -87,7 +87,10 @@ export interface PaletteEntry {
   id: string;
   to: string;
   icon: LucideIcon;
+  /** What is matched and read out ("Leave › Approvals" for a section). */
   label: string;
+  /** For a section: page and section label, shown as `Crumbs`. */
+  crumbs?: readonly string[];
 }
 
 /** The targets with their translated labels. */
@@ -102,14 +105,15 @@ export function useStaticEntries(): PaletteEntry[] {
       switch (target.kind) {
         case 'page':
           return { ...target, label: text(`nav:${target.labelKey}`) };
-        case 'section':
+        case 'section': {
+          const page = text(`nav:${target.labelKey}`);
+          const section = text(target.sectionKey);
           return {
             ...target,
-            label: t('palette:section', {
-              page: text(`nav:${target.labelKey}`),
-              section: text(target.sectionKey),
-            }),
+            label: t('palette:section', { page, section }),
+            crumbs: [page, section],
           };
+        }
         case 'action':
           return { ...target, label: t(`palette:actions.${target.id}`) };
       }

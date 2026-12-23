@@ -24,14 +24,7 @@
     "invitation": "Invitations",
     "checklist": "Checklist steps"
   },
-  "open": {
-    "leave": "Open Leave › Approvals",
-    "timesheet": "Open Time › Approvals",
-    "review": "Open Reviews",
-    "feedback": "Open Feedback › Reported",
-    "invitation": "Open Calendar",
-    "checklist": "Open Checklists"
-  },
+  "openLead": "Open",
   "age": {
     "today": "Today",
     "days_one": "{{count}} day",

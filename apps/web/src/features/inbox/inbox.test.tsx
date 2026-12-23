@@ -119,6 +119,28 @@ describe('Waiting for me', () => {
     expect(main().getByRole('button', { name: 'Reviews 2' })).toBeInTheDocument();
   });
 
+  it('leads from each group to its page or section, named like the menu and the tabs', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    serve({
+      leave: [leave(1, { employee: EVA })],
+      sheets: [sheet(1, { employee: TOM })],
+      mine: [review(1)],
+      reported: [reported(1)],
+      events: [event(1)],
+    });
+    await renderApp('/inbox');
+    await main().findByRole('list', { name: /Leave requests/ });
+    const links = {
+      'Open Leave › Approvals': '/leave?tab=approvals',
+      'Open Time › Approvals': '/time?tab=approvals',
+      'Open Reviews': '/reviews',
+      'Open Feedback › Reported': '/feedback?box=reported',
+      'Open Calendar': '/calendar?view=agenda',
+    };
+    for (const [name, href] of Object.entries(links))
+      expect(main().getByRole('link', { name })).toHaveAttribute('href', href);
+  });
+
   it('filters by kind and says when a kind is empty', async () => {
     server.use(...signedInHandlers(userWithRole('admin')));
     serve({ leave: [leave(1, { employee: EVA })], events: [event(1)] });
