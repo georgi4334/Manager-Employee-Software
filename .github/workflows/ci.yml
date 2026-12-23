@@ -1,5 +1,6 @@
 name: CI
 
+# A push to dev runs verify only; a PR into main and the push to main also run e2e.
 on:
   push:
     branches: [dev, main]
@@ -44,8 +45,11 @@ jobs:
       - run: pnpm build
 
   # Real browser against the real API and database (docs/adr/0012-e2e-and-accessibility.md).
+  # Only for what goes to main (a PR into main, or the push to main that Deploy waits for): a push to
+  # dev gets the quick checks above, and the PR's run carries the browser tests.
   e2e:
     needs: verify
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
     # Pinned: Playwright 1.56 cannot install Chromium on ubuntu-latest (26.04). Lift with a Playwright upgrade.
     runs-on: ubuntu-24.04
     services:

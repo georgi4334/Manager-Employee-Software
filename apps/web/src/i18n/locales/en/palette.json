@@ -1,6 +1,23 @@
 {
-  "open": "Search",
-  "shortcut": "Ctrl K",
+  "trigger": "Search people, projects, pages…",
+  "keys": {
+    "ctrl": "Ctrl"
+  },
+  "scope": {
+    "label": "Search in",
+    "all": "All",
+    "pages": "Pages",
+    "people": "People",
+    "projects": "Projects",
+    "tasks": "Tasks"
+  },
+  "tip": "Try a name, a project code or “leave”.",
+  "hints": {
+    "move": "to move",
+    "open": "to open",
+    "scope": "to switch",
+    "close": "to close"
+  },
   "title": "Search and go",
   "label": "Search pages, people, projects and tasks",
   "placeholder": "Search or jump to…",

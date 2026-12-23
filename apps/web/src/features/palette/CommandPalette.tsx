@@ -6,15 +6,24 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { usePresence } from '@/shared/lib/motion';
+import { cn } from '@/shared/lib/cn';
 import { Crumbs } from '@/shared/ui/path-link';
 import { useStaticEntries } from './entries';
-import { rank } from './match';
-import { useDebouncedQuery, useRemoteSearch } from './search';
+import { matchRanges, rank } from './match';
+import { useDebouncedQuery, usePaletteScopes, useRemoteSearch, type PaletteScope } from './search';
 
 type GroupId = 'actions' | 'pages' | 'people' | 'projects' | 'tasks';
 
@@ -33,6 +42,42 @@ interface Option {
 /** Pages and actions shown at once; the rest comes up by typing. */
 const LOCAL_LIMIT = 8;
 const GROUP_ORDER: GroupId[] = ['actions', 'pages', 'people', 'projects', 'tasks'];
+/** The groups each scope shows; Pages covers pages, sections and actions. */
+const SCOPE_GROUPS: Record<PaletteScope, readonly GroupId[]> = {
+  all: GROUP_ORDER,
+  pages: ['actions', 'pages'],
+  people: ['people'],
+  projects: ['projects'],
+  tasks: ['tasks'],
+};
+
+/** A key cap, for the shortcut and the hints (decoration: the keys are also described to assistive tech). */
+function Key({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-b-2 border-border bg-surface px-1.5 font-sans text-[0.6875rem] font-medium text-muted-foreground">
+      {children}
+    </kbd>
+  );
+}
+
+/** The label with the typed words in bold (`matchRanges`); plain when nothing matches. */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const ranges = matchRanges(query, text);
+  if (ranges.length === 0) return <>{text}</>;
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const [start, end] of ranges) {
+    if (start > at) parts.push(text.slice(at, start));
+    parts.push(
+      <mark key={start} className="bg-transparent font-bold text-foreground">
+        {text.slice(start, end)}
+      </mark>,
+    );
+    at = end;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return <>{parts}</>;
+}
 
 const onMac = () =>
   typeof navigator !== 'undefined' &&
@@ -71,16 +116,16 @@ export function CommandPalette() {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
-        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:mr-2 md:w-60 md:justify-start md:border lg:w-96 md:border-border md:bg-surface md:px-3.5 md:text-sm"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:mr-2 md:w-72 md:justify-start md:border md:border-border md:bg-surface md:px-4 md:text-sm md:hover:border-brand md:hover:bg-surface md:focus-visible:border-brand lg:w-[26rem]"
       >
-        <Search className="size-5 md:size-4" aria-hidden="true" />
-        <span className="sr-only md:not-sr-only">{t('open')}</span>
-        <kbd
-          aria-hidden="true"
-          className="ml-auto hidden rounded border border-border px-1.5 font-sans text-xs md:inline"
-        >
-          {onMac() ? '⌘ K' : t('shortcut')}
-        </kbd>
+        <Search className="size-5 shrink-0 md:size-4" aria-hidden="true" />
+        <span className="sr-only md:not-sr-only md:min-w-0 md:flex-1 md:truncate md:text-left">
+          {t('trigger')}
+        </span>
+        <span aria-hidden="true" className="hidden shrink-0 items-center gap-1 md:flex">
+          <Key>{onMac() ? '⌘' : t('keys.ctrl')}</Key>
+          <Key>K</Key>
+        </span>
       </button>
       <PaletteDialog open={open} onClose={() => setOpen(false)} />
     </>
@@ -111,8 +156,10 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
+  const scopes = usePaletteScopes();
+  const [scope, setScope] = useState<PaletteScope>('all');
   const q = useDebouncedQuery(text);
-  const remote = useRemoteSearch(q);
+  const remote = useRemoteSearch(q, scope);
   const entries = useStaticEntries();
 
   useEffect(() => {
@@ -173,8 +220,10 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
     const order: GroupId[] = text.trim()
       ? ['pages', 'actions', 'people', 'projects', 'tasks']
       : GROUP_ORDER;
-    return order.flatMap((group) => byGroup[group]);
-  }, [text, entries, q, remote.people, remote.projects, remote.tasks]);
+    return order
+      .filter((group) => SCOPE_GROUPS[scope].includes(group))
+      .flatMap((group) => byGroup[group]);
+  }, [text, entries, q, scope, remote.people, remote.projects, remote.tasks]);
 
   const current = Math.min(active, Math.max(0, options.length - 1));
   const optionId = (index: number) => `${ids}-option-${index}`;
@@ -210,9 +259,18 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
       event.preventDefault();
       onClose();
     } else if (event.key === 'Tab') {
-      // The input is the only stop; options are reached with the arrows.
+      // The input is the only stop: Tab and Shift+Tab switch the scope, the arrows move through the options.
       event.preventDefault();
+      const at = scopes.indexOf(scope);
+      const next = (at + (event.shiftKey ? -1 : 1) + scopes.length) % scopes.length;
+      pickScope(scopes[next] ?? 'all', false);
     }
+  };
+
+  const pickScope = (next: PaletteScope, refocus: boolean) => {
+    setScope(next);
+    setActive(0);
+    if (refocus) input.current?.focus();
   };
 
   const groups = GROUP_ORDER.map((group) => ({
@@ -225,7 +283,10 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
     .sort((a, b) => a.items[0]!.index - b.items[0]!.index);
 
   const listId = `${ids}-list`;
-  const waiting = text.trim().length >= 2 && (remote.searching || q !== text.trim());
+  const typed = text.trim() !== '';
+  const remoteScope = scope !== 'pages';
+  const waiting = remoteScope && text.trim().length >= 2 && (remote.searching || q !== text.trim());
+  const status = waiting ? t('searching') : t('results', { count: options.length });
 
   return (
     <div
@@ -255,16 +316,38 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
           onKeyDown={onKeyDown}
           className="min-h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         />
-        <kbd
-          aria-hidden="true"
-          className="hidden rounded border border-border px-1.5 text-xs text-muted-foreground md:inline"
+      </div>
+
+      <div className="border-b border-border px-3 py-2">
+        <div
+          role="radiogroup"
+          aria-label={t('scope.label')}
+          className="-mx-1 flex gap-1.5 overflow-x-auto px-1"
         >
-          Esc
-        </kbd>
+          {scopes.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={option === scope}
+              tabIndex={-1}
+              onClick={() => pickScope(option, true)}
+              className={cn(
+                'min-h-11 shrink-0 rounded-full border px-3.5 text-sm transition-colors md:min-h-8',
+                option === scope
+                  ? 'border-transparent bg-accent font-semibold text-accent-foreground'
+                  : 'border-border text-muted-foreground hover:bg-surface-muted hover:text-foreground',
+              )}
+            >
+              {t(`scope.${option}`)}
+            </button>
+          ))}
+        </div>
+        {!typed && <p className="px-1 pt-2 text-sm text-muted-foreground">{t('tip')}</p>}
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">
-        {waiting ? t('searching') : t('results', { count: options.length })}
+        {scope === 'all' ? status : `${t(`scope.${scope}`)}: ${status}`}
       </p>
 
       <div id={listId} role="listbox" aria-label={t('label')} className="overflow-y-auto p-2">
@@ -296,7 +379,9 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
                     {option.crumbs ? (
                       <Crumbs parts={option.crumbs} className="font-medium" />
                     ) : (
-                      <span className="block truncate font-medium">{option.label}</span>
+                      <span className="block truncate font-medium">
+                        <Highlight text={option.label} query={text} />
+                      </span>
                     )}
                     {option.detail && (
                       <span className="block truncate text-xs text-muted-foreground">
@@ -316,13 +401,38 @@ function Panel({ state, onClose }: { state: string; onClose: () => void }) {
             })}
           </div>
         ))}
-        {options.length === 0 && !waiting && (
+        {options.length === 0 && !waiting && typed && (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t('empty')}</p>
         )}
         {waiting && <p className="px-3 py-2 text-sm text-muted-foreground">{t('searching')}</p>}
         {remote.failed && !waiting && (
           <p className="px-3 py-2 text-sm text-danger">{t('failed')}</p>
         )}
+      </div>
+
+      <div className="hidden items-center gap-4 border-t border-border px-4 py-2 text-xs text-muted-foreground md:flex">
+        <span aria-hidden="true" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="flex items-center gap-1.5">
+            <Key>↑</Key>
+            <Key>↓</Key>
+            {t('hints.move')}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Key>↵</Key>
+            {t('hints.open')}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Key>Tab</Key>
+            {t('hints.scope')}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Key>Esc</Key>
+            {t('hints.close')}
+          </span>
+        </span>
+        <span className="ml-auto shrink-0 tabular-nums" aria-hidden="true">
+          {status}
+        </span>
       </div>
     </div>
   );

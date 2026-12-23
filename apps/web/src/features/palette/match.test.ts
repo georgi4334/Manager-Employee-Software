@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchScore, normalize, rank } from './match';
+import { matchRanges, matchScore, normalize, rank } from './match';
 
 describe('normalize', () => {
   it('ignores case and accents', () => {
@@ -51,5 +51,38 @@ describe('rank', () => {
 
   it('returns nothing when nothing matches', () => {
     expect(rank('qq', items, (x) => x)).toEqual([]);
+  });
+});
+
+describe('matchRanges', () => {
+  const marked = (query: string, text: string) =>
+    matchRanges(query, text).map(([start, end]) => text.slice(start, end));
+
+  it('marks nothing without a query or when a word is missing', () => {
+    expect(matchRanges('', 'Leave settings')).toEqual([]);
+    expect(matchRanges('   ', 'Leave settings')).toEqual([]);
+    expect(matchRanges('leave xyz', 'Leave settings')).toEqual([]);
+  });
+
+  it('prefers a word start over a hit inside a word', () => {
+    // "set" occurs inside "Assets" first, but "settings" starts with it
+    expect(marked('set', 'Assets and settings')).toEqual(['set']);
+    expect(matchRanges('set', 'Assets and settings')).toEqual([[11, 14]]);
+    expect(marked('prov', 'Leave › Approvals')).toEqual(['prov']);
+  });
+
+  it('marks every typed word, in text order, whatever the case', () => {
+    expect(marked('emp eva', 'Eva Employee')).toEqual(['Eva', 'Emp']);
+  });
+
+  it('maps accents and letters with marks back to the original text', () => {
+    expect(marked('un', 'Ünal Çelik')).toEqual(['Ün']);
+    expect(marked('celik', 'Ünal Çelik')).toEqual(['Çelik']);
+    expect(marked('йор', 'Йордан')).toEqual(['Йор']);
+  });
+
+  it('merges overlapping words into one mark', () => {
+    expect(matchRanges('leav leave', 'Leave')).toEqual([[0, 5]]);
+    expect(marked('lea eave', 'Leave')).toEqual(['Leave']);
   });
 });

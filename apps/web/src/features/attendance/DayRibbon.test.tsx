@@ -1,9 +1,22 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DayRibbon } from './DayRibbon';
 
 const closed = { startTime: '08:12', endTime: '12:12', open: false, minutes: 240 };
 const running = { startTime: '12:48', endTime: null, open: true, minutes: null };
+
+/** The figures under the ribbon, as "label: value" pairs. */
+function facts(): string[] {
+  const list = screen.getByLabelText('The day in figures');
+  // valid <dl>: each group is a <div> directly in the list holding only <dt> and <dd> (axe definition-list)
+  for (const group of Array.from(list.children)) {
+    expect(group.tagName).toBe('DIV');
+    expect(Array.from(group.children).map((child) => child.tagName)).toEqual(['DT', 'DD']);
+  }
+  return within(list)
+    .getAllByRole('term')
+    .map((term) => `${term.textContent}: ${term.nextElementSibling?.textContent}`);
+}
 
 describe('DayRibbon', () => {
   it('shows the open record up to now, the break and when the target will be reached', () => {
@@ -13,12 +26,10 @@ describe('DayRibbon', () => {
     const ribbon = screen.getByTestId('day-ribbon');
     expect(ribbon).toHaveAttribute('aria-hidden', 'true');
     expect(ribbon).toHaveTextContent('Now 14:28');
-    expect(screen.getByText('Breaks 0 h 36 min')).toBeInTheDocument();
-    expect(screen.getByText('8 h 0 min at 16:48 if you keep going')).toBeInTheDocument();
-    expect(screen.getByText('5 h 40 min of 8 h 0 min')).toBeInTheDocument();
+    expect(facts()).toEqual(['Target: 8 h', 'Target at: 16:48if you keep going', 'Breaks: 36 min']);
   });
 
-  it('says when a finished day reached the target, and what was over', () => {
+  it('says when a finished day reached the target, and what was over, in short durations', () => {
     render(
       <DayRibbon
         records={[closed, { startTime: '12:48', endTime: '18:00', open: false, minutes: 312 }]}
@@ -28,19 +39,22 @@ describe('DayRibbon', () => {
       />,
     );
     expect(screen.queryByText(/^Now /)).not.toBeInTheDocument();
-    expect(screen.getByText('8 h 0 min reached at 16:48')).toBeInTheDocument();
-    expect(screen.getByText('1 h 12 min over')).toBeInTheDocument();
+    expect(facts()).toEqual([
+      'Target: 8 h',
+      'Target reached: 16:48',
+      'Breaks: 36 min',
+      'Over target: +1 h 12 min',
+    ]);
+    expect(screen.getByText('+1 h 12 min').parentElement).not.toHaveClass('text-danger');
   });
 
-  it('names no target time for a short day and none at all on a day off', () => {
-    const { unmount } = render(
-      <DayRibbon records={[closed]} minutes={240} target={480} level="short" />,
-    );
-    expect(screen.queryByText(/reached at|keep going/)).not.toBeInTheDocument();
-    expect(screen.getByText('4 h 0 min to go')).toBeInTheDocument();
-    unmount();
-    render(<DayRibbon records={[closed]} minutes={240} target={0} level="complete" />);
-    expect(screen.getByText('Day off · 4 h 0 min recorded')).toBeInTheDocument();
-    expect(screen.queryByText(/reached at|keep going/)).not.toBeInTheDocument();
+  it('says what is still to go on a short day, and names no target time', () => {
+    render(<DayRibbon records={[closed]} minutes={240} target={480} level="short" />);
+    expect(facts()).toEqual(['Target: 8 h', 'Still to go: 4 h']);
+  });
+
+  it('on a day off says only what was recorded', () => {
+    render(<DayRibbon records={[closed]} minutes={250} target={0} level="complete" />);
+    expect(facts()).toEqual(['Day off: 4 h 10 minrecorded']);
   });
 });

@@ -1,6 +1,23 @@
 {
-  "open": "Suchen",
-  "shortcut": "Strg K",
+  "trigger": "Personen, Projekte, Seiten suchen …",
+  "keys": {
+    "ctrl": "Strg"
+  },
+  "scope": {
+    "label": "Suchen in",
+    "all": "Alle",
+    "pages": "Seiten",
+    "people": "Personen",
+    "projects": "Projekte",
+    "tasks": "Aufgaben"
+  },
+  "tip": "Versuchen Sie einen Namen, ein Projektkürzel oder „Urlaub“.",
+  "hints": {
+    "move": "bewegen",
+    "open": "öffnen",
+    "scope": "wechseln",
+    "close": "schließen"
+  },
   "title": "Suchen und springen",
   "label": "Seiten, Personen, Projekte und Aufgaben suchen",
   "placeholder": "Suchen oder springen zu …",

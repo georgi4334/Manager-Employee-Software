@@ -326,8 +326,9 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 
 ## Command palette (docs/adr/0039-command-palette.md)
 
-- Web only: `CommandPalette` in the header (button "Search", Ctrl+K / ⌘K) opens a dialog with an ARIA combobox over a grouped listbox. Pages and sections come from `visibleNavItems` + `PAGE_SECTIONS`, actions from `PALETTE_ACTIONS` (`features/palette/entries.ts`, permission each, navigate only); `paletteTargets` and `matchScore`/`rank` (accent- and case-insensitive, word starts first) are pure and tested.
+- Web only: `CommandPalette` in the header (next to the notifications: on `md+` the wide button "Search people, projects, pages…" with Ctrl/⌘ K key caps, an icon on phones; Ctrl+K / ⌘K) opens a dialog with an ARIA combobox over a grouped listbox. Pages and sections come from `visibleNavItems` + `PAGE_SECTIONS`, actions from `PALETTE_ACTIONS` (`features/palette/entries.ts`, permission each, navigate only); `paletteTargets` and `matchScore`/`rank` (accent- and case-insensitive, word starts first) are pure and tested.
 - People, projects and tasks use the existing scoped list endpoints with `q` (5 each, 250 ms after typing, 2+ characters), only with `employee.view_directory` / `project.view` / `task.view`. Nothing is stored (no history). A task opens `/tasks?project=…&q=KEY`; the task page reads `q` from the address (and then shows every status).
+- Scope chips (All/Pages/People/Projects/Tasks, `usePaletteScopes`: only with the page's permission; Tab/Shift+Tab switch, a scope asks the server only for its kind), typed words bold (`matchRanges`), a tip before typing and a key-hint footer with the count on `md+` (ADR 0039 update).
 - A new action = entry in `PALETTE_ACTIONS` + `palette.json` `actions.*` (en/de/bg).
 
 ## Checklists (docs/adr/0040-onboarding-checklists.md)

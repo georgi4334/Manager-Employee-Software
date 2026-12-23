@@ -87,6 +87,10 @@ function serveSearch(o: { people?: Employee[]; projects?: ProjectSummary[]; task
 
 const dialog = () => screen.getByRole('dialog', { name: 'Search and go' });
 const box = () => within(dialog()).getByRole('combobox');
+const searchButton = () => screen.getByRole('button', { name: 'Search people, projects, pages…' });
+
+const scope = (name: string) => within(dialog()).getByRole('radio', { name });
+
 const options = () =>
   within(dialog())
     .getAllByRole('option')
@@ -96,7 +100,7 @@ describe('command palette', () => {
   it('opens from the header button with actions and pages, and closes with Escape', async () => {
     await renderApp('/');
     const user = userEvent.setup();
-    const button = screen.getByRole('button', { name: 'Search' });
+    const button = searchButton();
     await user.click(button);
     expect(box()).toHaveFocus();
     expect(within(dialog()).getByRole('group', { name: 'Actions' })).toBeInTheDocument();
@@ -127,7 +131,7 @@ describe('command palette', () => {
     server.use(...signedInHandlers(userWithRole('manager')));
     await renderApp('/');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(searchButton());
     await user.type(box(), 'leave appro');
     expect(options()[0]).toMatch(/^Leave › Approvals/);
     // shown as crumbs: the section stands out, the page leads to it
@@ -144,7 +148,7 @@ describe('command palette', () => {
     serveSearch();
     await renderApp('/');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(searchButton());
     await user.type(box(), 'proj');
     const pages = within(dialog()).getByRole('group', { name: 'Pages' });
     expect(within(pages).getByRole('option', { name: /Projects › Clients/ })).toBeInTheDocument();
@@ -154,7 +158,7 @@ describe('command palette', () => {
   it('moves through the options with the arrows and wraps around', async () => {
     await renderApp('/');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(searchButton());
     const all = within(dialog()).getAllByRole('option');
     expect(all[0]).toHaveAttribute('aria-selected', 'true');
     expect(box()).toHaveAttribute('aria-activedescendant', all[0]!.id);
@@ -169,7 +173,7 @@ describe('command palette', () => {
     const asked = serveSearch();
     await renderApp('/');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(searchButton());
     expect(options()).toEqual([
       expect.stringMatching(/^My profile/),
       expect.stringMatching(/^Notification settings/),
@@ -187,7 +191,7 @@ describe('command palette', () => {
     const asked = serveSearch({ people: [eva], projects: [website], tasks: [task] });
     await renderApp('/');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(searchButton());
     await user.type(box(), 'web');
     const tasks = await within(dialog()).findByRole('group', { name: 'Tasks' });
     expect(within(dialog()).getByRole('group', { name: 'People' })).toHaveTextContent(
@@ -216,7 +220,7 @@ describe('command palette', () => {
     const asked = serveSearch();
     await renderApp('/');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(searchButton());
     await user.type(box(), 'e');
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(asked).toEqual([]);
@@ -228,7 +232,7 @@ describe('command palette', () => {
     server.use(http.get(`${API}/employees`, () => errorResponse('INTERNAL_ERROR', 500)));
     await renderApp('/');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(searchButton());
     await user.type(box(), 'employ');
     expect(
       await within(dialog()).findByText('Some results could not be loaded.'),
@@ -236,9 +240,98 @@ describe('command palette', () => {
     expect(options()[0]).toMatch(/^Employees/);
   });
 
+  it('says what it searches and shows the shortcut as key caps', async () => {
+    await renderApp('/');
+    const button = searchButton();
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+    const caps = [...button.querySelectorAll('kbd')].map((k) => k.textContent);
+    expect(caps).toEqual(['Ctrl', 'K']);
+  });
+
+  it('gives a tip before typing, and a footer with the keys and the count', async () => {
+    serveSearch();
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(searchButton());
+    expect(within(dialog()).getByText('Try a name, a project code or “leave”.')).toBeVisible();
+    for (const hint of ['to move', 'to open', 'to switch', 'to close']) {
+      expect(within(dialog()).getByText(hint)).toBeInTheDocument();
+    }
+    await user.type(box(), 'dash');
+    expect(within(dialog()).queryByText(/Try a name/)).toBeNull();
+    // the visible count in the footer and the spoken one, once the search has answered
+    expect(await within(dialog()).findAllByText(/^\d+ results?$/)).toHaveLength(2);
+  });
+
+  it('marks the typed letters in the results', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    serveSearch();
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(searchButton());
+    await user.type(box(), 'emplo');
+    const first = within(dialog()).getAllByRole('option')[0]!;
+    expect(first).toHaveTextContent(/^Employees/);
+    expect(within(first).getByText('Emplo').tagName).toBe('MARK');
+  });
+
+  it('narrows the search to one kind and asks the server only for that kind', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    const asked = serveSearch({ people: [eva], projects: [website], tasks: [task] });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(searchButton());
+    expect(scope('All')).toHaveAttribute('aria-checked', 'true');
+    await user.click(scope('People'));
+    expect(scope('People')).toHaveAttribute('aria-checked', 'true');
+    expect(box()).toHaveFocus();
+    await user.type(box(), 'web');
+    await within(dialog()).findByRole('group', { name: 'People' });
+    expect(within(dialog()).queryByRole('group', { name: 'Pages' })).toBeNull();
+    expect(within(dialog()).queryByRole('group', { name: 'Projects' })).toBeNull();
+    expect(asked.map((u) => u.pathname)).toEqual(['/api/v1/employees']);
+  });
+
+  it('searches pages without asking the server', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    const asked = serveSearch({ people: [eva] });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(searchButton());
+    await user.click(scope('Pages'));
+    await user.type(box(), 'employ');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(options()[0]).toMatch(/^Employees/);
+    expect(within(dialog()).queryByRole('group', { name: 'People' })).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it('switches the scope with Tab and Shift+Tab, round the ends', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(searchButton());
+    await user.keyboard('{Tab}');
+    expect(scope('Pages')).toHaveAttribute('aria-checked', 'true');
+    expect(box()).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{Tab}{/Shift}');
+    expect(scope('Tasks')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('offers only the scopes the user may search', async () => {
+    server.use(...signedInHandlers(userWithPermissions({})));
+    await renderApp('/');
+    await userEvent.setup().click(searchButton());
+    expect(
+      within(dialog())
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['All', 'Pages']);
+  });
+
   it.each([
-    ['de', 'Suchen', 'Suchen und springen'],
-    ['bg', 'Търсене', 'Търсене и преход'],
+    ['de', 'Personen, Projekte, Seiten suchen …', 'Suchen und springen'],
+    ['bg', 'Търсете хора, проекти, страници…', 'Търсене и преход'],
   ] as const)('is translated (%s)', async (language, button, title) => {
     await initTestI18n(language);
     await renderApp('/');

@@ -922,9 +922,9 @@ describe('history', () => {
     expect(days[0]).toHaveTextContent('Complete');
     expect(within(days[0]!).getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
     expect(days[1]).toHaveTextContent('Short');
-    expect(days[1]).toHaveTextContent('2 h 0 min to go');
+    expect(days[1]).toHaveTextContent('Still to go2 h');
     expect(days[2]).toHaveTextContent('Overtime');
-    expect(days[2]).toHaveTextContent('2 h 0 min over');
+    expect(days[2]).toHaveTextContent('Over target+2 h');
     const summary = screen.getByRole('list', { name: 'Days by status' });
     expect(summary).toHaveTextContent('1Complete');
     expect(summary).toHaveTextContent('1Short');
@@ -955,7 +955,7 @@ describe('history', () => {
     await renderApp('/attendance?tab=history');
     const list = await screen.findByRole('list', { name: 'Your records' });
     const [day] = within(list).getAllByRole('article');
-    expect(day).toHaveTextContent('Day off · 3 h 0 min recorded');
+    expect(day).toHaveTextContent('Day off3 hrecorded');
     expect(day).toHaveTextContent('Overtime');
     expect(day).not.toHaveTextContent('Short');
   });

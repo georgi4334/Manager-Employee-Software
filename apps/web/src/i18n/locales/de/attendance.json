@@ -138,9 +138,19 @@
   "dayOff": "Freier Tag · {{duration}} erfasst",
   "ribbon": {
     "now": "Jetzt {{time}}",
-    "breaks": "Pausen {{duration}}",
-    "targetAt": "{{target}} erreicht um {{time}}",
-    "targetBy": "{{target}} um {{time}}, wenn Sie weiterarbeiten"
+    "target": "Ziel",
+    "reached": "Ziel erreicht",
+    "reachBy": "Ziel um",
+    "keepGoing": "wenn Sie weiterarbeiten",
+    "breaks": "Pausen",
+    "over": "Über dem Ziel",
+    "overValue": "+{{duration}}",
+    "toGo": "Noch offen",
+    "dayOff": "Freier Tag",
+    "recorded": "erfasst",
+    "hoursOnly": "{{hours}} Std.",
+    "minutesOnly": "{{minutes}} Min.",
+    "facts": "Der Tag in Zahlen"
   },
   "reminder": {
     "set": "Um {{time}} erinnern",

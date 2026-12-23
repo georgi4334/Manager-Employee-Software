@@ -138,9 +138,19 @@
   "dayOff": "Day off · {{duration}} recorded",
   "ribbon": {
     "now": "Now {{time}}",
-    "breaks": "Breaks {{duration}}",
-    "targetAt": "{{target}} reached at {{time}}",
-    "targetBy": "{{target}} at {{time}} if you keep going"
+    "target": "Target",
+    "reached": "Target reached",
+    "reachBy": "Target at",
+    "keepGoing": "if you keep going",
+    "breaks": "Breaks",
+    "over": "Over target",
+    "overValue": "+{{duration}}",
+    "toGo": "Still to go",
+    "dayOff": "Day off",
+    "recorded": "recorded",
+    "hoursOnly": "{{hours}} h",
+    "minutesOnly": "{{minutes}} min",
+    "facts": "The day in figures"
   },
   "reminder": {
     "set": "Remind me at {{time}}",

@@ -1,5 +1,5 @@
 import type { AttendanceRecord } from '@intime/contracts';
-import { Building2, House, MapPin } from 'lucide-react';
+import { Building2, House, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/shared/ui/alert';
@@ -27,6 +27,20 @@ export function useDuration() {
       hours: formatNumber(parts.hours, language),
       minutes: formatNumber(parts.minutes, language),
     });
+  };
+}
+
+/** "25 min", "8 h", "8 h 25 min": the short form for small figures, where "0 h" and "0 min" are noise. */
+export function useCompactDuration() {
+  const { t, i18n } = useTranslation('attendance');
+  const language = i18n.resolvedLanguage ?? 'en';
+  return (minutes: number): string => {
+    const { hours, minutes: rest } = splitMinutes(minutes);
+    const h = formatNumber(hours, language);
+    const m = formatNumber(rest, language);
+    if (hours === 0) return t('ribbon.minutesOnly', { minutes: m });
+    if (rest === 0) return t('ribbon.hoursOnly', { hours: h });
+    return t('duration', { hours: h, minutes: m });
   };
 }
 
@@ -82,13 +96,23 @@ export function RecordRow({ record, showEmployee, showDate }: RecordRowProps) {
           </span>
         )}
         {record.canEdit && !confirming && (
-          <div className="flex gap-1">
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              {t('record.edit')}
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              className="min-w-11 px-3 sm:px-4"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('record.edit')}</span>
             </Button>
             {!record.open && (
-              <Button variant="ghost" onClick={() => setConfirming(true)}>
-                {t('record.delete')}
+              <Button
+                variant="secondary"
+                className="min-w-11 px-3 text-danger hover:bg-danger hover:text-danger-foreground hover:[--btn-bg:var(--danger)] focus-visible:bg-danger focus-visible:text-danger-foreground focus-visible:[--btn-bg:var(--danger)] sm:px-4"
+                onClick={() => setConfirming(true)}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">{t('record.delete')}</span>
               </Button>
             )}
           </div>

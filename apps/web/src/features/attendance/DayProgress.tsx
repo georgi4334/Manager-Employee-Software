@@ -12,15 +12,16 @@ import { useDuration } from './RecordRow';
 /**
  * One hue per level so neighbours never blur together: in progress blue, short red, almost amber, complete green,
  * overtime violet. `pill` is the outlined chip, `fill` the solid colour (status bar, icon circle) and `onFill` the
- * icon colour on it; the level is always written in words too.
+ * icon colour on it, `text` the colour of a figure; the level is always written in words too.
  */
 export const LEVEL_STYLE: Record<
   AttendanceDayLevel,
-  { bar: BarTone; pill: string; fill: string; onFill: string; icon: typeof Clock }
+  { bar: BarTone; pill: string; text: string; fill: string; onFill: string; icon: typeof Clock }
 > = {
   in_progress: {
     bar: 'info',
     pill: 'border-info/40 text-info',
+    text: 'text-info',
     fill: 'bg-info',
     onFill: 'text-info-foreground',
     icon: Clock,
@@ -28,6 +29,7 @@ export const LEVEL_STYLE: Record<
   short: {
     bar: 'danger',
     pill: 'border-danger/40 text-danger',
+    text: 'text-danger',
     fill: 'bg-danger',
     onFill: 'text-danger-foreground',
     icon: AlertTriangle,
@@ -35,6 +37,7 @@ export const LEVEL_STYLE: Record<
   almost: {
     bar: 'warning',
     pill: 'border-warning/40 text-warning',
+    text: 'text-warning',
     fill: 'bg-warning',
     onFill: 'text-warning-foreground',
     icon: TriangleAlert,
@@ -42,6 +45,7 @@ export const LEVEL_STYLE: Record<
   complete: {
     bar: 'success',
     pill: 'border-success/40 text-success',
+    text: 'text-success',
     fill: 'bg-success',
     onFill: 'text-success-foreground',
     icon: CheckCircle2,
@@ -49,6 +53,7 @@ export const LEVEL_STYLE: Record<
   over: {
     bar: 'overtime',
     pill: 'border-overtime/40 text-overtime',
+    text: 'text-overtime',
     fill: 'bg-overtime',
     onFill: 'text-overtime-foreground',
     icon: TrendingUp,
