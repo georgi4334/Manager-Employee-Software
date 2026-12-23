@@ -35,8 +35,9 @@ no information by color alone, zoom to 200 %.
 ### 3. CI
 
 A second job `e2e` (after `verify`) installs Chromium, builds the contracts and API and runs the suite against the
-job's Postgres service. It runs on pushes and pull requests to `dev` and `main`; the HTML report is kept as an
-artifact when it fails.
+job's Postgres service. It runs for pull requests into `main` and pushes to `main` (which Deploy waits for); a push
+to `dev` or a pull request into `dev` runs `verify` only (about 7 minutes instead of about 25, since the suite runs
+in sequence). The HTML report is kept as an artifact when it fails.
 
 ## Consequences
 
