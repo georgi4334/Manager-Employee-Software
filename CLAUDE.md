@@ -285,7 +285,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 
 ## Motion (docs/adr/0032-motion.md)
 
-- CSS only (transform/opacity); curves and durations are tokens in `tokens.css` (`--ease-ios`, `--ease-spring`, `--dur-*`). Never animate width, height, top or left.
+- CSS only (transform/opacity); curves and durations are tokens in `tokens.css` (`--ease-ios`, `--ease-spring`, `--dur-*`). Never animate width, height, top or left. An animation on a wrapper of page content (`.motion-route`) uses fill `backwards`, never `both`/`forwards`: a kept transform pins `position: fixed` children to the page instead of the screen.
 - Anything that appears and disappears (drawer, sheet, menu, popover, toast) uses `usePresence(open, exitMs)` and a `motion-*` class from `globals.css` with `data-state`, not a bare `{open && …}`. Tabs are `TabList`/`TabPanel` (`shared/ui/tabs.tsx`), never hand-written.
 - Reduced motion is honoured in CSS and in `usePresence`; unit tests run without motion; Playwright specs run with `reducedMotion: 'reduce'` (only `07-motion.spec.ts` turns motion on).
 - The notification toast says how many, never what; it skips the first answer and the inbox page.

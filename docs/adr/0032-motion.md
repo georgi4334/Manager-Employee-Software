@@ -49,3 +49,11 @@ with nothing. Do not animate width, height, top or left.
 - Where something must travel between two layouts (the dashboard grid while arranging, ADR 0044), the movement is
   measured in JS and played with `element.animate` (FLIP). The rules stay: transform and opacity only, durations and
   curves from the tokens, nothing with reduced motion. Everything else stays CSS.
+
+## Update: page entrance leaves nothing behind
+
+`.motion-route` (the page glide in `AppShell`) used `animation-fill-mode: both`, which keeps the last keyframe's `transform`
+applied after the animation. A transformed element is the containing block of its `position: fixed` descendants, so the
+inbox bulk bar and the dashboard undo toast sat at the bottom of the page instead of the screen. It now uses `backwards`
+(same picture, nothing kept after the end); `app/route-motion.test.ts` checks the rule. Animations on wrappers around page
+content must never keep a transform or filter once they end.

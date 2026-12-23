@@ -153,8 +153,10 @@
   .motion-enter {
     animation: motion-enter var(--dur-base) var(--ease-ios) both;
   }
+  /* `backwards`, not `both`: a transform kept after the end would make the page the containing block of its
+     position: fixed children (the inbox bulk bar, the dashboard undo toast), pinning them to the page, not the screen. */
   .motion-route {
-    animation: motion-route 380ms var(--ease-ios) both;
+    animation: motion-route 380ms var(--ease-ios) backwards;
   }
   /* Children appear one after the other (set --i on each child). */
   .motion-stagger > * {
