@@ -30,6 +30,9 @@ import {
   type RecordQuery,
   type UpdateRecordRequest,
   autoCheckoutRequestSchema,
+  presenceQuerySchema,
+  type PresencePage,
+  type PresenceQuery,
   type AutoCheckoutRequest,
 } from '@intime/contracts';
 import { z } from 'zod';
@@ -139,6 +142,18 @@ export class AttendanceController {
     @Query(new ZodValidationPipe(dayQuerySchema)) query: DayQuery,
   ): Promise<AttendanceDayPage> {
     return this.attendance.days(actor, query);
+  }
+
+  @Get('today/people')
+  @RequirePermission('attendance.view')
+  @ApiOperation({
+    summary: 'Who is in today, sorted and a page at a time, with the count per state',
+  })
+  todayPage(
+    @CurrentAuth() actor: RequestAuth,
+    @Query(new ZodValidationPipe(presenceQuerySchema)) query: PresenceQuery,
+  ): Promise<PresencePage> {
+    return this.attendance.presencePage(actor, query);
   }
 
   @Get('today')

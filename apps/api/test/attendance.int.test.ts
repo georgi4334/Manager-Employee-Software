@@ -8,6 +8,7 @@ import {
   attendanceStatusSchema,
   attendanceTarget,
   employeeSchema,
+  presencePageSchema,
   presenceSchema,
   todayIn,
   utcToZoned,
@@ -1025,6 +1026,59 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       const res = presenceSchema.parse((await hr.agent.get('/api/v1/attendance/today')).body);
       expect(res.items.find((i) => i.employee.firstName === 'presboth')?.state).toBe('working');
       expect(res.items.some((i) => i.employee.firstName === 'presgone')).toBe(false);
+    });
+
+    describe('a page at a time', () => {
+      const page = async (who: Member, query: object) => {
+        const res = await who.agent.get('/api/v1/attendance/today/people').query(query);
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+        return presencePageSchema.parse(res.body);
+      };
+
+      it('sorts everybody in scope on the server and hands out the cards in pages, with counts per state', async () => {
+        const whole = presenceSchema.parse((await hr.agent.get('/api/v1/attendance/today')).body);
+        const first = await page(hr, { sort: 'name', take: 3 });
+        expect(first.total).toBe(whole.items.length);
+        expect(first.items).toHaveLength(Math.min(3, whole.items.length));
+        const next = await page(hr, { sort: 'name', skip: 3, take: 3 });
+        const names = [...first.items, ...next.items].map(
+          (i) => `${i.employee.lastName} ${i.employee.firstName}`,
+        );
+        expect(new Set(names).size).toBe(names.length); // no person twice across pages
+        const counts = { working: 0, done: 0, leave: 0, none: 0 };
+        for (const item of whole.items) counts[item.state] += 1;
+        expect(first.counts).toEqual(counts);
+        expect(next.counts).toEqual(counts); // over everybody, not the page
+        // default sort puts people at work first
+        const byStatus = await page(hr, {});
+        expect(byStatus.take).toBe(10);
+        if (counts.working > 0) expect(byStatus.items[0]?.state).toBe('working');
+        const end = await page(hr, { skip: whole.items.length, take: 10 });
+        expect(end.items).toEqual([]);
+      });
+
+      it('keeps the scope: a manager sees their people, an employee only themselves, another workspace nobody of ours', async () => {
+        const mine = await page(mia, { take: 50 });
+        expect(mine.items.some((i) => i.employee.firstName === 'gus')).toBe(false);
+        const own = await page(gus, {});
+        expect(own.items.map((i) => i.employee.firstName)).toEqual(['gus']);
+        expect(own.total).toBe(1);
+        const other = await page(globex.admin, { take: 50 });
+        expect(other.items.some((i) => i.employee.firstName === 'gus')).toBe(false);
+      });
+
+      it('refuses bad paging', async () => {
+        for (const query of [
+          { take: 0 },
+          { take: 51 },
+          { skip: -1 },
+          { sort: 'age' },
+          { page: 2 },
+        ]) {
+          const res = await hr.agent.get('/api/v1/attendance/today/people').query(query);
+          expect(res.status, JSON.stringify(query)).toBe(400);
+        }
+      });
     });
   });
 

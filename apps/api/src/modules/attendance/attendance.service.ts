@@ -7,6 +7,10 @@ import {
   sortAttendanceDays,
   summarizeAttendanceDays,
   type AttendanceDayPage,
+  countPresence,
+  sortPresence,
+  type PresencePage,
+  type PresenceQuery,
   type DayQuery,
   addDays,
   daysBetween,
@@ -407,65 +411,87 @@ export class AttendanceService {
 
   /** Who is working, done, on leave or not recorded today, among the people the caller may see. */
   presence(actor: RequestAuth): Promise<Presence> {
+    return this.db.tx((tx) => this.presenceIn(tx, actor));
+  }
+
+  /**
+   * The same people as `presence`, sorted on the server (`sortPresence`, contracts) and handed out `take` at a time
+   * from `skip` on, with the count per state over everybody in scope, so the page's figures never depend on what was
+   * loaded.
+   */
+  presencePage(actor: RequestAuth, query: PresenceQuery): Promise<PresencePage> {
     return this.db.tx(async (tx) => {
-      const { zone, today } = await this.zoneAndToday(tx);
-      await this.settle(tx);
-      const visible = await this.visibleEmployees(tx, actor);
-      const employees = await tx.employee.findMany({
-        where: { status: 'active', ...(visible ? { id: { in: [...visible] } } : {}) },
-        select: { id: true, firstName: true, lastName: true },
-        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
-        take: 1000,
-      });
-      const ids = employees.map((e) => e.id);
-      const records = await tx.attendanceRecord.findMany({
-        where: { employeeId: { in: ids }, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
-        select: { employeeId: true, workDate: true, checkInAt: true, checkOutAt: true, mode: true },
-        orderBy: { checkInAt: 'asc' },
-      });
-      const onLeave = new Set(
-        (
-          await tx.leaveRequestDay.findMany({
-            where: { day: dateIn(today), request: { status: 'approved', employeeId: { in: ids } } },
-            select: { request: { select: { employeeId: true } } },
-          })
-        ).map((d) => d.request.employeeId),
+      const { date, items } = await this.presenceIn(tx, actor);
+      const sorted = sortPresence(items, query.sort);
+      return {
+        date,
+        items: sorted.slice(query.skip, query.skip + query.take),
+        total: sorted.length,
+        skip: query.skip,
+        take: query.take,
+        counts: countPresence(items),
+      };
+    });
+  }
+
+  private async presenceIn(tx: TenantTx, actor: RequestAuth): Promise<Presence> {
+    const { zone, today } = await this.zoneAndToday(tx);
+    await this.settle(tx);
+    const visible = await this.visibleEmployees(tx, actor);
+    const employees = await tx.employee.findMany({
+      where: { status: 'active', ...(visible ? { id: { in: [...visible] } } : {}) },
+      select: { id: true, firstName: true, lastName: true },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
+      take: 1000,
+    });
+    const ids = employees.map((e) => e.id);
+    const records = await tx.attendanceRecord.findMany({
+      where: { employeeId: { in: ids }, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
+      select: { employeeId: true, workDate: true, checkInAt: true, checkOutAt: true, mode: true },
+      orderBy: { checkInAt: 'asc' },
+    });
+    const onLeave = new Set(
+      (
+        await tx.leaveRequestDay.findMany({
+          where: { day: dateIn(today), request: { status: 'approved', employeeId: { in: ids } } },
+          select: { request: { select: { employeeId: true } } },
+        })
+      ).map((d) => d.request.employeeId),
+    );
+    const items: PresenceItem[] = employees.map((employee) => {
+      const mine = records.filter((r) => r.employeeId === employee.id);
+      const open = mine.find((r) => r.checkOutAt === null);
+      const todays = mine.filter((r) => dateOut(r.workDate) === today && r.checkOutAt);
+      const minutes = todays.reduce(
+        (t, r) => t + minutesBetween(r.checkInAt, r.checkOutAt as Date),
+        0,
       );
-      const items: PresenceItem[] = employees.map((employee) => {
-        const mine = records.filter((r) => r.employeeId === employee.id);
-        const open = mine.find((r) => r.checkOutAt === null);
-        const todays = mine.filter((r) => dateOut(r.workDate) === today && r.checkOutAt);
-        const minutes = todays.reduce(
-          (t, r) => t + minutesBetween(r.checkInAt, r.checkOutAt as Date),
-          0,
-        );
-        if (open) {
-          return {
-            employee,
-            state: 'working',
-            mode: open.mode as PresenceItem['mode'],
-            since: utcToZoned(open.checkInAt, zone).time,
-            minutes,
-          };
-        }
-        if (todays.length > 0)
-          return {
-            employee,
-            state: 'done',
-            mode: todays.at(-1)!.mode as PresenceItem['mode'],
-            since: null,
-            minutes,
-          };
+      if (open) {
         return {
           employee,
-          state: onLeave.has(employee.id) ? 'leave' : 'none',
-          mode: null,
-          since: null,
-          minutes: 0,
+          state: 'working',
+          mode: open.mode as PresenceItem['mode'],
+          since: utcToZoned(open.checkInAt, zone).time,
+          minutes,
         };
-      });
-      return { date: today, items };
+      }
+      if (todays.length > 0)
+        return {
+          employee,
+          state: 'done',
+          mode: todays.at(-1)!.mode as PresenceItem['mode'],
+          since: null,
+          minutes,
+        };
+      return {
+        employee,
+        state: onLeave.has(employee.id) ? 'leave' : 'none',
+        mode: null,
+        since: null,
+        minutes: 0,
+      };
     });
+    return { date: today, items };
   }
 
   // ----- helpers -------------------------------------------------------------------------------

@@ -9,6 +9,8 @@ import {
   summarizeAttendanceDays,
   sortAttendanceDays,
   sortPresence,
+  countPresence,
+  presenceQuerySchema,
 } from './attendance-days.js';
 
 const person = (id: string, firstName: string, lastName: string) => ({
@@ -243,5 +245,29 @@ describe('dayQuerySchema', () => {
     ['an end before the start', { from: '2026-10-31', to: '2026-10-01' }],
   ])('refuses %s', (_label, extra) => {
     expect(dayQuerySchema.safeParse({ ...base, ...extra }).success).toBe(false);
+  });
+});
+
+describe('presence pages', () => {
+  it('reads sort, skip and take with defaults and limits', () => {
+    expect(presenceQuerySchema.parse({})).toEqual({ sort: 'status', skip: 0, take: 10 });
+    expect(presenceQuerySchema.parse({ sort: 'name', skip: '20', take: '10' })).toEqual({
+      sort: 'name',
+      skip: 20,
+      take: 10,
+    });
+    for (const bad of [{ take: 0 }, { take: 51 }, { skip: -1 }, { sort: 'age' }, { extra: 1 }]) {
+      expect(presenceQuerySchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('counts people per state', () => {
+    const item = (state: PresenceItem['state']) => ({ state }) as PresenceItem;
+    expect(countPresence([item('working'), item('none'), item('working'), item('leave')])).toEqual({
+      working: 2,
+      done: 0,
+      leave: 1,
+      none: 1,
+    });
   });
 });

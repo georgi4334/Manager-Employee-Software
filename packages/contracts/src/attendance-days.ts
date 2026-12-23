@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { attendanceRecordSchema, type AttendanceRecord, type PresenceItem } from './attendance.js';
+import {
+  attendanceRecordSchema,
+  presenceItemSchema,
+  type AttendanceRecord,
+  type PresenceItem,
+} from './attendance.js';
 import { dateOnlySchema } from './employees.js';
 import { WORKDAY_MINUTES } from './capacity.js';
 
@@ -222,4 +227,42 @@ export function sortPresence(items: readonly PresenceItem[], sort: PresenceSort)
     status: (a, b) => PRESENCE_ORDER[a.state] - PRESENCE_ORDER[b.state] || name(a, b),
   };
   return [...items].sort(compare[sort]);
+}
+
+// ----- who is in today, a page at a time ------------------------------------------------------------
+
+export const PRESENCE_PAGE = { default: 10, max: 50 } as const;
+
+/** `GET /attendance/today/people`: everybody in scope, sorted on the server, `take` cards from `skip` on. */
+export const presenceQuerySchema = z
+  .object({
+    sort: z.enum(PRESENCE_SORTS).default('status'),
+    skip: z.coerce.number().int().min(0).max(10_000).default(0),
+    take: z.coerce.number().int().min(1).max(PRESENCE_PAGE.max).default(PRESENCE_PAGE.default),
+  })
+  .strict();
+export type PresenceQuery = z.infer<typeof presenceQuerySchema>;
+
+export const presencePageSchema = z.object({
+  date: z.string(),
+  items: z.array(presenceItemSchema),
+  /** Everybody in scope, not only this page. */
+  total: z.number().int().min(0),
+  skip: z.number().int().min(0),
+  take: z.number().int().min(1),
+  /** People per state over everybody in scope. */
+  counts: z.object({
+    working: z.number().int().min(0),
+    done: z.number().int().min(0),
+    leave: z.number().int().min(0),
+    none: z.number().int().min(0),
+  }),
+});
+export type PresencePage = z.infer<typeof presencePageSchema>;
+
+/** People per state, for the counts above a page of cards. */
+export function countPresence(items: readonly PresenceItem[]): PresencePage['counts'] {
+  const counts = { working: 0, done: 0, leave: 0, none: 0 };
+  for (const item of items) counts[item.state] += 1;
+  return counts;
 }
