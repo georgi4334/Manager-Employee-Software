@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ChecklistQuery, MyChecklistItem } from '@intime/contracts';
 import { ClipboardList, Plus } from 'lucide-react';
+import { LateBadge } from '@/shared/ui/late-badge';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -259,11 +260,7 @@ function PeopleTab() {
                 <div className="flex flex-wrap items-center gap-2">
                   <KindPill kind={c.kind} />
                   <StatusPill status={c.status} />
-                  {c.overdue > 0 && (
-                    <span className="rounded-full border border-danger px-2 py-0.5 text-xs font-semibold text-danger">
-                      {t('overdue', { count: c.overdue })}
-                    </span>
-                  )}
+                  {c.overdue > 0 && <LateBadge>{t('overdue', { count: c.overdue })}</LateBadge>}
                 </div>
                 <Capsule
                   size="sm"

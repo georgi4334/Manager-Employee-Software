@@ -3,6 +3,15 @@ import {
   ATTENDANCE_SELF_EDIT_DAYS,
   MAX_ATTENDANCE_MINUTES,
   MAX_ATTENDANCE_RANGE_DAYS,
+  groupAttendanceDays,
+  sortAttendanceDays,
+  summarizeAttendanceDays,
+  type AttendanceDayPage,
+  countPresence,
+  sortPresence,
+  type PresencePage,
+  type PresenceQuery,
+  type DayQuery,
   addDays,
   daysBetween,
   minutesBetween,
@@ -12,6 +21,8 @@ import {
   type AttendanceRecord,
   type AttendanceRecordList,
   type AttendanceStatus,
+  type AutoCheckoutRequest,
+  attendanceTarget,
   type CheckInRequest,
   type CheckOutRequest,
   type CreateRecordRequest,
@@ -28,6 +39,7 @@ import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenan
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
+import { autoMomentFor, realignAutoCheckout, settleAutoCheckouts } from './auto-checkout.js';
 
 const dateOut = (date: Date): string => date.toISOString().slice(0, 10);
 const dateIn = (value: string): Date => new Date(`${value}T00:00:00Z`);
@@ -38,6 +50,9 @@ const invalid = (path: string, code: string, message: string) =>
   new AppException('VALIDATION_FAILED', { details: [{ path, code, message }] });
 const forbidden = (message: string) => new AppException('FORBIDDEN', { message });
 
+/** Records one day page may group (a period of people times days); beyond this, ask for a shorter period. */
+const MAX_DAY_ROWS = 5000;
+
 const SELECT = {
   id: true,
   employeeId: true,
@@ -47,6 +62,7 @@ const SELECT = {
   mode: true,
   note: true,
   source: true,
+  autoCheckoutAt: true,
   employee: { select: { id: true, firstName: true, lastName: true, userId: true, status: true } },
 } satisfies Prisma.AttendanceRecordSelect;
 
@@ -66,26 +82,72 @@ export class AttendanceService {
   // ----- the own clock -------------------------------------------------------------------------
 
   status(actor: RequestAuth): Promise<AttendanceStatus> {
+    return this.db.tx((tx) => this.statusIn(tx, actor));
+  }
+
+  /**
+   * Turns the auto check-out of the own open record on or off (ADR 0009): it closes itself, to the minute, when today's
+   * total reaches the target. Only today's record, only on a day with a target, only while the target is ahead.
+   */
+  setAutoCheckout(actor: RequestAuth, body: AutoCheckoutRequest): Promise<AttendanceStatus> {
     return this.db.tx(async (tx) => {
-      const { employee, zone, today } = await this.own(tx, actor);
-      const rows = await tx.attendanceRecord.findMany({
-        where: { employeeId: employee.id, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
-        select: SELECT,
-        orderBy: { checkInAt: 'asc' },
+      const { employee, today } = await this.own(tx, actor);
+      const now = new Date();
+      await this.settle(tx, employee.id, now);
+      const open = await tx.attendanceRecord.findFirst({
+        where: { employeeId: employee.id, checkOutAt: null },
+        select: { id: true, employeeId: true, workDate: true, checkInAt: true },
       });
-      const records = await this.present(tx, actor, rows, zone, today);
-      const open = records.find((r) => r.open) ?? null;
-      const minutes = records
-        .filter((r) => r.date === today)
-        .reduce((total, r) => total + (r.minutes ?? 0), 0);
-      return { today, open, records, minutes };
+      if (!open) throw conflict('open', 'There is no open record');
+      let at: Date | null = null;
+      if (body.enabled) {
+        if (dateOut(open.workDate) !== today) {
+          throw invalid('enabled', 'not_today', 'Only a record started today checks out by itself');
+        }
+        if (attendanceTarget(today) === 0) {
+          throw invalid('enabled', 'day_off', 'A day off has no target to check out at');
+        }
+        at = await autoMomentFor(tx, open);
+        if (!at || at <= now) {
+          throw invalid('enabled', 'target_reached', "Today's target is already reached");
+        }
+      }
+      await tx.attendanceRecord.updateMany({
+        where: { id: open.id, checkOutAt: null },
+        data: { autoCheckoutAt: at },
+      });
+      return this.statusIn(tx, actor);
     });
+  }
+
+  private async statusIn(tx: TenantTx, actor: RequestAuth): Promise<AttendanceStatus> {
+    const { employee, zone, today } = await this.own(tx, actor);
+    await this.settle(tx, employee.id, new Date());
+    const rows = await tx.attendanceRecord.findMany({
+      where: { employeeId: employee.id, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
+      select: SELECT,
+      orderBy: { checkInAt: 'asc' },
+    });
+    const records = await this.present(tx, actor, rows, zone, today);
+    const open = records.find((r) => r.open) ?? null;
+    const minutes = records
+      .filter((r) => r.date === today)
+      .reduce((total, r) => total + (r.minutes ?? 0), 0);
+    const auto = rows.find((r) => r.checkOutAt === null)?.autoCheckoutAt ?? null;
+    return {
+      today,
+      open,
+      records,
+      minutes,
+      autoCheckout: auto ? { at: auto.toISOString(), time: utcToZoned(auto, zone).time } : null,
+    };
   }
 
   checkIn(actor: RequestAuth, body: CheckInRequest): Promise<AttendanceRecord> {
     return this.db.tx(async (tx) => {
       const { employee, zone } = await this.own(tx, actor);
       const now = new Date();
+      await this.settle(tx, employee.id, now);
       if (
         await tx.attendanceRecord.findFirst({
           where: { employeeId: employee.id, checkOutAt: null },
@@ -119,6 +181,8 @@ export class AttendanceService {
   checkOut(actor: RequestAuth, body: CheckOutRequest): Promise<AttendanceRecord> {
     return this.db.tx(async (tx) => {
       const { employee, zone } = await this.own(tx, actor);
+      // a record already closed by itself is not closed again later
+      await this.settle(tx, employee.id, new Date());
       const open = await tx.attendanceRecord.findFirst({
         where: { employeeId: employee.id, checkOutAt: null },
         select: { id: true, checkInAt: true },
@@ -134,7 +198,8 @@ export class AttendanceService {
       }
       const changed = await tx.attendanceRecord.updateMany({
         where: { id: open.id, checkOutAt: null },
-        data: { checkOutAt: at },
+        // checked out by hand: the auto moment is no longer what happened
+        data: { checkOutAt: at, autoCheckoutAt: null },
       });
       if (changed.count !== 1) throw conflict('open', 'The record was closed in the meantime');
       return this.one(tx, actor, open.id, zone);
@@ -160,7 +225,9 @@ export class AttendanceService {
       const forSelf = target.id === own?.id;
 
       if (forSelf) {
+        // typing in your own period is a correction too: plain employees only check in and out
         await this.authz.assert(actor, 'attendance.record', { ownerEmployeeId: target.id });
+        await this.authz.assert(actor, 'attendance.correct', { ownerEmployeeId: target.id });
         if (target.status !== 'active') throw notFound('Employee record');
         this.assertSelfWindow(body.date, ctx.today);
       } else {
@@ -192,6 +259,7 @@ export class AttendanceService {
       } catch (error) {
         throw this.mapDbError(error);
       }
+      await realignAutoCheckout(tx, target.id);
       if (!forSelf) await this.afterCorrection(tx, actor, target, id, body.date, 'created');
       return this.one(tx, actor, id, ctx.zone);
     });
@@ -243,6 +311,7 @@ export class AttendanceService {
       } catch (error) {
         throw this.mapDbError(error);
       }
+      await realignAutoCheckout(tx, row.employeeId);
       if (!byOwner) await this.afterCorrection(tx, actor, row.employee, id, newDate, 'updated');
       return this.one(tx, actor, id, ctx.zone);
     });
@@ -254,6 +323,7 @@ export class AttendanceService {
       const row = await this.find(tx, id);
       const byOwner = await this.assertMayChange(tx, actor, row, ctx.today);
       await tx.attendanceRecord.delete({ where: { id } });
+      await realignAutoCheckout(tx, row.employeeId);
       if (!byOwner)
         await this.afterCorrection(tx, actor, row.employee, id, dateOut(row.workDate), 'deleted');
     });
@@ -261,24 +331,65 @@ export class AttendanceService {
 
   // ----- reading -------------------------------------------------------------------------------
 
+  /**
+   * Days of a period, grouped per person and day and sorted like the web lists (pure functions in contracts), `take`
+   * of them from `skip` on, with the summary of the whole period. Same scope as `list`; days are grouped on the
+   * server because a day split over two record pages would show two half days.
+   */
+  days(actor: RequestAuth, query: DayQuery): Promise<AttendanceDayPage> {
+    return this.db.tx(async (tx) => {
+      const ctx = await this.zoneAndToday(tx);
+      await this.settle(tx);
+      const where = await this.periodWhere(tx, actor, query);
+      const page = { skip: query.skip, take: query.take };
+      if (!where) return { items: [], total: 0, ...page, summary: summarizeAttendanceDays([]) };
+      const rows = await tx.attendanceRecord.findMany({
+        where,
+        select: SELECT,
+        orderBy: [{ workDate: 'asc' }, { checkInAt: 'asc' }, { id: 'asc' }],
+        take: MAX_DAY_ROWS + 1,
+      });
+      if (rows.length > MAX_DAY_ROWS) {
+        throw invalid('to', 'too_many', 'The period holds too many records; choose a shorter one');
+      }
+      const days = groupAttendanceDays(await this.present(tx, actor, rows, ctx.zone, ctx.today));
+      const sorted = sortAttendanceDays(days, query.sort);
+      return {
+        items: sorted.slice(query.skip, query.skip + query.take),
+        total: sorted.length,
+        ...page,
+        summary: summarizeAttendanceDays(days),
+      };
+    });
+  }
+
+  /** The records filter of a period inside the caller's `attendance.view` scope; null when nothing can match. */
+  private async periodWhere(
+    tx: TenantTx,
+    actor: RequestAuth,
+    query: { employeeId?: string; from: string; to: string },
+  ): Promise<Prisma.AttendanceRecordWhereInput | null> {
+    if (daysBetween(query.from, query.to) + 1 > MAX_ATTENDANCE_RANGE_DAYS) {
+      throw invalid('to', 'too_long', 'The period is too long');
+    }
+    const visible = await this.visibleEmployees(tx, actor);
+    if (query.employeeId && visible && !visible.has(query.employeeId)) return null;
+    return {
+      workDate: { gte: dateIn(query.from), lte: dateIn(query.to) },
+      ...(query.employeeId
+        ? { employeeId: query.employeeId }
+        : visible
+          ? { employeeId: { in: [...visible] } }
+          : {}),
+    };
+  }
+
   list(actor: RequestAuth, query: RecordQuery): Promise<AttendanceRecordList> {
     return this.db.tx(async (tx) => {
-      if (daysBetween(query.from, query.to) + 1 > MAX_ATTENDANCE_RANGE_DAYS) {
-        throw invalid('to', 'too_long', 'The period is too long');
-      }
       const ctx = await this.zoneAndToday(tx);
-      const visible = await this.visibleEmployees(tx, actor);
-      if (query.employeeId && visible && !visible.has(query.employeeId)) {
-        return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
-      }
-      const where: Prisma.AttendanceRecordWhereInput = {
-        workDate: { gte: dateIn(query.from), lte: dateIn(query.to) },
-        ...(query.employeeId
-          ? { employeeId: query.employeeId }
-          : visible
-            ? { employeeId: { in: [...visible] } }
-            : {}),
-      };
+      await this.settle(tx);
+      const where = await this.periodWhere(tx, actor, query);
+      if (!where) return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
       const [rows, total] = await Promise.all([
         tx.attendanceRecord.findMany({
           where,
@@ -300,67 +411,100 @@ export class AttendanceService {
 
   /** Who is working, done, on leave or not recorded today, among the people the caller may see. */
   presence(actor: RequestAuth): Promise<Presence> {
+    return this.db.tx((tx) => this.presenceIn(tx, actor));
+  }
+
+  /**
+   * The same people as `presence`, sorted on the server (`sortPresence`, contracts) and handed out `take` at a time
+   * from `skip` on, with the count per state over everybody in scope, so the page's figures never depend on what was
+   * loaded.
+   */
+  presencePage(actor: RequestAuth, query: PresenceQuery): Promise<PresencePage> {
     return this.db.tx(async (tx) => {
-      const { zone, today } = await this.zoneAndToday(tx);
-      const visible = await this.visibleEmployees(tx, actor);
-      const employees = await tx.employee.findMany({
-        where: { status: 'active', ...(visible ? { id: { in: [...visible] } } : {}) },
-        select: { id: true, firstName: true, lastName: true },
-        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
-        take: 1000,
-      });
-      const ids = employees.map((e) => e.id);
-      const records = await tx.attendanceRecord.findMany({
-        where: { employeeId: { in: ids }, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
-        select: { employeeId: true, workDate: true, checkInAt: true, checkOutAt: true, mode: true },
-        orderBy: { checkInAt: 'asc' },
-      });
-      const onLeave = new Set(
-        (
-          await tx.leaveRequestDay.findMany({
-            where: { day: dateIn(today), request: { status: 'approved', employeeId: { in: ids } } },
-            select: { request: { select: { employeeId: true } } },
-          })
-        ).map((d) => d.request.employeeId),
-      );
-      const items: PresenceItem[] = employees.map((employee) => {
-        const mine = records.filter((r) => r.employeeId === employee.id);
-        const open = mine.find((r) => r.checkOutAt === null);
-        const todays = mine.filter((r) => dateOut(r.workDate) === today && r.checkOutAt);
-        const minutes = todays.reduce(
-          (t, r) => t + minutesBetween(r.checkInAt, r.checkOutAt as Date),
-          0,
-        );
-        if (open) {
-          return {
-            employee,
-            state: 'working',
-            mode: open.mode as PresenceItem['mode'],
-            since: utcToZoned(open.checkInAt, zone).time,
-            minutes,
-          };
-        }
-        if (todays.length > 0)
-          return {
-            employee,
-            state: 'done',
-            mode: todays.at(-1)!.mode as PresenceItem['mode'],
-            since: null,
-            minutes,
-          };
-        return {
-          employee,
-          state: onLeave.has(employee.id) ? 'leave' : 'none',
-          mode: null,
-          since: null,
-          minutes: 0,
-        };
-      });
-      return { date: today, items };
+      const { date, items } = await this.presenceIn(tx, actor);
+      const sorted = sortPresence(items, query.sort);
+      return {
+        date,
+        items: sorted.slice(query.skip, query.skip + query.take),
+        total: sorted.length,
+        skip: query.skip,
+        take: query.take,
+        counts: countPresence(items),
+      };
     });
   }
 
+  private async presenceIn(tx: TenantTx, actor: RequestAuth): Promise<Presence> {
+    const { zone, today } = await this.zoneAndToday(tx);
+    await this.settle(tx);
+    const visible = await this.visibleEmployees(tx, actor);
+    const employees = await tx.employee.findMany({
+      where: { status: 'active', ...(visible ? { id: { in: [...visible] } } : {}) },
+      select: { id: true, firstName: true, lastName: true },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
+      take: 1000,
+    });
+    const ids = employees.map((e) => e.id);
+    const records = await tx.attendanceRecord.findMany({
+      where: { employeeId: { in: ids }, OR: [{ workDate: dateIn(today) }, { checkOutAt: null }] },
+      select: { employeeId: true, workDate: true, checkInAt: true, checkOutAt: true, mode: true },
+      orderBy: { checkInAt: 'asc' },
+    });
+    const onLeave = new Set(
+      (
+        await tx.leaveRequestDay.findMany({
+          where: { day: dateIn(today), request: { status: 'approved', employeeId: { in: ids } } },
+          select: { request: { select: { employeeId: true } } },
+        })
+      ).map((d) => d.request.employeeId),
+    );
+    const items: PresenceItem[] = employees.map((employee) => {
+      const mine = records.filter((r) => r.employeeId === employee.id);
+      const open = mine.find((r) => r.checkOutAt === null);
+      const todays = mine.filter((r) => dateOut(r.workDate) === today && r.checkOutAt);
+      const minutes = todays.reduce(
+        (t, r) => t + minutesBetween(r.checkInAt, r.checkOutAt as Date),
+        0,
+      );
+      if (open) {
+        return {
+          employee,
+          state: 'working',
+          mode: open.mode as PresenceItem['mode'],
+          since: utcToZoned(open.checkInAt, zone).time,
+          minutes,
+        };
+      }
+      if (todays.length > 0)
+        return {
+          employee,
+          state: 'done',
+          mode: todays.at(-1)!.mode as PresenceItem['mode'],
+          since: null,
+          minutes,
+        };
+      return {
+        employee,
+        state: onLeave.has(employee.id) ? 'leave' : 'none',
+        mode: null,
+        since: null,
+        minutes: 0,
+      };
+    });
+    return { date: today, items };
+  }
+
   // ----- helpers -------------------------------------------------------------------------------
+
+  /** Closes due auto check-outs at their moment and tells their owners (ADR 0009). */
+  private settle(tx: TenantTx, employeeId?: string, now = new Date()): Promise<number> {
+    return settleAutoCheckouts(tx, {
+      now,
+      employeeId,
+      zone: async () => (await this.zoneAndToday(tx)).zone,
+      notify: (notice) => this.outbox.publish(tx, 'attendance.auto_checked_out', notice),
+    });
+  }
 
   private async zoneAndToday(tx: TenantTx): Promise<{ zone: string; today: string }> {
     const tenant = await tx.tenant.findUnique({
@@ -406,7 +550,10 @@ export class AttendanceService {
     return this.authz.allowedEmployees(actor, 'attendance.view', everyone);
   }
 
-  /** Own recent records may be changed by their owner; everybody else's only by a corrector, never your own old ones. */
+  /**
+   * Changing a record needs `attendance.correct` covering its owner. Plain employees only check in and out; a corrector
+   * may change their own records of the last 7 days, never their own older ones.
+   */
   private async assertMayChange(
     tx: TenantTx,
     actor: RequestAuth,
@@ -416,6 +563,7 @@ export class AttendanceService {
     const isOwner = row.employee.userId === actor.userId;
     if (isOwner) {
       await this.authz.assert(actor, 'attendance.record', { ownerEmployeeId: row.employeeId });
+      await this.authz.assert(actor, 'attendance.correct', { ownerEmployeeId: row.employeeId });
       if (daysBetween(dateOut(row.workDate), today) > ATTENDANCE_SELF_EDIT_DAYS) {
         throw forbidden('Older records can only be changed by your manager or HR');
       }
@@ -522,9 +670,9 @@ export class AttendanceService {
       const isOwner = row.employee.userId === actor.userId;
       const local = utcToZoned(row.checkInAt, zone);
       const end = row.checkOutAt ? utcToZoned(row.checkOutAt, zone) : null;
-      const canEdit = isOwner
-        ? daysBetween(dateOut(row.workDate), today) <= ATTENDANCE_SELF_EDIT_DAYS
-        : correctable.has(row.employeeId);
+      const canEdit =
+        correctable.has(row.employeeId) &&
+        (!isOwner || daysBetween(dateOut(row.workDate), today) <= ATTENDANCE_SELF_EDIT_DAYS);
       return {
         id: row.id,
         employee: {

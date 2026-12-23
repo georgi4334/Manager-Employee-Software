@@ -24,20 +24,17 @@
     "invitation": "Invitations",
     "checklist": "Checklist steps"
   },
-  "open": {
-    "leave": "Open Leave › Approvals",
-    "timesheet": "Open Time › Approvals",
-    "review": "Open Reviews",
-    "feedback": "Open Feedback › Reported",
-    "invitation": "Open Calendar",
-    "checklist": "Open Checklists"
-  },
+  "openLead": "Open",
   "age": {
     "today": "Today",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
   },
-  "late": "Late",
+  "selectAll": {
+    "text": "Select all",
+    "label": "Select all {{group}}",
+    "some": "{{count}} of {{total}} selected"
+  },
   "approve": "Approve",
   "reject": "Reject",
   "select": "Select {{name}}",

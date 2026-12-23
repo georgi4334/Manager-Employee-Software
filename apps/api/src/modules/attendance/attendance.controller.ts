@@ -1,20 +1,39 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   checkInRequestSchema,
   checkOutRequestSchema,
   createRecordRequestSchema,
+  dayQuerySchema,
   recordQuerySchema,
   updateRecordRequestSchema,
+  type AttendanceDayPage,
   type AttendanceRecord,
   type AttendanceRecordList,
   type AttendanceStatus,
   type CheckInRequest,
   type CheckOutRequest,
   type CreateRecordRequest,
+  type DayQuery,
   type Presence,
   type RecordQuery,
   type UpdateRecordRequest,
+  autoCheckoutRequestSchema,
+  presenceQuerySchema,
+  type PresencePage,
+  type PresenceQuery,
+  type AutoCheckoutRequest,
 } from '@intime/contracts';
 import { z } from 'zod';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
@@ -57,10 +76,22 @@ export class AttendanceController {
     return this.attendance.checkOut(actor, body);
   }
 
+  @Put('auto-checkout')
+  @RequirePermission('attendance.record')
+  @ApiOperation({
+    summary: "Let today's open record check out by itself when the day reaches its target (8 h)",
+  })
+  setAutoCheckout(
+    @CurrentAuth() actor: RequestAuth,
+    @Body(new ZodValidationPipe(autoCheckoutRequestSchema)) body: AutoCheckoutRequest,
+  ): Promise<AttendanceStatus> {
+    return this.attendance.setAutoCheckout(actor, body);
+  }
+
   @Post('records')
   @RequirePermission('attendance.record')
   @ApiOperation({
-    summary: 'Type in a period (yourself, last 7 days; others with attendance.correct)',
+    summary: 'Type in a period (needs attendance.correct; yourself: last 7 days)',
   })
   create(
     @CurrentAuth() actor: RequestAuth,
@@ -72,7 +103,7 @@ export class AttendanceController {
   @Patch('records/:id')
   @Authenticated()
   @ApiOperation({
-    summary: 'Change a record: your own of the last 7 days, or one in your correction scope',
+    summary: 'Change a record in your correction scope (your own: last 7 days only)',
   })
   update(
     @CurrentAuth() actor: RequestAuth,
@@ -98,6 +129,31 @@ export class AttendanceController {
     @Query(new ZodValidationPipe(recordQuerySchema)) query: RecordQuery,
   ): Promise<AttendanceRecordList> {
     return this.attendance.list(actor, query);
+  }
+
+  @Get('days')
+  @RequirePermission('attendance.view')
+  @ApiOperation({
+    summary:
+      'Days of the people the caller may see, grouped and sorted, a page at a time (skip/take) with a summary',
+  })
+  days(
+    @CurrentAuth() actor: RequestAuth,
+    @Query(new ZodValidationPipe(dayQuerySchema)) query: DayQuery,
+  ): Promise<AttendanceDayPage> {
+    return this.attendance.days(actor, query);
+  }
+
+  @Get('today/people')
+  @RequirePermission('attendance.view')
+  @ApiOperation({
+    summary: 'Who is in today, sorted and a page at a time, with the count per state',
+  })
+  todayPage(
+    @CurrentAuth() actor: RequestAuth,
+    @Query(new ZodValidationPipe(presenceQuerySchema)) query: PresenceQuery,
+  ): Promise<PresencePage> {
+    return this.attendance.presencePage(actor, query);
   }
 
   @Get('today')

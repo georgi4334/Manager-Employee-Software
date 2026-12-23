@@ -1,14 +1,23 @@
-import type {
-  AttendanceRecord,
-  AttendanceStatus,
-  Employee,
-  Presence,
-  PresenceItem,
+import {
+  countPresence,
+  sortPresence,
+  type PresencePage,
+  type PresenceSort,
+  groupAttendanceDays,
+  sortAttendanceDays,
+  summarizeAttendanceDays,
+  type AttendanceDayPage,
+  type AttendanceRecord,
+  type AttendanceSort,
+  type AttendanceStatus,
+  type Employee,
+  type Presence,
+  type PresenceItem,
 } from '@intime/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import bgAttendance from '@/i18n/locales/bg/attendance.json';
 import deAttendance from '@/i18n/locales/de/attendance.json';
 import enAttendance from '@/i18n/locales/en/attendance.json';
@@ -22,6 +31,8 @@ import {
   userWithRole,
 } from '@/tests/server';
 import { renderApp } from '@/tests/utils';
+import { LEVEL_STYLE } from './DayProgress';
+import { REMINDER_STORAGE_KEY, reloadReminderState } from './reminder-store';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ME = uuid(50);
@@ -90,10 +101,12 @@ interface Served {
   records?: AttendanceRecord[];
   presence?: PresenceItem[];
   employee?: Employee | 'none';
+  /** Holds back the answer to a days page after the first, to see the loading state. */
+  daysDelay?: Promise<void>;
 }
 
 function serve(o: Served = {}) {
-  const calls = { records: [] as URL[] };
+  const calls = { days: [] as URL[], people: [] as URL[] };
   server.use(
     http.get(`${API}/employees/me`, () =>
       o.employee === 'none'
@@ -107,10 +120,41 @@ function serve(o: Served = {}) {
         items: o.presence ?? [],
       } satisfies Presence),
     ),
-    http.get(`${API}/attendance/records`, ({ request: r }) => {
-      calls.records.push(new URL(r.url));
-      const items = o.records ?? [];
-      return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 200 });
+    // who is in today, sorted on the server and handed out a page at a time
+    http.get(`${API}/attendance/today/people`, ({ request: r }) => {
+      const url = new URL(r.url);
+      calls.people.push(url);
+      const skip = Number(url.searchParams.get('skip'));
+      const take = Number(url.searchParams.get('take'));
+      const all = o.presence ?? [];
+      return HttpResponse.json({
+        date: '2026-10-23',
+        items: sortPresence(all, url.searchParams.get('sort') as PresenceSort).slice(
+          skip,
+          skip + take,
+        ),
+        total: all.length,
+        skip,
+        take,
+        counts: countPresence(all),
+      } satisfies PresencePage);
+    }),
+    // the server groups and sorts the whole period, then hands out one page of days
+    http.get(`${API}/attendance/days`, async ({ request: r }) => {
+      const url = new URL(r.url);
+      calls.days.push(url);
+      const skip = Number(url.searchParams.get('skip'));
+      const take = Number(url.searchParams.get('take'));
+      if (skip > 0 && o.daysDelay) await o.daysDelay;
+      const all = groupAttendanceDays(o.records ?? []);
+      const sorted = sortAttendanceDays(all, url.searchParams.get('sort') as AttendanceSort);
+      return HttpResponse.json({
+        items: sorted.slice(skip, skip + take),
+        total: sorted.length,
+        skip,
+        take,
+        summary: summarizeAttendanceDays(all),
+      } satisfies AttendanceDayPage);
     }),
   );
   return calls;
@@ -252,6 +296,322 @@ describe('the clock', () => {
     expect(screen.getByText('Plan')).toBeInTheDocument();
   });
 
+  describe('while checked in', () => {
+    // only the clock is faked: requests and user events keep their real timers
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+    const working = () =>
+      status({
+        today: '2026-10-20',
+        open: openRecord({ startTime: '08:00', checkInAt: '2026-10-20T06:00:00.000Z' }),
+        records: [openRecord({ startTime: '08:00', checkInAt: '2026-10-20T06:00:00.000Z' })],
+        minutes: 0,
+      });
+
+    it('counts the open record up to the moment the page is looked at', async () => {
+      vi.setSystemTime(new Date('2026-10-20T07:30:00.000Z'));
+      serve({ status: working() });
+      await renderApp('/attendance');
+      expect(await screen.findByText('Recorded today: 1 h 30 min')).toBeInTheDocument();
+    });
+
+    it('catches up when the page comes back to the front, with no timer in between', async () => {
+      vi.setSystemTime(new Date('2026-10-20T07:30:00.000Z'));
+      serve({ status: working() });
+      await renderApp('/attendance');
+      await screen.findByText('Recorded today: 1 h 30 min');
+      // two and a half hours later, nothing has moved while nobody looked
+      vi.setSystemTime(new Date('2026-10-20T10:00:00.000Z'));
+      expect(screen.getByText('Recorded today: 1 h 30 min')).toBeInTheDocument();
+      act(() => {
+        fireEvent(window, new Event('focus'));
+      });
+      expect(await screen.findByText('Recorded today: 4 h 0 min')).toBeInTheDocument();
+    });
+  });
+
+  describe('the reminder when the 8 hours are done', () => {
+    const at08 = () =>
+      status({
+        today: '2026-10-20',
+        open: openRecord({ startTime: '08:00', checkInAt: '2026-10-20T06:00:00.000Z' }),
+        records: [openRecord({ startTime: '08:00', checkInAt: '2026-10-20T06:00:00.000Z' })],
+        minutes: 0,
+      });
+    const stored = () => window.localStorage.getItem(REMINDER_STORAGE_KEY);
+    /** The Today card has one button; the reminder and the auto check-out are set in its dialog. */
+    const openEndOfDay = async () => {
+      await userEvent
+        .setup()
+        .click(await screen.findByRole('button', { name: /Reminder and check-out/ }));
+      return screen.getByRole('dialog', { name: 'End of the day' });
+    };
+
+    describe('on the Today card', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-20T09:00:00.000Z'));
+      });
+      afterEach(() => vi.useRealTimers());
+
+      it('offers the time the day reaches 8 hours, sets it in this browser and cancels it', async () => {
+        serve({ status: at08() });
+        await renderApp('/attendance');
+        await openEndOfDay();
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole('button', { name: 'Remind me at 16:00' }));
+        expect(screen.getByText('Reminder set for 16:00')).toBeInTheDocument();
+        // no notification support in the test browser: the message comes inside InTime
+        expect(screen.getByText(/InTime shows a message/)).toBeInTheDocument();
+        expect(JSON.parse(stored()!)).toEqual({
+          recordId: uuid(109),
+          at: '2026-10-20T14:00:00.000Z',
+          time: '16:00',
+          lead: 0,
+        });
+        await user.click(screen.getByRole('button', { name: 'Cancel reminder' }));
+        expect(stored()).toBeNull();
+        expect(screen.getByRole('button', { name: 'Remind me at 16:00' })).toBeInTheDocument();
+      });
+
+      it('keeps the settings behind one button that says what is set', async () => {
+        serve({
+          status: { ...at08(), autoCheckout: { at: '2026-10-20T14:00:00.000Z', time: '16:00' } },
+        });
+        await renderApp('/attendance');
+        const button = await screen.findByRole('button', { name: /Reminder and check-out/ });
+        expect(button).toHaveTextContent('Checks out at 16:00');
+        expect(screen.queryByLabelText('Remind me')).toBeNull();
+        const dialog = await openEndOfDay();
+        expect(dialog).toHaveTextContent('Your 8 hours are done at 16:00.');
+        const user = userEvent.setup();
+        await user.click(within(dialog).getByRole('button', { name: 'Remind me at 16:00' }));
+        await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(screen.getByRole('button', { name: /Reminder and check-out/ })).toHaveTextContent(
+          'Reminder at 16:00 · Checks out at 16:00',
+        );
+      });
+
+      it('reminds 10 minutes or a custom number of minutes before, and keeps the choice', async () => {
+        serve({ status: at08() });
+        await renderApp('/attendance');
+        await openEndOfDay();
+        const user = userEvent.setup();
+        const when = await screen.findByLabelText('Remind me');
+        await user.selectOptions(when, '10 minutes before');
+        await user.click(screen.getByRole('button', { name: 'Remind me at 15:50' }));
+        expect(screen.getByText('Reminder set for 15:50')).toBeInTheDocument();
+        expect(screen.getByText(/10 minutes before your 8 hours end at 16:00/)).toBeInTheDocument();
+        expect(JSON.parse(stored()!)).toMatchObject({ at: '2026-10-20T13:50:00.000Z', lead: 10 });
+        await user.click(screen.getByRole('button', { name: 'Cancel reminder' }));
+        // the last choice stays
+        expect(screen.getByLabelText('Remind me')).toHaveValue('10');
+
+        await user.selectOptions(screen.getByLabelText('Remind me'), 'Custom…');
+        const minutes = screen.getByLabelText('Minutes before');
+        await user.clear(minutes);
+        await user.type(minutes, '45');
+        await user.click(screen.getByRole('button', { name: 'Remind me at 15:15' }));
+        expect(JSON.parse(stored()!)).toMatchObject({ at: '2026-10-20T13:15:00.000Z', lead: 45 });
+      });
+
+      it('refuses a custom lead out of range or one whose time has passed', async () => {
+        vi.setSystemTime(new Date('2026-10-20T13:40:00.000Z')); // 15:40 on the workspace clock
+        serve({ status: at08() });
+        await renderApp('/attendance');
+        await openEndOfDay();
+        const user = userEvent.setup();
+        await user.selectOptions(await screen.findByLabelText('Remind me'), 'Custom…');
+        const minutes = screen.getByLabelText('Minutes before');
+        await user.clear(minutes);
+        await user.type(minutes, '500');
+        expect(screen.getByText('Enter 1 to 240 minutes.')).toBeInTheDocument();
+        await user.clear(minutes);
+        await user.type(minutes, '30');
+        expect(screen.getByRole('button', { name: 'Remind me at 15:30' })).toBeDisabled();
+        expect(screen.getByText(/That time has passed already/)).toBeInTheDocument();
+        await user.selectOptions(screen.getByLabelText('Remind me'), '10 minutes before');
+        expect(screen.getByRole('button', { name: 'Remind me at 15:50' })).toBeEnabled();
+      });
+
+      it('turns the auto check-out on at the 8-hour moment and shows that it is on', async () => {
+        serve({ status: at08() });
+        const sent: unknown[] = [];
+        let on = false;
+        const current = (): AttendanceStatus => ({
+          ...at08(),
+          autoCheckout: on ? { at: '2026-10-20T14:00:00.000Z', time: '16:00' } : null,
+        });
+        server.use(
+          http.get(`${API}/attendance/status`, () => HttpResponse.json(current())),
+          http.put(`${API}/attendance/auto-checkout`, async ({ request: r }) => {
+            const body = (await r.json()) as { enabled: boolean };
+            sent.push(body);
+            on = body.enabled;
+            return HttpResponse.json(current());
+          }),
+        );
+        await renderApp('/attendance');
+        await openEndOfDay();
+        const user = userEvent.setup();
+        const toggle = await screen.findByRole('switch', {
+          name: /Check out automatically at 16:00/,
+        });
+        expect(toggle).toHaveAttribute('aria-checked', 'false');
+        await user.click(toggle);
+        expect(sent).toEqual([{ enabled: true }]);
+        const onNow = await screen.findByRole('switch', { checked: true });
+        expect(onNow).toHaveAccessibleDescription(/ends at 16:00 by itself/);
+        await user.click(onNow);
+        expect(sent).toEqual([{ enabled: true }, { enabled: false }]);
+        expect(await screen.findByRole('switch', { checked: false })).toBeInTheDocument();
+      });
+
+      it('explains a refused auto check-out', async () => {
+        serve({ status: at08() });
+        server.use(
+          http.put(`${API}/attendance/auto-checkout`, () =>
+            errorResponse('CONFLICT', 409, { params: { field: 'open' } }),
+          ),
+        );
+        await renderApp('/attendance');
+        await openEndOfDay();
+        await userEvent
+          .setup()
+          .click(await screen.findByRole('switch', { name: /Check out automatically/ }));
+        expect(await screen.findByRole('alert')).toBeInTheDocument();
+      });
+
+      it('stops counting at the auto check-out moment', async () => {
+        vi.setSystemTime(new Date('2026-10-20T15:30:00.000Z'));
+        serve({
+          status: { ...at08(), autoCheckout: { at: '2026-10-20T14:00:00.000Z', time: '16:00' } },
+        });
+        await renderApp('/attendance');
+        expect(await screen.findByText('Recorded today: 8 h 0 min')).toBeInTheDocument();
+      });
+
+      it('asks for notifications from the click and says when they will come', async () => {
+        const requestPermission = vi.fn(async () => {
+          Notifications.permission = 'granted';
+          return 'granted';
+        });
+        const Notifications = Object.assign(vi.fn(), {
+          permission: 'default',
+          requestPermission,
+        });
+        vi.stubGlobal('Notification', Notifications);
+        try {
+          serve({ status: at08() });
+          await renderApp('/attendance');
+          await openEndOfDay();
+          await userEvent
+            .setup()
+            .click(await screen.findByRole('button', { name: 'Remind me at 16:00' }));
+          expect(requestPermission).toHaveBeenCalledOnce();
+          expect(await screen.findByText(/You will get a notification/)).toBeInTheDocument();
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      });
+
+      it.each([
+        [
+          'on a day off',
+          () => ({ ...at08(), today: '2026-10-24', open: openRecord({ date: '2026-10-24' }) }),
+          'Check out',
+        ],
+        ['when not checked in', () => status({ today: '2026-10-20' }), 'Check in'],
+        ['once the 8 hours are reached', () => ({ ...at08(), minutes: 480 }), 'Check out'],
+      ])('is not offered %s', async (_, data, clock) => {
+        serve({ status: data() });
+        await renderApp('/attendance');
+        await screen.findByRole('button', { name: clock });
+        expect(screen.queryByRole('button', { name: /Reminder and check-out/ })).toBeNull();
+      });
+
+      it('drops the reminder once the record is checked out', async () => {
+        window.localStorage.setItem(
+          REMINDER_STORAGE_KEY,
+          JSON.stringify({ recordId: uuid(109), at: '2026-10-20T14:00:00.000Z', time: '16:00' }),
+        );
+        reloadReminderState();
+        serve({ status: status({ today: '2026-10-20' }) });
+        await renderApp('/attendance');
+        await screen.findByRole('button', { name: 'Check in' });
+        await waitFor(() => expect(stored()).toBeNull());
+      });
+    });
+
+    it('goes off on any page with a message that stays, and a system notification when allowed', async () => {
+      const shown = vi.fn();
+      vi.stubGlobal('Notification', Object.assign(shown, { permission: 'granted' }));
+      try {
+        window.localStorage.setItem(
+          REMINDER_STORAGE_KEY,
+          JSON.stringify({
+            recordId: uuid(109),
+            at: new Date(Date.now() + 300).toISOString(),
+            time: '16:00',
+          }),
+        );
+        reloadReminderState();
+        await renderApp('/notifications');
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Your 8 hours are done');
+        expect(alert).toHaveTextContent('Your 8 hours end at 16:00.');
+        expect(shown).toHaveBeenCalledWith('Your 8 hours are done', {
+          body: 'Your 8 hours end at 16:00.',
+          tag: 'intime-workday-reminder',
+        });
+        expect(stored()).toBeNull();
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Dismiss reminder' }));
+        await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('drops a reminder found long after its time instead of going off late', async () => {
+      window.localStorage.setItem(
+        REMINDER_STORAGE_KEY,
+        JSON.stringify({
+          recordId: uuid(109),
+          at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+          time: '16:00',
+        }),
+      );
+      reloadReminderState();
+      await renderApp('/notifications');
+      await waitFor(() => expect(stored()).toBeNull());
+      expect(screen.queryByText('Your 8 hours are done')).toBeNull();
+    });
+  });
+
+  it('offers "Add a period" next to the records heading only to people who may correct', async () => {
+    serve();
+    await renderApp('/attendance'); // an employee by default
+    await screen.findByRole('heading', { name: "Today's records" });
+    expect(screen.queryByRole('button', { name: 'Add a period' })).toBeNull();
+  });
+
+  it('puts "Add a period" in the records heading and opens the form right under it', async () => {
+    as('manager');
+    serve({ status: status({ records: [record(1)], minutes: 510 }) });
+    await renderApp('/attendance');
+    const section = (await screen.findByRole('heading', { name: "Today's records" })).closest(
+      'section',
+    )!;
+    const user = userEvent.setup();
+    await user.click(within(section).getByRole('button', { name: 'Add a period' }));
+    const form = within(section).getByRole('form', { name: 'Add a period' });
+    // the form comes before the list, so it opens where the button was
+    const list = within(section).getByRole('list', { name: "Today's records" });
+    expect(form.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(section).queryByRole('button', { name: 'Add a period' })).toBeNull();
+  });
+
   it('says so when nothing is recorded and shows a connection problem', async () => {
     serve();
     await renderApp('/attendance');
@@ -275,6 +635,9 @@ describe('the clock', () => {
 
 // ---------------------------------------------------------------------------------------------------
 describe('typing in a period', () => {
+  // only people who may correct attendance type in periods (ADR 0009); a manager here
+  beforeEach(() => as('manager'));
+
   async function open() {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add a period' }));
@@ -446,16 +809,93 @@ describe('changing and deleting records', () => {
 
 // ---------------------------------------------------------------------------------------------------
 describe('history', () => {
-  it('lists only your own records for the chosen period, with the total', async () => {
+  it('asks for your own days of the period ten at a time and sums up the period', async () => {
     const calls = serve({
       records: [record(1), record(2, { date: '2026-10-19', minutes: 60, endTime: '10:00' })],
     });
     await renderApp('/attendance?tab=history');
-    expect(await screen.findByText('Total: 9 h 30 min')).toBeInTheDocument();
-    const query = calls.records.at(-1)!.searchParams;
+    const summary = await screen.findByRole('region', { name: 'Period summary' });
+    expect(within(summary).getByText('Recorded').nextSibling).toHaveTextContent('9 h 30 min');
+    expect(within(summary).getByText('Days').nextSibling).toHaveTextContent('2');
+    expect(within(summary).getByText('Average day').nextSibling).toHaveTextContent('4 h 45 min');
+    const query = calls.days.at(-1)!.searchParams;
     expect(query.get('employeeId')).toBe(ME);
-    expect(query.get('to')).toBe(query.get('from') && query.get('to')); // both present
     expect(query.get('from')! < query.get('to')!).toBe(true);
+    expect(query.get('skip')).toBe('0');
+    expect(query.get('take')).toBe('10');
+    expect(query.get('sort')).toBe('newest');
+    expect(screen.getByText('All 2 days shown')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more days' })).not.toBeInTheDocument();
+  });
+
+  it('loads the next ten days on request, shows that it is loading and says when all are shown', async () => {
+    let release!: () => void;
+    const daysDelay = new Promise<void>((done) => (release = done));
+    // 23 weekdays and weekends back from 23 October, one record each
+    const records = Array.from({ length: 23 }, (_, i) =>
+      record(i + 10, {
+        id: uuid(300 + i),
+        date: `2026-10-${String(23 - i).padStart(2, '0')}`,
+      }),
+    );
+    const calls = serve({ records, daysDelay });
+    await renderApp('/attendance?tab=history');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Your records' });
+    expect(within(list).getAllByRole('article')).toHaveLength(10);
+    expect(screen.getByText('10 of 23 days shown')).toBeInTheDocument();
+    // the summary covers the whole period, not only the loaded days
+    expect(screen.getByRole('region', { name: 'Period summary' })).toHaveTextContent('23');
+
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    expect(await screen.findByText('Loading more days…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load more days' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(20));
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('10');
+    expect(screen.queryByText('Loading more days…')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(23));
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('20');
+    expect(screen.getByText('All 23 days shown')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more days' })).not.toBeInTheDocument();
+  });
+
+  it('loads the next page by itself when the end of the list scrolls into view', async () => {
+    const observers: { cb: IntersectionObserverCallback; node?: Element }[] = [];
+    class FakeObserver {
+      entry: { cb: IntersectionObserverCallback; node?: Element };
+      constructor(cb: IntersectionObserverCallback) {
+        this.entry = { cb };
+        observers.push(this.entry);
+      }
+      observe(node: Element) {
+        this.entry.node = node;
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    try {
+      const records = Array.from({ length: 12 }, (_, i) =>
+        record(i + 10, { id: uuid(300 + i), date: `2026-10-${String(23 - i).padStart(2, '0')}` }),
+      );
+      const calls = serve({ records });
+      await renderApp('/attendance?tab=history');
+      const list = await screen.findByRole('list', { name: 'Your records' });
+      await waitFor(() => expect(observers.some((o) => o.node)).toBe(true));
+      const watching = observers.filter((o) => o.node).at(-1)!;
+      act(() =>
+        watching.cb(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        ),
+      );
+      await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(12));
+      expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('10');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('groups a split day into one card with its total, an 8-hour line and the status in words', async () => {
@@ -486,10 +926,28 @@ describe('history', () => {
     expect(days[2]).toHaveTextContent('Overtime');
     expect(days[2]).toHaveTextContent('2 h 0 min over');
     const summary = screen.getByRole('list', { name: 'Days by status' });
-    expect(summary).toHaveTextContent('Complete1');
-    expect(summary).toHaveTextContent('Short1');
-    expect(summary).toHaveTextContent('Overtime1');
+    expect(summary).toHaveTextContent('1Complete');
+    expect(summary).toHaveTextContent('1Short');
+    expect(summary).toHaveTextContent('1Overtime');
     expect(summary).not.toHaveTextContent('Almost there');
+  });
+
+  it('gives every status its own colour, and the summary tiles a filled icon circle in it', async () => {
+    const fills = Object.values(LEVEL_STYLE).map((style) => style.fill);
+    expect(new Set(fills).size).toBe(fills.length);
+    serve({
+      records: [
+        record(1, { date: '2026-10-21', minutes: 480 }),
+        record(2, { date: '2026-10-20', minutes: 600, endTime: '19:00' }),
+      ],
+    });
+    await renderApp('/attendance?tab=history');
+    const tiles = within(await screen.findByRole('list', { name: 'Days by status' })).getAllByRole(
+      'listitem',
+    );
+    const circle = (tile: HTMLElement) => tile.querySelector('[aria-hidden="true"]');
+    expect(circle(tiles[0]!)).toHaveClass('bg-success', 'text-success-foreground');
+    expect(circle(tiles[1]!)).toHaveClass('bg-overtime', 'text-overtime-foreground');
   });
 
   it('treats a weekend as a day off: recorded time there is extra, never short', async () => {
@@ -502,8 +960,8 @@ describe('history', () => {
     expect(day).not.toHaveTextContent('Short');
   });
 
-  it('sorts the days by hours, date or what needs attention', async () => {
-    serve({
+  it('sorts the days by hours, date or what needs attention, on the server', async () => {
+    const calls = serve({
       records: [
         record(1, { date: '2026-10-21', minutes: 480 }),
         record(2, { date: '2026-10-20', minutes: 200 }),
@@ -515,14 +973,17 @@ describe('history', () => {
     const list = await screen.findByRole('list', { name: 'Your records' });
     const firstDay = () => within(list).getAllByRole('article')[0]!;
     expect(firstDay()).toHaveTextContent('8 h 0 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Fewest hours');
-    expect(firstDay()).toHaveTextContent('3 h 20 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Most hours');
-    expect(firstDay()).toHaveTextContent('10 h 0 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Oldest first');
-    expect(firstDay()).toHaveTextContent('10 h 0 min');
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'Needs attention first');
-    expect(firstDay()).toHaveTextContent('Short');
+    const sorted = async (option: string, first: string) => {
+      await user.selectOptions(screen.getByLabelText('Sort by'), option);
+      await waitFor(() => expect(firstDay()).toHaveTextContent(first));
+    };
+    await sorted('Fewest hours', '3 h 20 min');
+    expect(calls.days.at(-1)!.searchParams.get('sort')).toBe('fewest');
+    await sorted('Most hours', '10 h 0 min');
+    await sorted('Oldest first', '10 h 0 min');
+    expect(calls.days.at(-1)!.searchParams.get('sort')).toBe('oldest');
+    await sorted('Needs attention first', 'Short');
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('0');
   });
 
   it('refuses an invalid period without asking the server', async () => {
@@ -530,12 +991,26 @@ describe('history', () => {
     await renderApp('/attendance?tab=history');
     const user = userEvent.setup();
     await screen.findByText('No records in this period.');
-    const before = calls.records.length;
+    const before = calls.days.length;
     const to = screen.getByLabelText('To');
     await user.clear(to);
     await user.type(to, '2000-01-01');
     expect(await screen.findByText('Choose a valid period.')).toBeInTheDocument();
-    expect(calls.records.length).toBe(before);
+    expect(calls.days.length).toBe(before);
+  });
+
+  it('shows the error of a page that fails to load and keeps the days already shown', async () => {
+    const records = Array.from({ length: 12 }, (_, i) =>
+      record(i + 10, { id: uuid(300 + i), date: `2026-10-${String(23 - i).padStart(2, '0')}` }),
+    );
+    serve({ records });
+    await renderApp('/attendance?tab=history');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Your records' });
+    server.use(http.get(`${API}/attendance/days`, () => errorResponse('INTERNAL_ERROR', 500)));
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(within(list).getAllByRole('article')).toHaveLength(10);
   });
 
   it('explains a missing employee record', async () => {
@@ -562,11 +1037,57 @@ describe('team', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent('Person1 Test');
-    expect(rows[0]).toHaveTextContent('Since 08:30 (Remote)');
+    expect(rows[0]).toHaveTextContent('Remote · since 08:30');
     expect(rows[0]).toHaveTextContent('Working');
+    expect(within(rows[0]!).getByText('Working')).toHaveClass('bg-info', 'text-info-foreground');
+    expect(within(rows[2]!).getByText('On leave')).not.toHaveClass('bg-info');
     expect(rows[1]).toHaveTextContent('8 h 0 min');
     expect(rows[2]).toHaveTextContent('On leave');
     expect(rows[3]).toHaveTextContent('Not recorded');
+  });
+
+  it('counts everybody per state and loads the cards ten at a time', async () => {
+    as('manager');
+    const calls = serve({
+      presence: Array.from({ length: 12 }, (_, i) =>
+        presenceItem(i + 1, i < 3 ? { state: 'working', since: '08:00', mode: 'office' } : {}),
+      ),
+    });
+    await renderApp('/attendance?tab=team');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Today' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    const counts = screen.getByRole('list', { name: 'People by state' });
+    expect(counts).toHaveTextContent('3Working');
+    expect(counts).toHaveTextContent('9Not recorded');
+    expect(screen.getByText('10 of 12 people shown')).toBeInTheDocument();
+    expect(calls.people.at(-1)!.searchParams.get('take')).toBe('10');
+    await user.click(screen.getByRole('button', { name: 'Load more people' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(12));
+    expect(calls.people.at(-1)!.searchParams.get('skip')).toBe('10');
+    expect(screen.getByText('All 12 people shown')).toBeInTheDocument();
+  });
+
+  it('shows the hours large on a recorded card, the share of the 8 hours and what is left or over in words', async () => {
+    as('manager');
+    serve({
+      presence: [
+        presenceItem(1, { state: 'done', minutes: 300, mode: 'remote' }),
+        presenceItem(2, { state: 'done', minutes: 540, mode: 'office' }),
+        presenceItem(3, { state: 'leave' }),
+      ],
+    });
+    await renderApp('/attendance?tab=team');
+    const list = await screen.findByRole('list', { name: 'Today' });
+    const [short, over, leave] = within(list).getAllByRole('listitem');
+    expect(short).toHaveTextContent('5 h 0 min of 8 h 0 min');
+    expect(short).toHaveTextContent('63 %');
+    expect(short).toHaveTextContent('Short');
+    expect(short).toHaveTextContent('Remote');
+    expect(over).toHaveTextContent('113 %');
+    expect(over).toHaveTextContent('Overtime');
+    expect(leave).toHaveTextContent('On leave today');
+    expect(within(leave!).queryByTestId('target-bar')).toBeNull();
   });
 
   it('sorts who is in today by name or hours, and shows the 8-hour line for recorded days', async () => {
@@ -612,7 +1133,34 @@ describe('team', () => {
     expect(first()).toHaveAccessibleName(/^Dan Zlatev/);
     const sorts = screen.getAllByLabelText('Sort by');
     await user.selectOptions(sorts.at(-1)!, 'Name (A–Z)');
-    expect(first()).toHaveAccessibleName(/^Maria Ivanova/);
+    await waitFor(() => expect(first()).toHaveAccessibleName(/^Maria Ivanova/));
+  });
+
+  it('pages the team days ten at a time over everybody in scope', async () => {
+    as('manager');
+    const records = Array.from({ length: 14 }, (_, i) =>
+      record(i + 10, {
+        id: uuid(300 + i),
+        date: `2026-10-${String(20 - (i % 7)).padStart(2, '0')}`,
+        employee:
+          i < 7
+            ? { id: OTHER, firstName: 'Dan', lastName: 'Zlatev' }
+            : { id: ME, firstName: 'Maria', lastName: 'Ivanova' },
+      }),
+    );
+    const calls = serve({ records });
+    await renderApp('/attendance?tab=team');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Records' });
+    expect(within(list).getAllByRole('article')).toHaveLength(10);
+    const query = calls.days.at(-1)!.searchParams;
+    expect(query.get('employeeId')).toBeNull();
+    expect(query.get('take')).toBe('10');
+    expect(screen.getByText('10 of 14 days shown')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Load more days' }));
+    await waitFor(() => expect(within(list).getAllByRole('article')).toHaveLength(14));
+    expect(calls.days.at(-1)!.searchParams.get('skip')).toBe('10');
+    expect(screen.getByText('All 14 days shown')).toBeInTheDocument();
   });
 
   it('lists the records of the people the server returns, with names', async () => {
@@ -622,6 +1170,28 @@ describe('team', () => {
     });
     await renderApp('/attendance?tab=team');
     expect(await screen.findByText('Dan Dimitrov')).toBeInTheDocument();
+  });
+
+  it('puts "Add a record for someone" next to the Records heading, the form right under it', async () => {
+    as('manager');
+    serve({ presence: [presenceItem(1)] });
+    await renderApp('/attendance?tab=team');
+    const heading = await screen.findByRole('heading', { name: 'Records' });
+    const user = userEvent.setup();
+    const button = screen.getByRole('button', { name: 'Add a record for someone' });
+    expect(heading.parentElement).toContainElement(button); // in the heading row
+    await user.click(button);
+    const form = screen.getByRole('form', { name: 'Add a period' });
+    // the form card follows the heading row, before the period fields and the list
+    expect(heading.parentElement!.nextElementSibling).toContainElement(form);
+    expect(screen.queryByRole('button', { name: 'Add a record for someone' })).toBeNull();
+  });
+
+  it('gives employees no way to add records for anybody', async () => {
+    serve();
+    await renderApp('/attendance');
+    await screen.findByRole('heading', { name: "Today's records" });
+    expect(screen.queryByRole('button', { name: 'Add a record for someone' })).toBeNull();
   });
 
   it('lets people who can correct add a record for somebody', async () => {
@@ -661,7 +1231,7 @@ describe('team', () => {
   it('shows an empty state and API errors', async () => {
     as('manager');
     serve();
-    server.use(http.get(`${API}/attendance/today`, () => errorResponse('FORBIDDEN', 403)));
+    server.use(http.get(`${API}/attendance/today/people`, () => errorResponse('FORBIDDEN', 403)));
     await renderApp('/attendance?tab=team');
     expect(await screen.findByText('You are not allowed to do this.')).toBeInTheDocument();
   });

@@ -555,14 +555,15 @@ describe('dashboard widgets with better views', () => {
     await renderApp('/');
     const tasks = await card('My tasks');
     expect(await within(tasks).findByText('3 open')).toBeInTheDocument();
-    expect(within(tasks).getByText('1 overdue')).toHaveClass('text-danger');
+    // the shared late mark (LateBadge): the text sits inside the solid danger pill
+    expect(within(tasks).getByText('1 overdue').parentElement).toHaveClass('bg-danger');
     expect(await within(tasks).findByText('In progress')).toBeInTheDocument();
     const titles = within(tasks)
       .getAllByRole('listitem')
       .map((li) => li.querySelector('p')?.textContent)
       .filter((text) => text && ['Later', 'Today', 'Late'].includes(text));
     expect(titles).toEqual(['Late', 'Today', 'Later']);
-    expect(within(tasks).getByText('1 day overdue')).toHaveClass('bg-danger');
+    expect(within(tasks).getByText('1 day overdue').parentElement).toHaveClass('bg-danger');
     expect(within(tasks).getByText('Due today')).toHaveClass('bg-warning');
   });
 

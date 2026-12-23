@@ -2,13 +2,13 @@ import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/com
 import { Reflector } from '@nestjs/core';
 import { TenantContext } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
-import { PermissionsService } from '../../modules/roles/permissions.service.js';
-import { AccessTokenService } from '../../modules/auth/access-token.service.js';
-import { ACCESS_COOKIE } from '../../modules/auth/cookies.js';
-import { SessionService } from '../../modules/auth/session.service.js';
-import { AppException } from '../errors/app-exception.js';
-import type { AuthenticatedRequest } from './auth.types.js';
-import { IS_PUBLIC } from './decorators.js';
+import { PermissionsService } from '../roles/permissions.service.js';
+import { AccessTokenService } from './access-token.service.js';
+import { ACCESS_COOKIE } from './cookies.js';
+import { SessionService } from './session.service.js';
+import { AppException } from '../../common/errors/app-exception.js';
+import type { AuthenticatedRequest } from '../../common/auth/auth.types.js';
+import { IS_PUBLIC } from '../../common/auth/decorators.js';
 
 /**
  * Global guard: every route requires a valid access token and a live session unless marked @Public().

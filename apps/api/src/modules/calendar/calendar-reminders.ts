@@ -8,7 +8,7 @@ import {
   type RecurrenceFreq,
   type RecurrenceRule,
 } from '@intime/contracts';
-import type { TenantTx } from '../../../infrastructure/tenancy/tenant-context.js';
+import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 
 /** Events looked at per workspace and run; what is left is picked up by the next run. */
 const BATCH = 500;

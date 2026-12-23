@@ -63,16 +63,35 @@
     "to": "To",
     "invalidRange": "Choose a valid period.",
     "empty": "No records in this period.",
-    "total": "Total: {{duration}}",
-    "list": "Your records"
+    "list": "Your records",
+    "loading": "Loading your days…",
+    "loadingMore": "Loading more days…",
+    "loadMore": "Load more days",
+    "shown": "{{shown}} of {{total}} days shown",
+    "allShown_one": "All {{count}} day shown",
+    "allShown_other": "All {{count}} days shown"
   },
   "team": {
     "today": "Today",
     "records": "Records",
     "empty": "Nobody to show.",
-    "since": "Since {{start}} ({{mode}})",
     "addTitle": "Add a record for someone",
-    "addHint": "Corrections are visible to the person and recorded in the audit log."
+    "addHint": "Corrections are visible to the person and recorded in the audit log.",
+    "loading": "Loading who is in today…",
+    "loadingMore": "Loading more people…",
+    "loadMore": "Load more people",
+    "shown": "{{shown}} of {{total}} people shown",
+    "allShown_one": "All {{count}} person shown",
+    "allShown_other": "All {{count}} people shown",
+    "counts": "People by state",
+    "sinceMode": "{{mode}} · since {{start}}",
+    "onLeaveToday": "On leave today",
+    "nothingYet": "Nothing recorded yet today",
+    "ofTarget": "of {{target}}",
+    "dayOff": "on a day off",
+    "percent": "{{percent}} %",
+    "finishedSoFar": "Finished records so far; the running one is added at check-out.",
+    "exactly": "Exactly on target"
   },
   "conflict": {
     "open": "There is already an open record. Check out first.",
@@ -107,7 +126,11 @@
     "status": "Working first"
   },
   "summary": {
-    "label": "Days by status"
+    "label": "Days by status",
+    "title": "Period summary",
+    "recorded": "Recorded",
+    "days": "Days",
+    "average": "Average day"
   },
   "day": {
     "records": "Records of the day"
@@ -118,5 +141,40 @@
     "breaks": "Breaks {{duration}}",
     "targetAt": "{{target}} reached at {{time}}",
     "targetBy": "{{target}} at {{time}} if you keep going"
+  },
+  "reminder": {
+    "set": "Remind me at {{time}}",
+    "armed": "Reminder set for {{time}}",
+    "hintSystem": "You will get a notification when your 8 hours are done, also with InTime in the background.",
+    "hintInApp": "InTime shows a message when your 8 hours are done, while it is open in a tab.",
+    "cancel": "Cancel reminder",
+    "title": "Your 8 hours are done",
+    "open": "Attendance",
+    "dismiss": "Dismiss reminder",
+    "when": "Remind me",
+    "atEnd": "At {{time}}, when the 8 hours are done",
+    "before_one": "{{count}} minute before",
+    "before_other": "{{count}} minutes before",
+    "custom": "Custom…",
+    "customMinutes": "Minutes before",
+    "customInvalid": "Enter 1 to {{max}} minutes.",
+    "passed": "That time has passed already: choose fewer minutes.",
+    "leadNote_one": "{{count}} minute before your 8 hours end at {{time}}.",
+    "leadNote_other": "{{count}} minutes before your 8 hours end at {{time}}.",
+    "titleSoon_one": "Your 8 hours are done in {{count}} minute",
+    "titleSoon_other": "Your 8 hours are done in {{count}} minutes",
+    "endsAt": "Your 8 hours end at {{time}}."
+  },
+  "endOfDay": {
+    "title": "End of the day",
+    "auto": "Check out automatically at {{time}}",
+    "autoHint": "Your record ends exactly when the 8 hours are done, also when InTime is closed.",
+    "autoOn": "Your record ends at {{time}} by itself. Check out earlier any time.",
+    "open": "Reminder and check-out",
+    "nothingSet": "Your 8 hours are done at {{time}}. Nothing set yet.",
+    "reminderAt": "Reminder at {{time}}",
+    "autoAt": "Checks out at {{time}}",
+    "subtitle": "Your 8 hours are done at {{time}}.",
+    "done": "Done"
   }
 }

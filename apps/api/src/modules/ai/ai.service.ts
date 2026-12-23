@@ -26,7 +26,7 @@ import type { Env } from '../../config/env.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
 import { credentialAad, decryptSecret, encryptSecret } from './ai-crypto.js';
 import { AiProviderClient, type ProviderMessage, type ProviderTool } from './ai-provider.client.js';
 import { AI_TOOL_DEFINITIONS, AiToolsService } from './ai-tools.service.js';

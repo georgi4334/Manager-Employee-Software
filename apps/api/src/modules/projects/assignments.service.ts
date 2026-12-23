@@ -13,7 +13,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
 import { ProjectAccess } from './project-access.service.js';
 import { ASSIGNMENT_SELECT, presentAssignments } from './projects.present.js';
-import { conflict, dateIn, dateOut, forbidden, invalid, notFound } from './projects.shared.js';
+import { conflict, forbidden, invalid, notFound } from '../../common/errors/app-errors.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
 import { ProjectsService } from './projects.service.js';
 
 /** Staffing of projects (docs/adr/0013-clients-and-projects.md): allocation is a plan, over-allocation a warning. */

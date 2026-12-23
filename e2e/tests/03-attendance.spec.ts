@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from '../support/auth';
-import { EMPLOYEE_EMAIL } from '../support/constants';
+import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
 
-test('an employee checks in and out and types in a forgotten period', async ({ page }) => {
+test('an employee checks in and out, but cannot type in or change periods', async ({ page }) => {
   await signIn(page, EMPLOYEE_EMAIL);
   await page.goto('/attendance');
   await expect(page.getByText('You are not checked in.')).toBeVisible();
@@ -14,7 +14,14 @@ test('an employee checks in and out and types in a forgotten period', async ({ p
   await page.getByRole('button', { name: 'Check out' }).click();
   await expect(page.getByText(/Recorded today:/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check in' })).toBeVisible();
+  // only people who may correct attendance type in or change periods (docs/adr/0009-attendance.md)
+  await expect(page.getByRole('button', { name: 'Add a period' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+});
 
+test('an administrator types in a forgotten period of their own', async ({ page }) => {
+  await signIn(page, ADMIN_EMAIL);
+  await page.goto('/attendance');
   const yesterday = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 10);
   await page.getByRole('button', { name: 'Add a period' }).click();
   const form = page.getByRole('form', { name: 'Add a period' });
@@ -24,11 +31,14 @@ test('an employee checks in and out and types in a forgotten period', async ({ p
   await form.getByRole('button', { name: 'Save' }).click();
   await page.goto('/attendance?tab=history');
   await expect(page.getByText('09:00 – 17:30')).toBeVisible();
-  await expect(page.getByText(/Total: \d+ h \d+ min/)).toBeVisible();
+  // the period summary adds the day up (docs/adr/0009-attendance.md)
+  const summary = page.getByRole('region', { name: 'Period summary' });
+  await expect(summary.getByText('Recorded', { exact: true })).toBeVisible();
+  await expect(summary).toContainText(/\d+ h/);
 });
 
 test('an overlapping period is refused with a clear message', async ({ page }) => {
-  await signIn(page, EMPLOYEE_EMAIL);
+  await signIn(page, ADMIN_EMAIL);
   await page.goto('/attendance');
   const yesterday = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 10);
   await page.getByRole('button', { name: 'Add a period' }).click();

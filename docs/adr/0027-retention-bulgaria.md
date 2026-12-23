@@ -48,8 +48,8 @@ outside InTime, which holds no payroll). The page says so.
 
 ### 4. The job
 
-- `RetentionRunner` runs from the same hourly sweep and external hook as the reminders (once a day is enough: it checks a day
-  boundary). For every workspace with an enabled policy it erases at most **25 due people per run** (the rest wait for the next
+- `RetentionRunner` runs from the same hourly sweep and external hook as the reminders, as the sweep job `erased`
+  (`RetentionSweep`, ADR 0017; once a day is enough: it checks a day boundary). For every workspace with an enabled policy it erases at most **25 due people per run** (the rest wait for the next
   run), each through the existing `ErasureService` (system connection, every statement scoped by tenant), then records
   `last_run_at` and the count.
 - The automatic erasure is audited as `privacy.erased` with no actor and `{ reason: 'retention' }`. It is idempotent: an already

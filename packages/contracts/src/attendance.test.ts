@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_ATTENDANCE_NOTE,
+  autoCheckoutAt,
+  autoCheckoutRequestSchema,
   checkInRequestSchema,
   checkOutRequestSchema,
   createRecordRequestSchema,
@@ -108,5 +110,31 @@ describe('record query', () => {
       recordQuerySchema.safeParse({ from: '2026-10-19', to: '2026-10-25', employeeId: 'x' })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('autoCheckoutAt', () => {
+  const start = new Date('2026-12-23T07:00:00Z');
+  it('is the moment the day reaches the target, counting finished records', () => {
+    expect(autoCheckoutAt(start, 0, 480)?.toISOString()).toBe('2026-12-23T15:00:00.000Z');
+    expect(autoCheckoutAt(start, 180, 480)?.toISOString()).toBe('2026-12-23T12:00:00.000Z');
+    expect(autoCheckoutAt(start, 479, 480)?.toISOString()).toBe('2026-12-23T07:01:00.000Z');
+  });
+  it('has no moment on a day off or once the target is reached', () => {
+    expect(autoCheckoutAt(start, 0, 0)).toBeNull();
+    expect(autoCheckoutAt(start, 480, 480)).toBeNull();
+    expect(autoCheckoutAt(start, 600, 480)).toBeNull();
+  });
+  it('never makes a record longer than 16 hours', () => {
+    expect(autoCheckoutAt(start, 0, 20 * 60)?.toISOString()).toBe('2026-12-23T23:00:00.000Z');
+  });
+});
+
+describe('autoCheckoutRequestSchema', () => {
+  it('takes a switch and nothing else', () => {
+    expect(autoCheckoutRequestSchema.parse({ enabled: true })).toEqual({ enabled: true });
+    expect(autoCheckoutRequestSchema.safeParse({}).success).toBe(false);
+    expect(autoCheckoutRequestSchema.safeParse({ enabled: 'yes' }).success).toBe(false);
+    expect(autoCheckoutRequestSchema.safeParse({ enabled: true, at: 'x' }).success).toBe(false);
   });
 });

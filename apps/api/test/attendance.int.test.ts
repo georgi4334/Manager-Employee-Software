@@ -2,12 +2,16 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   addDays,
   apiErrorBodySchema,
+  attendanceDayPageSchema,
   attendanceRecordListSchema,
   attendanceRecordSchema,
   attendanceStatusSchema,
+  attendanceTarget,
   employeeSchema,
+  presencePageSchema,
   presenceSchema,
   todayIn,
+  utcToZoned,
   zonedToUtc,
   type SystemRole,
 } from '@intime/contracts';
@@ -16,6 +20,7 @@ import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.
 import { TenantContext, type TenantTx } from '../src/infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../src/infrastructure/tenancy/tenant-db.service.js';
 import { OutboxWorker } from '../src/modules/notifications/delivery/outbox-worker.service.js';
+import { RemindersService } from '../src/modules/notifications/delivery/reminders.service.js';
 import { testDbUrls } from './db-urls.js';
 import { createTestApp, testEnv } from './helpers.js';
 import { httpWorkspaceHelpers, type Member, type Workspace } from './support/http-workspace.js';
@@ -270,7 +275,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
   // ---------------------------------------------------------------------------------------------
   describe('typing in a period', () => {
     it('records a day in the workspace time zone', async () => {
-      const person = await onboard(acme, 'entryx');
+      const person = await onboard(acme, 'entryx', 'manager');
       const res = await entry(
         person,
         day(ago(1), '09:00', '17:30', { note: 'Client site', mode: 'field' }),
@@ -293,7 +298,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('allows the last 7 days for yourself, not the 8th and not the future', async () => {
-      const person = await onboard(acme, 'entrywindow');
+      const person = await onboard(acme, 'entrywindow', 'manager');
       expect((await entry(person, day(ago(7)))).status).toBe(201);
       for (const [label, date] of [
         ['eighth day back', ago(8)],
@@ -307,7 +312,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('refuses overlaps but allows records that touch', async () => {
-      const person = await onboard(acme, 'entryoverlap');
+      const person = await onboard(acme, 'entryoverlap', 'manager');
       expect((await entry(person, day(ago(2), '09:00', '12:00'))).status).toBe(201);
       for (const [from, to] of [
         ['11:00', '13:00'],
@@ -326,7 +331,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('refuses an entry that overlaps an open record', async () => {
-      const person = await onboard(acme, 'entryopen');
+      const person = await onboard(acme, 'entryopen', 'manager');
       await insertRecord(person.employeeId, zonedToUtc(ago(3), '10:00', ZONE)!, null);
       const res = await entry(person, day(ago(3), '09:00', '11:00'));
       expect([res.status, errorBody(res).params]).toEqual([409, { field: 'overlap' }]);
@@ -343,13 +348,17 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       ['an unknown mode', day(ago(3), '09:00', '10:00', { mode: 'moon' })],
       ['a source (mass assignment)', day(ago(3), '09:00', '10:00', { source: 'correction' })],
     ])('rejects %s', async (_label, body) => {
-      const person = await onboard(acme, `entrybad${Math.random().toString(36).slice(2, 6)}`);
+      const person = await onboard(
+        acme,
+        `entrybad${Math.random().toString(36).slice(2, 6)}`,
+        'manager',
+      );
       const res = await entry(person, body);
       expect([res.status, errorBody(res).code]).toEqual([400, 'VALIDATION_FAILED']);
     });
 
     it('allows exactly 16 hours', async () => {
-      const person = await onboard(acme, 'entry16');
+      const person = await onboard(acme, 'entry16', 'manager');
       // a recent day of exactly 24 hours: on a clock-change day 00:00-16:00 is 15 or 17 real hours
       const plain = [3, 4, 5]
         .map(ago)
@@ -424,6 +433,43 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       }
     });
 
+    it('lets plain employees only check in and out: no typing in, changing or deleting their own', async () => {
+      const person = await onboard(acme, 'plainx');
+      await manage(acme, person.employeeId, mia.employeeId);
+      const typed = await entry(person, day(ago(1)));
+      expect([typed.status, errorBody(typed).code]).toEqual([403, 'FORBIDDEN']);
+      const viaId = await entry(person, { ...day(ago(1)), employeeId: person.employeeId });
+      expect(viaId.status).toBe(403);
+
+      // a record their manager typed in for them: visible, not changeable by them
+      const record = attendanceRecordSchema.parse(
+        (await entry(mia, { ...day(ago(2)), employeeId: person.employeeId })).body,
+      );
+      expect((await list(person, { from: ago(2), to: ago(2) })).items[0]?.canEdit).toBe(false);
+      const patch = await person.agent
+        .patch(`/api/v1/attendance/records/${record.id}`)
+        .send({ mode: 'remote' });
+      expect([patch.status, errorBody(patch).code]).toEqual([403, 'FORBIDDEN']);
+      expect((await person.agent.delete(`/api/v1/attendance/records/${record.id}`)).status).toBe(
+        403,
+      );
+
+      // the clock still works, and the open record cannot be edited either
+      const open = attendanceRecordSchema.parse((await checkIn(person)).body);
+      expect(open.canEdit).toBe(false);
+      expect(
+        (await person.agent.patch(`/api/v1/attendance/records/${open.id}`).send({ note: 'x' }))
+          .status,
+      ).toBe(403);
+      expect((await checkOut(person)).status).toBe(200);
+
+      // their manager still corrects it
+      expect(
+        (await mia.agent.patch(`/api/v1/attendance/records/${record.id}`).send({ mode: 'remote' }))
+          .status,
+      ).toBe(200);
+    });
+
     it('rejects unknown employees and employees of other workspaces', async () => {
       const foreign = await system.employee.findFirstOrThrow({
         where: { tenantId: globex.tenantId },
@@ -438,7 +484,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('changes and deletes records: owner within 7 days, correctors for their scope, audited without times', async () => {
-      const person = await onboard(acme, 'chgx');
+      const person = await onboard(acme, 'chgx', 'manager');
       await manage(acme, person.employeeId, mia.employeeId);
       const created = attendanceRecordSchema.parse((await entry(person, day(ago(2)))).body);
       const patch = (who: Member, id: string, body: object) =>
@@ -525,7 +571,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('closes open records only by checking out, but lets mode and note change', async () => {
-      const person = await onboard(acme, 'openedit');
+      const person = await onboard(acme, 'openedit', 'manager');
       const open = attendanceRecordSchema.parse((await checkIn(person)).body);
       const patch = (b: object) =>
         person.agent.patch(`/api/v1/attendance/records/${open.id}`).send(b);
@@ -537,7 +583,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('refuses edits that overlap, are empty, malformed or for unknown records', async () => {
-      const person = await onboard(acme, 'editbad');
+      const person = await onboard(acme, 'editbad', 'manager');
       await entry(person, day(ago(4), '09:00', '12:00'));
       const second = attendanceRecordSchema.parse(
         (await entry(person, day(ago(4), '13:00', '14:00'))).body,
@@ -637,6 +683,277 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
   });
 
   // ---------------------------------------------------------------------------------------------
+  describe('auto check-out', () => {
+    // the switch needs a working day with the target still ahead: some cases only run then
+    const workday = attendanceTarget(today) > 0;
+    const localNow = () => utcToZoned(new Date(), ZONE).time;
+    const setAuto = (who: Member, body: object) =>
+      who.agent.put('/api/v1/attendance/auto-checkout').send(body);
+    const statusOf = async (who: Member) =>
+      attendanceStatusSchema.parse((await who.agent.get('/api/v1/attendance/status')).body);
+    const stored = (id: string) =>
+      system.attendanceRecord.findUniqueOrThrow({
+        where: { id },
+        select: { checkOutAt: true, autoCheckoutAt: true },
+      });
+
+    it.runIf(workday)(
+      'closes the day at 8 hours, shown on the workspace clock, and can be turned off',
+      async () => {
+        const person = await onboard(acme, 'autoa');
+        const open = attendanceRecordSchema.parse((await checkIn(person)).body);
+        const res = await setAuto(person, { enabled: true });
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+        const status = attendanceStatusSchema.parse(res.body);
+        const at = new Date(Date.parse(open.checkInAt) + 480 * 60_000);
+        expect(status.autoCheckout).toEqual({
+          at: at.toISOString(),
+          time: utcToZoned(at, ZONE).time,
+        });
+        expect((await stored(open.id)).autoCheckoutAt?.toISOString()).toBe(at.toISOString());
+
+        const off = attendanceStatusSchema.parse((await setAuto(person, { enabled: false })).body);
+        expect(off.autoCheckout).toBeNull();
+        expect((await stored(open.id)).autoCheckoutAt).toBeNull();
+        expect((await checkOut(person)).status).toBe(200);
+      },
+    );
+
+    it.runIf(workday && localNow() >= '02:30')(
+      'counts the finished records of the day and moves when one is typed in',
+      async () => {
+        const person = await onboard(acme, 'autob');
+        await manage(acme, person.employeeId, mia.employeeId);
+        expect(
+          (await entry(mia, { ...day(today, '00:10', '01:10'), employeeId: person.employeeId }))
+            .status,
+        ).toBe(201);
+        const open = attendanceRecordSchema.parse((await checkIn(person)).body);
+        const set = attendanceStatusSchema.parse((await setAuto(person, { enabled: true })).body);
+        expect(set.autoCheckout?.at).toBe(
+          new Date(Date.parse(open.checkInAt) + 420 * 60_000).toISOString(),
+        );
+        // the manager types in one more hour of today: the moment comes an hour earlier
+        expect(
+          (await entry(mia, { ...day(today, '01:15', '02:15'), employeeId: person.employeeId }))
+            .status,
+        ).toBe(201);
+        expect((await statusOf(person)).autoCheckout?.at).toBe(
+          new Date(Date.parse(open.checkInAt) + 360 * 60_000).toISOString(),
+        );
+        expect((await checkOut(person)).status).toBe(200);
+      },
+    );
+
+    it('checks out at the exact moment, however late the next read comes, and lets you check in again', async () => {
+      const person = await onboard(acme, 'autoc');
+      const due = hoursAgo(2);
+      const row = await insertRecord(person.employeeId, hoursAgo(10), null, {
+        autoCheckoutAt: due,
+      });
+      const status = await statusOf(person);
+      expect(status.open).toBeNull();
+      expect(status.autoCheckout).toBeNull();
+      expect((await stored(row.id)).checkOutAt?.toISOString()).toBe(due.toISOString());
+      // the person is told once: the day and the time on the workspace clock, nothing else
+      await statusOf(person);
+      const notices = (await notesOf(person)).filter(
+        (n) => n.type === 'attendance.auto_checked_out',
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]!.params).toEqual({
+        date: todayIn(ZONE, hoursAgo(10)),
+        time: utcToZoned(due, ZONE).time,
+      });
+      // nothing waits for a manual check-out, and the next day starts normally
+      expect((await checkOut(person)).status).toBe(409);
+      expect((await checkIn(person)).status).toBe(201);
+      expect((await checkOut(person)).status).toBe(200);
+    });
+
+    it('is closed by the hourly sweep too, also when nobody looks', async () => {
+      const person = await onboard(acme, 'autod');
+      const due = hoursAgo(1);
+      const row = await insertRecord(person.employeeId, hoursAgo(9), null, { autoCheckoutAt: due });
+      const stats = await app.get(RemindersService).run();
+      expect(stats.autoCheckouts).toBeGreaterThanOrEqual(1);
+      expect((await stored(row.id)).checkOutAt?.toISOString()).toBe(due.toISOString());
+      // a second run closes nothing and tells nobody again
+      await app.get(RemindersService).run();
+      const notices = (await notesOf(person)).filter(
+        (n) => n.type === 'attendance.auto_checked_out',
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]!.params).toMatchObject({ time: utcToZoned(due, ZONE).time });
+    });
+
+    it('settles a due record of somebody else before lists and presence show it', async () => {
+      const due = hoursAgo(1);
+      const person = await onboard(acme, 'autok');
+      await manage(acme, person.employeeId, mia.employeeId);
+      const row = await insertRecord(person.employeeId, hoursAgo(5), null, { autoCheckoutAt: due });
+      const res = await mia.agent.get('/api/v1/attendance/today');
+      expect(res.status).toBe(200);
+      expect((await stored(row.id)).checkOutAt?.toISOString()).toBe(due.toISOString());
+    });
+
+    it('forgets the moment when you check out by hand first', async () => {
+      const person = await onboard(acme, 'autoe');
+      const row = await insertRecord(person.employeeId, new Date(Date.now() - 60_000), null, {
+        autoCheckoutAt: new Date(Date.now() + 3_600_000),
+      });
+      expect((await checkOut(person)).status).toBe(200);
+      const after = await stored(row.id);
+      expect(after.autoCheckoutAt).toBeNull();
+      expect(after.checkOutAt).not.toBeNull();
+      expect((await notesOf(person)).some((n) => n.type === 'attendance.auto_checked_out')).toBe(
+        false,
+      );
+    });
+
+    it('refuses without an open record, with a bad body, or once the target is reached', async () => {
+      const person = await onboard(acme, 'autof');
+      const none = await setAuto(person, { enabled: true });
+      expect(none.status).toBe(409);
+      expect(errorBody(none).params).toEqual({ field: 'open' });
+      expect((await setAuto(person, {})).status).toBe(400);
+      expect((await setAuto(person, { enabled: true, at: 'x' })).status).toBe(400);
+      // somebody of another workspace has no record here either
+      const outsider = await onboard(globex, 'autog');
+      expect((await setAuto(outsider, { enabled: true })).status).toBe(409);
+
+      // an open record from an earlier day never checks out by itself
+      const old = await insertRecord(person.employeeId, hoursAgo(30), null);
+      const res = await setAuto(person, { enabled: true });
+      expect(res.status).toBe(400);
+      expect(errorBody(res).details?.[0]).toMatchObject({ path: 'enabled', code: 'not_today' });
+      await system.attendanceRecord.delete({ where: { id: old.id } });
+    });
+
+    it.runIf(!workday)('has nothing to check out at on a day off', async () => {
+      const person = await onboard(acme, 'autoh');
+      expect((await checkIn(person)).status).toBe(201);
+      const res = await setAuto(person, { enabled: true });
+      expect(res.status).toBe(400);
+      expect(errorBody(res).details?.[0]).toMatchObject({ code: 'day_off' });
+    });
+
+    it.runIf(workday && localNow() >= '09:30')(
+      'has nothing to wait for once 8 hours are recorded',
+      async () => {
+        const person = await onboard(acme, 'autoi');
+        await manage(acme, person.employeeId, mia.employeeId);
+        expect(
+          (await entry(mia, { ...day(today, '00:30', '08:30'), employeeId: person.employeeId }))
+            .status,
+        ).toBe(201);
+        expect((await checkIn(person)).status).toBe(201);
+        const res = await setAuto(person, { enabled: true });
+        expect(res.status).toBe(400);
+        expect(errorBody(res).details?.[0]).toMatchObject({ code: 'target_reached' });
+      },
+    );
+
+    it('is refused by the database outside the record (before the check-in or past 16 hours)', async () => {
+      const person = await onboard(acme, 'autoj');
+      await expect(
+        insertRecord(person.employeeId, hoursAgo(2), null, { autoCheckoutAt: hoursAgo(3) }),
+      ).rejects.toThrow();
+      await expect(
+        insertRecord(person.employeeId, hoursAgo(2), null, {
+          autoCheckoutAt: new Date(Date.now() + 15 * 3_600_000),
+        }),
+      ).rejects.toThrow();
+    });
+  });
+
+  // ---------------------------------------------------------------------------------------------
+  describe('days, a page at a time', () => {
+    const days = async (who: Member, query: object) => {
+      const res = await who.agent.get('/api/v1/attendance/days').query(query);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return attendanceDayPageSchema.parse(res.body);
+    };
+    // a person of their own, typed in by HR: five days, the middle one split in two records
+    let person: Member & { employeeId: string };
+    const span = { from: ago(60), to: ago(56) };
+    beforeAll(async () => {
+      person = await onboard(acme, 'daysx');
+      await manage(acme, person.employeeId, mia.employeeId);
+      const starts = ['08:00', '12:00', '09:00', '11:00', '10:00']; // each until 18:00
+      for (const [i, start] of starts.entries()) {
+        const date = ago(60 - i);
+        if (i === 2) {
+          for (const [from, to] of [
+            ['08:00', '12:00'],
+            ['12:30', '16:30'],
+          ] as const) {
+            const res = await entry(hr, { ...day(date, from, to), employeeId: person.employeeId });
+            expect(res.status).toBe(201);
+          }
+          continue;
+        }
+        const res = await entry(hr, {
+          ...day(date, start, '18:00'),
+          employeeId: person.employeeId,
+        });
+        expect(res.status).toBe(201);
+      }
+    });
+
+    it('groups a split day into one, and pages by skip and take', async () => {
+      const first = await days(person, { ...span, take: 2 });
+      expect(first.total).toBe(5);
+      expect(first.items.map((d) => d.date)).toEqual([ago(56), ago(57)]); // newest first
+      const split = await days(person, { ...span, skip: 2, take: 1 });
+      expect(split.items[0]).toMatchObject({ date: ago(58), minutes: 480 });
+      expect(split.items[0]?.records).toHaveLength(2);
+      const last = await days(person, { ...span, skip: 4, take: 10 });
+      expect(last.items.map((d) => d.date)).toEqual([ago(60)]);
+      expect((await days(person, { ...span, skip: 5 })).items).toEqual([]);
+    });
+
+    it('sorts over the whole period, not inside a page', async () => {
+      const most = await days(person, { ...span, sort: 'most', take: 1 });
+      expect(most.items[0]?.date).toBe(ago(60)); // 08:00-18:00, the longest day
+      const fewest = await days(person, { ...span, sort: 'fewest', take: 1 });
+      expect(fewest.items[0]?.date).toBe(ago(59)); // 12:00-18:00
+    });
+
+    it('sums the whole period in the summary, whatever page is asked for', async () => {
+      const page = await days(person, { ...span, skip: 4, take: 1 });
+      // 600 + 360 + 480 + 420 + 480 minutes
+      expect(page.summary.minutes).toBe(2340);
+      expect(page.summary.days).toBe(5);
+      const counted = Object.values(page.summary.levels).reduce((a, b) => a + b, 0);
+      expect(counted).toBe(5);
+    });
+
+    it('keeps to the scope: a manager sees the report, a colleague nothing', async () => {
+      expect((await days(mia, { ...span, employeeId: person.employeeId })).total).toBe(5);
+      const colleague = await days(gus, { ...span, employeeId: person.employeeId });
+      expect(colleague).toMatchObject({ items: [], total: 0 });
+      expect(colleague.summary.minutes).toBe(0);
+      const isolated = await days(globex.admin, { ...span, employeeId: person.employeeId });
+      expect(isolated.total).toBe(0);
+    });
+
+    it('refuses a bad page or period', async () => {
+      for (const query of [
+        { ...span, take: 51 },
+        { ...span, skip: -1 },
+        { ...span, sort: 'random' },
+        { from: ago(200), to: ago(0) },
+      ]) {
+        const res = await person.agent.get('/api/v1/attendance/days').query(query);
+        expect([res.status, errorBody(res).code], JSON.stringify(query)).toEqual([
+          400,
+          'VALIDATION_FAILED',
+        ]);
+      }
+    });
+  });
+
   describe('presence today', () => {
     it('shows working, done, on leave and not recorded, inside the scope', async () => {
       // A finished record that lies inside today even just after midnight (workspace time): at most an hour,
@@ -710,13 +1027,66 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       expect(res.items.find((i) => i.employee.firstName === 'presboth')?.state).toBe('working');
       expect(res.items.some((i) => i.employee.firstName === 'presgone')).toBe(false);
     });
+
+    describe('a page at a time', () => {
+      const page = async (who: Member, query: object) => {
+        const res = await who.agent.get('/api/v1/attendance/today/people').query(query);
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+        return presencePageSchema.parse(res.body);
+      };
+
+      it('sorts everybody in scope on the server and hands out the cards in pages, with counts per state', async () => {
+        const whole = presenceSchema.parse((await hr.agent.get('/api/v1/attendance/today')).body);
+        const first = await page(hr, { sort: 'name', take: 3 });
+        expect(first.total).toBe(whole.items.length);
+        expect(first.items).toHaveLength(Math.min(3, whole.items.length));
+        const next = await page(hr, { sort: 'name', skip: 3, take: 3 });
+        const names = [...first.items, ...next.items].map(
+          (i) => `${i.employee.lastName} ${i.employee.firstName}`,
+        );
+        expect(new Set(names).size).toBe(names.length); // no person twice across pages
+        const counts = { working: 0, done: 0, leave: 0, none: 0 };
+        for (const item of whole.items) counts[item.state] += 1;
+        expect(first.counts).toEqual(counts);
+        expect(next.counts).toEqual(counts); // over everybody, not the page
+        // default sort puts people at work first
+        const byStatus = await page(hr, {});
+        expect(byStatus.take).toBe(10);
+        if (counts.working > 0) expect(byStatus.items[0]?.state).toBe('working');
+        const end = await page(hr, { skip: whole.items.length, take: 10 });
+        expect(end.items).toEqual([]);
+      });
+
+      it('keeps the scope: a manager sees their people, an employee only themselves, another workspace nobody of ours', async () => {
+        const mine = await page(mia, { take: 50 });
+        expect(mine.items.some((i) => i.employee.firstName === 'gus')).toBe(false);
+        const own = await page(gus, {});
+        expect(own.items.map((i) => i.employee.firstName)).toEqual(['gus']);
+        expect(own.total).toBe(1);
+        const other = await page(globex.admin, { take: 50 });
+        expect(other.items.some((i) => i.employee.firstName === 'gus')).toBe(false);
+      });
+
+      it('refuses bad paging', async () => {
+        for (const query of [
+          { take: 0 },
+          { take: 51 },
+          { skip: -1 },
+          { sort: 'age' },
+          { page: 2 },
+        ]) {
+          const res = await hr.agent.get('/api/v1/attendance/today/people').query(query);
+          expect(res.status, JSON.stringify(query)).toBe(400);
+        }
+      });
+    });
   });
 
   // ---------------------------------------------------------------------------------------------
   describe('tenant isolation and database rules', () => {
     it('keeps another workspace away from records, in lists and in every write', async () => {
       const record = attendanceRecordSchema.parse(
-        (await entry(dan, day(ago(2), '10:00', '11:00'))).body,
+        (await entry(mia, day(ago(2), '10:00', '11:00'))).body,
       );
       const g = globex.admin;
       for (const res of await Promise.all([

@@ -1,6 +1,9 @@
+import path from 'node:path';
 import js from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
+import moduleBoundaries from './apps/api/eslint/module-boundaries.mjs';
+import { MODULES } from './apps/api/eslint/modules.mjs';
 
 export default tseslint.config(
   {
@@ -63,6 +66,17 @@ export default tseslint.config(
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // Modules import each other only through what they expose and declare (docs/adr/0047-module-boundaries.md).
+    files: ['apps/api/src/**/*.ts'],
+    plugins: { intime: { rules: { 'module-boundaries': moduleBoundaries } } },
+    rules: {
+      'intime/module-boundaries': [
+        'error',
+        { srcRoot: path.join(import.meta.dirname, 'apps/api/src'), modules: MODULES },
       ],
     },
   },

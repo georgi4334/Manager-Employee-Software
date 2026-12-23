@@ -57,6 +57,8 @@ function useTypeTitle() {
         return t('types.timesheet.decided.settingsTitle');
       case 'attendance.reminder':
         return t('types.attendance.reminder.settingsTitle');
+      case 'attendance.auto_checked_out':
+        return t('types.attendance.auto_checked_out.settingsTitle');
       case 'time.timer_reminder':
         return t('types.time.timer_reminder.settingsTitle');
       default:
@@ -211,6 +213,11 @@ function TypeHeading({ type }: { type: string }) {
         return [
           t('types.attendance.reminder.settingsTitle'),
           t('types.attendance.reminder.settingsHelp'),
+        ];
+      case 'attendance.auto_checked_out':
+        return [
+          t('types.attendance.auto_checked_out.settingsTitle'),
+          t('types.attendance.auto_checked_out.settingsHelp'),
         ];
       case 'time.timer_reminder':
         return [

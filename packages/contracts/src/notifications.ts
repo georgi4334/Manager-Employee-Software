@@ -41,6 +41,13 @@ export const NOTIFICATION_TYPES = {
     locked: {},
     link: '/attendance',
   }),
+  // Attendance (docs/adr/0009-attendance.md): your open record checked out by itself at its moment. Date and time.
+  'attendance.auto_checked_out': typeDef({
+    params: z.object({ date: z.string().regex(DATE), time: z.string().regex(/^\d{2}:\d{2}$/) }),
+    defaults: { in_app: true, email: false },
+    locked: {},
+    link: '/attendance',
+  }),
   // 1:1 meetings (docs/adr/0020-one-on-ones.md): the other person scheduled, moved or cancelled one. Date only.
   'one_on_one.changed': typeDef({
     params: z.object({

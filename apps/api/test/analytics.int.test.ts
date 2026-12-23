@@ -150,7 +150,8 @@ describe.skipIf(!urls)('analytics over HTTP (real database)', () => {
     expect(waiting.status, JSON.stringify(waiting.body)).toBe(201);
 
     // one finished attendance record of 8 h 30 min for Dan, remote
-    const att = await dan.agent.post(`${api}/attendance/records`).send({
+    const att = await mia.agent.post(`${api}/attendance/records`).send({
+      employeeId: dan.employeeId,
       date: addDays(today, -1),
       startTime: '09:00',
       endTime: '17:30',

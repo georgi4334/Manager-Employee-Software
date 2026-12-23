@@ -503,6 +503,7 @@ export class PrivacyService {
         mode: a.mode,
         note: a.note,
         source: a.source,
+        autoCheckoutAt: iso(a.autoCheckoutAt),
       })),
       calendarEvents: events.map((e) => ({
         scope: e.scope,

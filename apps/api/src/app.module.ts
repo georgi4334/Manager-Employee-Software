@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { AuthGuard } from './common/auth/auth.guard.js';
 import { AuthorizationModule } from './common/auth/authorization.module.js';
+import { LifecycleModule } from './common/lifecycle/lifecycle.module.js';
 import { OriginGuard } from './common/auth/origin.guard.js';
 import { PermissionGuard } from './common/auth/permission.guard.js';
 import { LoggerModule } from 'nestjs-pino';
@@ -16,6 +16,7 @@ import { MailModule } from './infrastructure/mail/mail.module.js';
 import { PrismaModule } from './infrastructure/prisma/prisma.module.js';
 import { TenancyModule } from './infrastructure/tenancy/tenancy.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { CalendarModule } from './modules/calendar/calendar.module.js';
@@ -98,6 +99,7 @@ const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
     AuditModule,
     NotificationsModule,
     AuthorizationModule,
+    LifecycleModule,
     AuthModule,
     TenantsModule,
     UsersModule,

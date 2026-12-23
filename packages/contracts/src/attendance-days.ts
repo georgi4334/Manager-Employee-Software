@@ -1,4 +1,11 @@
-import type { AttendanceRecord, PresenceItem } from './attendance.js';
+import { z } from 'zod';
+import {
+  attendanceRecordSchema,
+  presenceItemSchema,
+  type AttendanceRecord,
+  type PresenceItem,
+} from './attendance.js';
+import { dateOnlySchema } from './employees.js';
 import { WORKDAY_MINUTES } from './capacity.js';
 
 /**
@@ -126,6 +133,80 @@ export function sortAttendanceDays(
   return [...days].sort(compare[sort]);
 }
 
+/** Days by level over a whole period, with the finished minutes (the open part of a running day is not counted). */
+export interface AttendanceDaySummary {
+  minutes: number;
+  days: number;
+  levels: Record<AttendanceDayLevel, number>;
+}
+
+export function summarizeAttendanceDays(days: readonly AttendanceDay[]): AttendanceDaySummary {
+  const levels = Object.fromEntries(ATTENDANCE_DAY_LEVELS.map((l) => [l, 0])) as Record<
+    AttendanceDayLevel,
+    number
+  >;
+  let minutes = 0;
+  for (const day of days) {
+    levels[day.level] += 1;
+    minutes += day.minutes;
+  }
+  return { minutes, days: days.length, levels };
+}
+
+/** Days are loaded a few at a time (infinite scroll); this many by default, at most `max`. */
+export const ATTENDANCE_DAY_PAGE = { default: 10, max: 50 } as const;
+
+/** `GET /attendance/days`: grouped, sorted days of a period, `take` of them from `skip` on, plus the period summary. */
+export const dayQuerySchema = z
+  .object({
+    employeeId: z.uuid().optional(),
+    from: dateOnlySchema,
+    to: dateOnlySchema,
+    sort: z.enum(ATTENDANCE_SORTS).default('newest'),
+    skip: z.coerce.number().int().min(0).max(10_000).default(0),
+    take: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(ATTENDANCE_DAY_PAGE.max)
+      .default(ATTENDANCE_DAY_PAGE.default),
+  })
+  .refine((value) => value.to >= value.from, { path: ['to'], error: 'end_before_start' });
+export type DayQuery = z.infer<typeof dayQuerySchema>;
+
+const levelCount = z.number().int().min(0);
+
+export const attendanceDaySchema = z.object({
+  key: z.string(),
+  employee: attendanceRecordSchema.shape.employee,
+  date: z.string(),
+  minutes: z.number().int().min(0),
+  target: z.number().int().min(0),
+  open: z.boolean(),
+  level: z.enum(ATTENDANCE_DAY_LEVELS),
+  records: z.array(attendanceRecordSchema),
+});
+
+export const attendanceDayPageSchema = z.object({
+  items: z.array(attendanceDaySchema),
+  /** Days in the whole period (for "more to load"). */
+  total: z.number().int().min(0),
+  skip: z.number().int().min(0),
+  take: z.number().int().min(1),
+  summary: z.object({
+    minutes: z.number().int().min(0),
+    days: z.number().int().min(0),
+    levels: z.object({
+      in_progress: levelCount,
+      short: levelCount,
+      almost: levelCount,
+      complete: levelCount,
+      over: levelCount,
+    }),
+  }),
+});
+export type AttendanceDayPage = z.infer<typeof attendanceDayPageSchema>;
+
 export const PRESENCE_SORTS = ['name', 'most', 'fewest', 'status'] as const;
 export type PresenceSort = (typeof PRESENCE_SORTS)[number];
 
@@ -146,4 +227,42 @@ export function sortPresence(items: readonly PresenceItem[], sort: PresenceSort)
     status: (a, b) => PRESENCE_ORDER[a.state] - PRESENCE_ORDER[b.state] || name(a, b),
   };
   return [...items].sort(compare[sort]);
+}
+
+// ----- who is in today, a page at a time ------------------------------------------------------------
+
+export const PRESENCE_PAGE = { default: 10, max: 50 } as const;
+
+/** `GET /attendance/today/people`: everybody in scope, sorted on the server, `take` cards from `skip` on. */
+export const presenceQuerySchema = z
+  .object({
+    sort: z.enum(PRESENCE_SORTS).default('status'),
+    skip: z.coerce.number().int().min(0).max(10_000).default(0),
+    take: z.coerce.number().int().min(1).max(PRESENCE_PAGE.max).default(PRESENCE_PAGE.default),
+  })
+  .strict();
+export type PresenceQuery = z.infer<typeof presenceQuerySchema>;
+
+export const presencePageSchema = z.object({
+  date: z.string(),
+  items: z.array(presenceItemSchema),
+  /** Everybody in scope, not only this page. */
+  total: z.number().int().min(0),
+  skip: z.number().int().min(0),
+  take: z.number().int().min(1),
+  /** People per state over everybody in scope. */
+  counts: z.object({
+    working: z.number().int().min(0),
+    done: z.number().int().min(0),
+    leave: z.number().int().min(0),
+    none: z.number().int().min(0),
+  }),
+});
+export type PresencePage = z.infer<typeof presencePageSchema>;
+
+/** People per state, for the counts above a page of cards. */
+export function countPresence(items: readonly PresenceItem[]): PresencePage['counts'] {
+  const counts = { working: 0, done: 0, leave: 0, none: 0 };
+  for (const item of items) counts[item.state] += 1;
+  return counts;
 }

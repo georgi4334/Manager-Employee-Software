@@ -14,15 +14,10 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AuthorizationService } from '../../common/auth/authorization.service.js';
 import { AppException } from '../../common/errors/app-exception.js';
+import { EmployeeLifecycle } from '../../common/lifecycle/employee-lifecycle.js';
 import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { GoalsService } from '../goals/goals.service.js';
-import { LeaveRequestsService } from '../leave/leave-requests.service.js';
-import { OneOnOnesService } from '../one-on-ones/one-on-ones.service.js';
-import { ChecklistsService } from '../checklists/checklists.service.js';
-import { TimeService } from '../time/time.service.js';
-import { AssignmentsService } from '../projects/assignments.service.js';
 import { InvitationService } from '../auth/invitation.service.js';
 import { UserRolesService } from '../roles/user-roles.service.js';
 import { OrganizationService } from '../organization/organization.service.js';
@@ -79,12 +74,7 @@ export class EmployeesService {
     private readonly userRoles: UserRolesService,
     private readonly users: UsersService,
     private readonly org: OrganizationService,
-    private readonly projects: AssignmentsService,
-    private readonly time: TimeService,
-    private readonly goals: GoalsService,
-    private readonly oneOnOnes: OneOnOnesService,
-    private readonly checklists: ChecklistsService,
-    private readonly leave: LeaveRequestsService,
+    private readonly lifecycle: EmployeeLifecycle,
     private readonly audit: AuditService,
   ) {}
 
@@ -157,8 +147,8 @@ export class EmployeesService {
       );
       let userId: string | undefined;
       if (email) userId = await this.inviteAccount(tx, actor, created.id, email);
-      // The default onboarding checklist, if the workspace has one (ADR 0040).
-      await this.checklists.onEmployeeCreated(tx, actor.userId, created.id);
+      // Other modules react through their hooks, e.g. the default onboarding checklist (ADR 0040).
+      await this.lifecycle.created(tx, { actorUserId: actor.userId, employeeId: created.id });
 
       await this.audit.record(tx, {
         actorUserId: actor.userId,
@@ -276,22 +266,20 @@ export class EmployeesService {
         where: { managerId: id },
         select: { id: true },
       });
+      // Reports move up to the leaver's manager; heads, leads and team places are cleared (ADR 0007).
       await this.org.onEmployeeDeactivated(tx, actor.userId, id);
-      // Pending leave of the reports now belongs to their new manager (ADR 0008): tell them.
-      await this.leave.notifyInheritedApprovals(
-        tx,
-        reports.map((r) => r.id),
-      );
-      await this.projects.onEmployeeDeactivated(tx, id, terminationDate);
-      await this.time.onEmployeeDeactivated(tx, id);
-      await this.goals.onEmployeeDeactivated(tx, id);
-      await this.oneOnOnes.onEmployeeDeactivated(tx, id);
       await tx.employee.update({
         where: { id },
         data: { status: 'inactive', terminationDate: dateIn(terminationDate) },
       });
-      // After the termination date is set: the offboarding checklist counts from it (ADR 0040).
-      await this.checklists.onEmployeeDeactivated(tx, actor.userId, id);
+      // Then the other modules, through their hooks: assignments, timer, goals, 1:1s, inherited leave approvals,
+      // checklists. They see the new reporting line and the termination date.
+      await this.lifecycle.deactivated(tx, {
+        actorUserId: actor.userId,
+        employeeId: id,
+        terminationDate,
+        formerReportIds: reports.map((r) => r.id),
+      });
       await this.audit.record(tx, {
         actorUserId: actor.userId,
         action: 'employee.deactivated',

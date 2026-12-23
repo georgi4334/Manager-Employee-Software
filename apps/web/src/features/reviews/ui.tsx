@@ -2,6 +2,7 @@ import type { ReviewCycleStatus, ReviewSummary } from '@intime/contracts';
 import { AlertTriangle, CheckCircle2, Circle, EyeOff, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/cn';
+import { LateBadge } from '@/shared/ui/late-badge';
 
 /** One colour per cycle stage; the stage is always also written in words. */
 export const STATUS_STYLE: Record<ReviewCycleStatus, { edge: string; pill: string }> = {
@@ -125,14 +126,17 @@ export function ReviewSteps({
               'flex min-w-0 items-start gap-2 text-sm',
               !compact && 'rounded-lg border px-2.5 py-2',
               !compact && (step.state === 'overdue' ? 'border-danger' : 'border-border'),
-              compact && step.state === 'overdue' && 'font-medium text-danger',
             )}
           >
             <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-muted-foreground">
               <Icon className={cn('size-4', tone)} aria-hidden="true" />
               <span aria-hidden="true">{index + 1}</span>
             </span>
-            <span className="min-w-0 break-words leading-snug">{step.text}</span>
+            {step.state === 'overdue' ? (
+              <LateBadge>{step.text}</LateBadge>
+            ) : (
+              <span className="min-w-0 break-words leading-snug">{step.text}</span>
+            )}
           </li>
         );
       })}

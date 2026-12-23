@@ -30,7 +30,7 @@ export function useDuration() {
   };
 }
 
-const MODE_ICON = { office: Building2, remote: House, field: MapPin } as const;
+export const MODE_ICON = { office: Building2, remote: House, field: MapPin } as const;
 
 /** One attendance record inside a day card, with the actions the server says the caller may take. */
 export function RecordRow({ record, showEmployee, showDate }: RecordRowProps) {

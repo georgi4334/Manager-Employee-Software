@@ -67,6 +67,12 @@
         "text": "Ihre Anmeldung vom {{date}} wurde nie beendet. Melden Sie sich ab oder korrigieren Sie sie.",
         "settingsTitle": "Vergessene Abmeldungen",
         "settingsHelp": "Wenn eine Anmeldung 12 Stunden offen bleibt."
+      },
+      "auto_checked_out": {
+        "title": "Automatisch abgemeldet",
+        "text": "Ihre 8 Stunden am {{date}} waren um {{time}} erreicht, daher wurden Sie wie gewählt abgemeldet.",
+        "settingsTitle": "Automatische Abmeldungen",
+        "settingsHelp": "Wenn Ihr Eintrag am Ende Ihrer 8 Stunden von selbst endet."
       }
     },
     "project": {

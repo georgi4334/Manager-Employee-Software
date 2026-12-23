@@ -1,44 +1,38 @@
-import {
-  addDays,
-  groupAttendanceDays,
-  sortAttendanceDays,
-  type AttendanceSort,
-} from '@intime/contracts';
-import { useMemo, useState } from 'react';
+import { addDays, type AttendanceSort } from '@intime/contracts';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOwnEmployee } from '@/features/employees/hooks';
 import { Alert } from '@/shared/ui/alert';
 import { Card } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { useRecords } from './hooks';
-import { DayCard } from './DayCard';
-import { LevelSummary } from './DayProgress';
-import { useDuration } from './RecordRow';
-import { SortSelect } from './SortSelect';
+import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
+import { useAttendanceDays } from './hooks';
+import { PeriodSummary } from './DayProgress';
+import { PagedDays } from './PagedDays';
 import { useAttendanceErrors } from './use-attendance-errors';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HISTORY_SORTS = ['newest', 'oldest', 'most', 'fewest', 'attention'] as const;
+/** Days per request: the server groups and sorts the whole period, the list loads it ten days at a time. */
+const PAGE = 10;
 
-/** Your own records over a period. */
+/** Your own days over a period, loaded a page at a time while scrolling. */
 export function HistoryTab({ today }: { today: string }) {
   const { t } = useTranslation('attendance');
   const errors = useAttendanceErrors();
-  const duration = useDuration();
   const own = useOwnEmployee();
   const [from, setFrom] = useState(addDays(today, -30));
   const [to, setTo] = useState(today);
+  const [sort, setSort] = useState<AttendanceSort>('newest');
   const valid = DATE.test(from) && DATE.test(to) && from <= to;
-  const list = useRecords(
-    { employeeId: own.data?.id, from, to, page: 1, pageSize: 200 },
+  const list = useAttendanceDays(
+    { employeeId: own.data?.id, from, to, sort, take: PAGE },
     valid && Boolean(own.data),
   );
-  const items = useMemo(() => list.data?.items ?? [], [list.data]);
-  const total = items.reduce((sum, r) => sum + (r.minutes ?? 0), 0);
-  const [sort, setSort] = useState<AttendanceSort>('newest');
-  const days = useMemo(() => groupAttendanceDays(items), [items]);
-  const sorted = useMemo(() => sortAttendanceDays(days, sort), [days, sort]);
+  // a period being typed (invalid) shows nothing rather than the days of the previous one
+  const first = valid ? list.data?.pages[0] : undefined;
+  const total = first?.total ?? 0;
 
   return (
     <div className="space-y-3">
@@ -56,28 +50,30 @@ export function HistoryTab({ today }: { today: string }) {
       </div>
       {!valid && <p className="text-sm text-danger">{t('history.invalidRange')}</p>}
       {own.isError && <Alert tone="info">{t('noRecord')}</Alert>}
-      {list.isError && <Alert tone="danger">{errors.apiError(list.error)}</Alert>}
-      {list.data && items.length === 0 && (
+      {list.isError && !list.isFetchNextPageError && (
+        <Alert tone="danger">{errors.apiError(list.error)}</Alert>
+      )}
+      {list.isPending && valid && own.data && (
+        <SkeletonGroup label={t('history.loading')} className="space-y-3">
+          <SkeletonCard rows={3} />
+          <SkeletonCard rows={2} />
+        </SkeletonGroup>
+      )}
+      {first && total === 0 && (
         <Card>
           <p className="text-center text-sm text-muted-foreground">{t('history.empty')}</p>
         </Card>
       )}
-      {items.length > 0 && (
+      {first && total > 0 && (
         <>
-          <Card className="space-y-3">
-            <p className="text-lg font-semibold">
-              {t('history.total', { duration: duration(total) })}
-            </p>
-            <LevelSummary days={days} />
-          </Card>
-          <div className="flex justify-end">
-            <SortSelect value={sort} options={HISTORY_SORTS} onChange={setSort} />
-          </div>
-          <ul className="space-y-3" aria-label={t('history.list')}>
-            {sorted.map((day) => (
-              <DayCard key={day.key} day={day} />
-            ))}
-          </ul>
+          <PeriodSummary summary={first.summary} />
+          <PagedDays
+            list={list}
+            label={t('history.list')}
+            sort={sort}
+            sorts={HISTORY_SORTS}
+            onSort={setSort}
+          />
         </>
       )}
     </div>

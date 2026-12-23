@@ -127,15 +127,17 @@ pnpm dev                                      # web on :5173, api on :3000 (API 
 
 Notes:
 
-- `pnpm dev` builds `@intime/contracts` first and keeps it rebuilding while you work, so the web app and the API always see the current shared code. If you start an app on its own, run `pnpm --filter @intime/contracts build` after pulling.
-- After a schema change in a pull, run `pnpm --filter @intime/api db:deploy` again.
+- `pnpm dev` is the one command for every day, also after a pull: it starts the database (`docker compose up -d`), applies pending migrations, stops leftover dev servers of this project on ports 3000/5173, then runs the shared package, the API and the web app in one terminal. Existing data is kept. Stop everything with Ctrl+C.
+- The web app always runs on :5173 (`strictPort`): the API only accepts that origin, so another port would fail to sign in. If another program holds the port, `pnpm dev` names it and stops.
+- `pnpm dev:apps` runs only the watchers, without the database and migration steps.
+- After a pull with new dependencies, run `pnpm install` before `pnpm dev`.
 - Accounts created before roles existed can be given one: `pnpm --filter @intime/api roles:grant --workspace acme --email admin@acme.eu --role admin`.
 
 ### Commands
 
 | Command                                                 | What it does                                                 |
 | ------------------------------------------------------- | ------------------------------------------------------------ |
-| `pnpm dev`                                              | Run the shared package, web and API in watch mode            |
+| `pnpm dev`                                              | Database, migrations, then shared package, web and API       |
 | `pnpm build`                                            | Build all packages                                           |
 | `pnpm test`                                             | Vitest in every package (API database tests need a database) |
 | `pnpm lint`                                             | ESLint across the repo                                       |

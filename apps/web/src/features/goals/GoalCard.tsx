@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from '@/shared/lib/cn';
+import { LateBadge } from '@/shared/ui/late-badge';
 import { formatDay } from '@/shared/lib/format';
 import { initials } from '@/shared/ui/tiles';
 import { ProgressBar, type ProgressTone } from './ProgressBar';
@@ -91,11 +92,7 @@ export function GoalCard({ goal }: { goal: GoalSummary }) {
           >
             {t(`status.${goal.status}`)}
           </span>
-          {goal.overdue && (
-            <span className="rounded-full border border-danger px-2.5 py-0.5 text-xs font-medium text-danger">
-              {t('card.overdue')}
-            </span>
-          )}
+          {goal.overdue && <LateBadge>{t('card.overdue')}</LateBadge>}
         </div>
       </div>
 

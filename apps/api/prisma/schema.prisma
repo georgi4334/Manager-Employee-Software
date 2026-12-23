@@ -633,22 +633,24 @@ model LeaveSettings {
 
 /// Self-reported working time: no location, no IP, no device. One open record per employee, no overlaps.
 model AttendanceRecord {
-  id         String    @id @default(uuid(7)) @db.Uuid
-  tenantId   String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
-  employeeId String    @map("employee_id") @db.Uuid
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
   /// The date of the check-in in the workspace time zone.
-  workDate   DateTime  @map("work_date") @db.Date
-  checkInAt  DateTime  @map("check_in_at") @db.Timestamptz(6)
-  checkOutAt DateTime? @map("check_out_at") @db.Timestamptz(6)
+  workDate       DateTime  @map("work_date") @db.Date
+  checkInAt      DateTime  @map("check_in_at") @db.Timestamptz(6)
+  checkOutAt     DateTime? @map("check_out_at") @db.Timestamptz(6)
   /// office | remote | field
-  mode       String
-  note       String?
+  mode           String
+  note           String?
   /// clock | entry | correction
-  source     String    @default("clock")
+  source         String    @default("clock")
   /// Set when the reminder about a forgotten check-out was sent (once).
-  remindedAt DateTime? @map("reminded_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  remindedAt     DateTime? @map("reminded_at") @db.Timestamptz(6)
+  /// The open record checks itself out at this instant (today's total reaches the target); kept after it did.
+  autoCheckoutAt DateTime? @map("auto_checkout_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction)
@@ -1445,8 +1447,8 @@ model CalendarAttendee {
 
 /// The workspace dashboard: an ordered list of widget ids chosen by an administrator. No row = default.
 model DashboardLayout {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  tenantId  String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
   widgets     String[]
   /// One width (1-4 quarters of the widest row) per widget, parallel to widgets (docs/adr/0044-dashboard-grid.md).
   widgetSpans Int[]    @default([]) @map("widget_spans") @db.SmallInt

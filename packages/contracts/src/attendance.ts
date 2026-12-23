@@ -111,8 +111,30 @@ export const attendanceStatusSchema = z.object({
   records: z.array(attendanceRecordSchema),
   /** Minutes of finished records today (an open record is not counted). */
   minutes: z.number().int().min(0),
+  /**
+   * Set when the open record checks itself out once today's total reaches the target (ADR 0009): the instant and the
+   * same moment on the workspace clock. Absent or null otherwise.
+   */
+  autoCheckout: z.object({ at: z.string(), time: z.string() }).nullable().optional(),
 });
 export type AttendanceStatus = z.infer<typeof attendanceStatusSchema>;
+
+export const autoCheckoutRequestSchema = z.object({ enabled: z.boolean() }).strict();
+export type AutoCheckoutRequest = z.infer<typeof autoCheckoutRequestSchema>;
+
+/**
+ * When an open record started at `checkInAt` makes the day's total reach `target`, given the minutes of the day's
+ * finished records; `null` when there is no target (day off) or it is already reached. Capped like any record (16 h).
+ */
+export function autoCheckoutAt(
+  checkInAt: Date,
+  finishedMinutes: number,
+  target: number,
+): Date | null {
+  const left = target - finishedMinutes;
+  if (target <= 0 || left <= 0) return null;
+  return new Date(checkInAt.getTime() + Math.min(left, MAX_ATTENDANCE_MINUTES) * 60_000);
+}
 
 export const PRESENCE_STATES = ['working', 'done', 'leave', 'none'] as const;
 export type PresenceState = (typeof PRESENCE_STATES)[number];

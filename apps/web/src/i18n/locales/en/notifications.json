@@ -67,6 +67,12 @@
         "text": "Your check-in on {{date}} was never closed. Check out or correct it.",
         "settingsTitle": "Forgotten check-outs",
         "settingsHelp": "When a check-in stays open for 12 hours."
+      },
+      "auto_checked_out": {
+        "title": "Checked out automatically",
+        "text": "Your 8 hours on {{date}} were done at {{time}}, so you were checked out as you chose.",
+        "settingsTitle": "Automatic check-outs",
+        "settingsHelp": "When your record checks out by itself at the end of your 8 hours."
       }
     },
     "project": {

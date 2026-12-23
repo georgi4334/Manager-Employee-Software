@@ -19,9 +19,9 @@ import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AuthorizationService } from '../../common/auth/authorization.service.js';
 import { TenantContext } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
 import { ProjectAccess } from '../projects/project-access.service.js';
-import { dateIn, dateOut } from '../projects/projects.shared.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
 
 const TOP_PROJECTS = 5;
 const uuids = (ids: readonly string[]) => Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));

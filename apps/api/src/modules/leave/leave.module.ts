@@ -6,6 +6,7 @@ import { LeaveRequestsService } from './leave-requests.service.js';
 import { LeaveSettingsService } from './leave-settings.service.js';
 import { LeaveTypesService } from './leave-types.service.js';
 import { LeaveController } from './leave.controller.js';
+import { LeaveLifecycle } from './leave.lifecycle.js';
 
 @Module({
   imports: [ProjectsModule],
@@ -16,6 +17,7 @@ import { LeaveController } from './leave.controller.js';
     LeaveBalancesService,
     LeaveRequestsService,
     LeaveConflictsService,
+    LeaveLifecycle,
   ],
   exports: [LeaveTypesService, LeaveSettingsService, LeaveBalancesService, LeaveRequestsService],
 })

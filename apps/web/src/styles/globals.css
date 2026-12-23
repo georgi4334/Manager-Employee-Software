@@ -134,6 +134,23 @@
     transition-duration: 120ms;
   }
 
+  /* A bar docked at the bottom of the screen (the inbox bulk bar): rises in, sinks out. */
+  .motion-dock {
+    opacity: 0;
+    transform: translate3d(0, 1.5rem, 0) scale(0.97);
+    transition:
+      opacity var(--dur-base) var(--ease-standard),
+      transform var(--dur-sheet) var(--ease-spring);
+  }
+  .motion-dock[data-state='open'] {
+    opacity: 1;
+    transform: none;
+  }
+  .motion-dock[data-state='closed'] {
+    transition-duration: var(--dur-exit);
+    transition-timing-function: var(--ease-ios);
+  }
+
   .motion-toast {
     opacity: 0;
     transform: translate3d(0, -1.75rem, 0) scale(0.95);
@@ -153,8 +170,10 @@
   .motion-enter {
     animation: motion-enter var(--dur-base) var(--ease-ios) both;
   }
+  /* `backwards`, not `both`: a transform kept after the end would make the page the containing block of its
+     position: fixed children (the inbox bulk bar, the dashboard undo toast), pinning them to the page, not the screen. */
   .motion-route {
-    animation: motion-route 380ms var(--ease-ios) both;
+    animation: motion-route 380ms var(--ease-ios) backwards;
   }
   /* Children appear one after the other (set --i on each child). */
   .motion-stagger > * {

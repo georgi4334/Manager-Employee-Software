@@ -11,8 +11,9 @@ import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AuthorizationService } from '../../common/auth/authorization.service.js';
 import { TenantContext } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
-import { workspaceToday } from '../projects/projects.present.js';
-import { dateIn, dateOut, notFound } from '../projects/projects.shared.js';
+import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
+import { notFound } from '../../common/errors/app-errors.js';
 
 /**
  * Presence next to logged time for one week (docs/adr/0017-integrations.md): a mirror for the person and for the

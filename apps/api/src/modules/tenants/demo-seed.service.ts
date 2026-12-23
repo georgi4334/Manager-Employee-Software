@@ -17,6 +17,7 @@ import { AppException } from '../../common/errors/app-exception.js';
 import { SystemPrismaService } from '../../infrastructure/prisma/system-prisma.service.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
+import { staleCheckOut } from './demo-seed.attendance.js';
 import { demoSeedRefusal } from './demo-seed.guard.js';
 
 /**
@@ -103,6 +104,7 @@ const TASK_STATUSES = [
 
 export interface DemoSeedResult {
   attendance: number;
+  attendanceClosed: number;
   timeEntries: number;
   timesheets: number;
   leaveRequests: number;
@@ -155,6 +157,7 @@ export class DemoSeedService {
     const rand = random(Number(today.replaceAll('-', '')));
     const result: DemoSeedResult = {
       attendance: 0,
+      attendanceClosed: 0,
       timeEntries: 0,
       timesheets: 0,
       leaveRequests: 0,
@@ -344,6 +347,19 @@ export class DemoSeedService {
       await addAssignment(booked.free.id, booked.id, 30, addDays(thisWeek, -7));
 
     /* ---------- attendance: every workday, office/remote/field by person ---------- */
+    // a run before the end of a day left that day's records open; close them, or today's open record would be a
+    // second open one for the person (attendance_record_one_open)
+    const stale = await tx.attendanceRecord.findMany({
+      where: { checkOutAt: null, workDate: { lt: dateIn(today) } },
+      select: { id: true, checkInAt: true, workDate: true },
+    });
+    for (const record of stale)
+      await tx.attendanceRecord.update({
+        where: { id: record.id },
+        data: { checkOutAt: staleCheckOut(record.checkInAt, dateOut(record.workDate), zone) },
+      });
+    result.attendanceClosed = stale.length;
+
     const attended = new Set(
       (
         await tx.attendanceRecord.findMany({

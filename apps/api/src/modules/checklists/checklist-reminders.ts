@@ -1,5 +1,5 @@
 import { addDays, checklistReminderDue, todayIn } from '@intime/contracts';
-import type { TenantTx } from '../../../infrastructure/tenancy/tenant-context.js';
+import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 
 /** Steps looked at per workspace and run; what is left is picked up by the next run. */
 const BATCH = 500;

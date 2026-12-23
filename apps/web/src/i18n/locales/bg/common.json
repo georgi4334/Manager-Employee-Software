@@ -63,6 +63,7 @@
   "minute": "Минута",
   "datePlaceholder": "ГГГГ-ММ-ДД",
   "timePlaceholder": "ЧЧ:ММ",
+  "late": "Закъсняло",
   "milestone": {
     "done": "изпълнено",
     "late": "закъсняло",
