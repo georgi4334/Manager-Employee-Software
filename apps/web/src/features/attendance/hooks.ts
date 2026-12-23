@@ -14,6 +14,7 @@ import {
   fetchDays,
   fetchPresence,
   fetchStatus,
+  setAutoCheckout,
   updateRecord,
   type DayParams,
 } from './api';
@@ -61,6 +62,19 @@ export function useCheckIn() {
 export function useCheckOut() {
   const refresh = useRefresh();
   return useMutation({ mutationFn: checkOut, onSuccess: refresh });
+}
+
+/** Turns the auto check-out of today's open record on or off; the answer is the new status. */
+export function useSetAutoCheckout() {
+  const client = useQueryClient();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: setAutoCheckout,
+    onSuccess: (status) => {
+      client.setQueryData(attendanceKeys.status, status);
+      void refresh();
+    },
+  });
 }
 
 export function useCreateRecord() {

@@ -135,3 +135,54 @@ tiles): in progress **blue** (`info`), short red (`danger`), almost amber (`warn
 overtime **violet** (new token pair `--overtime` / `--overtime-foreground`: `#6d28d9` on white 7.1:1, `#a78bfa` on the
 dark surfaces 5.8:1 or more; a `BarTone` `overtime`). The summary tiles show the icon in a circle filled with the
 status colour. Colour still never carries the meaning alone: the level is written in words with its own icon.
+
+## Update: a reminder when the 8 hours are done
+
+While checked in on a working day, the Today card offers **"Remind me at 16:48"**: the moment today's total reaches the
+target with the open record running (`targetReachedAt` in `features/attendance/live.ts`, pure: check-in instant plus
+what is left of the target; shown on the workspace clock as start time plus what is left; nothing on a day off, once
+reached, or past midnight). Chosen over a server notification because the reminder sweep runs hourly (ADR 0017), so a
+server reminder could be up to an hour late; this one is on time but **only while InTime is open in a tab**.
+
+- **Browser only, nothing stored on the server**: the choice (record id, instant, `HH:MM`) is kept in `localStorage`
+  (`intime.workdayReminder`, `reminder-store.ts`), so every tab watches it and a reload keeps it; other tabs follow
+  changes through the `storage` event. It belongs to one open record: checking out (here or elsewhere, seen on the
+  next status read), or a different open record, drops it; typed-in or changed records move it.
+- `WorkdayReminderWatcher` in the app shell sets **one timeout** to the moment (plus a check when the tab comes back to
+  the front, since background tabs may fire late). Found more than 30 minutes late (the app was closed) it is
+  dropped, not shown. When it goes off: a system notification if the person allowed them (asked once, from the click
+  that sets it; `tag` so several tabs show one; no personal data in it), and always an in-app message (`role="alert"`,
+  stays until dismissed, link to Attendance). The card says which of the two will come.
+- Informational like the rest of attendance: it never checks anyone out.
+
+## Update: reminder lead time and auto check-out
+
+**Lead time.** The reminder can go off when the 8 hours are done or 10, 15, 30 or a custom 1–240 minutes before
+(`LEAD_CHOICES`, `MAX_LEAD` in `reminder-store.ts`). The last choice is kept in the browser
+(`intime.workdayReminderLead`); the stored reminder carries its `lead`, and its texts say "Your 8 hours are done in 10
+minutes" / "Your 8 hours end at 16:00". A lead whose moment has already passed cannot be set. Still browser only.
+
+**Auto check-out** is a server feature, because a browser cannot close a record while InTime is closed:
+
+- `attendance_record.auto_checkout_at` (nullable, migration `attendance_auto_checkout`, expand only; CHECK: after the
+  check-in and within 16 hours; a partial index on open records with a moment). Set through
+  `PUT /attendance/auto-checkout` `{ enabled }` (`attendance.record`, own open record only, answers the status):
+  the moment is `autoCheckoutAt` (contracts, pure): check-in + (target − finished minutes of the day). Refused with
+  `CONFLICT` `field: open` (nothing open) or `VALIDATION_FAILED` on `enabled`: `not_today` (opened on an earlier
+  day), `day_off` (no target), `target_reached`.
+- **Exact, however late it is processed**: `settleAutoCheckouts` closes due records **at their moment** (conditional
+  update, so a race with a check-out is harmless). It runs before the own status, check-in and check-out, before the
+  lists, days and presence, and in the hourly reminder sweep (`RemindersService`, stats `autoCheckouts`), so a record is
+  closed even when nobody looks and is never reported as a forgotten check-out.
+- Checking out by hand clears the moment; records typed in, changed or deleted for the person move it
+  (`realignAutoCheckout`, dropped once the target is reached). An auto-closed record keeps the moment
+  (`check_out_at = auto_checkout_at`); the record stays `source = clock` and nothing is audited or notified (the
+  person's own choice). The status carries `autoCheckout { at, time }`; the web stops "Recorded today" at it and reads
+  the status again once the moment has passed. The data export lists `autoCheckoutAt`; erasure keeps attendance times as
+  before.
+- The target is the standard day (8 h Monday to Friday, `attendanceTarget`), like the rest of this ADR.
+
+Web: one "Reminder and check-out" button on the Today card while checked in (`EndOfDay` in `WorkdayReminder.tsx`)
+says what is set ("Reminder at 15:50 · Checks out at 16:00") and opens an "End of the day" dialog (shared `Modal`) with
+the reminder choice and the "Check out automatically at 16:00" switch (`role="switch"`, hint that it works with InTime
+closed). A set reminder follows record changes whether the dialog is open or not.

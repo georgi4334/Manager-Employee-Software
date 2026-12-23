@@ -46,6 +46,8 @@ export const checkIn = (body: CheckInRequest) =>
   apiRequest<AttendanceRecord>('/attendance/check-in', { method: 'POST', body });
 export const checkOut = (body: CheckOutRequest) =>
   apiRequest<AttendanceRecord>('/attendance/check-out', { method: 'POST', body });
+export const setAutoCheckout = (enabled: boolean) =>
+  apiRequest<AttendanceStatus>('/attendance/auto-checkout', { method: 'PUT', body: { enabled } });
 export const createRecord = (body: CreateRecordRequest) =>
   apiRequest<AttendanceRecord>('/attendance/records', { method: 'POST', body });
 export const updateRecord = (id: string, body: UpdateRecordRequest) =>

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
+import { reloadReminderState, useReminderStore } from '@/features/attendance/reminder-store';
 import { reloadNavOrderState } from '@/shared/stores/nav-order.store';
 import { reloadSidebarState } from '@/shared/stores/sidebar.store';
 import { initTestI18n } from './i18n';
@@ -35,6 +36,8 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
   reloadSidebarState();
   reloadNavOrderState();
+  reloadReminderState();
+  useReminderStore.setState({ due: null });
   if (missed.length > 0) {
     throw new Error(
       `API calls without a handler (add one to the test or tests/server.ts):\n${missed.join('\n')}`,

@@ -127,5 +127,40 @@
     "breaks": "Pausen {{duration}}",
     "targetAt": "{{target}} erreicht um {{time}}",
     "targetBy": "{{target}} um {{time}}, wenn Sie weiterarbeiten"
+  },
+  "reminder": {
+    "set": "Um {{time}} erinnern",
+    "armed": "Erinnerung um {{time}} gesetzt",
+    "hintSystem": "Du bekommst eine Benachrichtigung, wenn deine 8 Stunden um sind, auch wenn InTime im Hintergrund ist.",
+    "hintInApp": "InTime zeigt eine Meldung, wenn deine 8 Stunden um sind, solange es in einem Tab geöffnet ist.",
+    "cancel": "Erinnerung aufheben",
+    "title": "Deine 8 Stunden sind um",
+    "open": "Anwesenheit",
+    "dismiss": "Erinnerung schließen",
+    "when": "Erinnern",
+    "atEnd": "Um {{time}}, wenn die 8 Stunden um sind",
+    "before_one": "{{count}} Minute vorher",
+    "before_other": "{{count}} Minuten vorher",
+    "custom": "Eigene Zeit…",
+    "customMinutes": "Minuten vorher",
+    "customInvalid": "Gib 1 bis {{max}} Minuten ein.",
+    "passed": "Diese Zeit ist schon vorbei: wähle weniger Minuten.",
+    "leadNote_one": "{{count}} Minute bevor deine 8 Stunden um {{time}} enden.",
+    "leadNote_other": "{{count}} Minuten bevor deine 8 Stunden um {{time}} enden.",
+    "titleSoon_one": "Deine 8 Stunden sind in {{count}} Minute um",
+    "titleSoon_other": "Deine 8 Stunden sind in {{count}} Minuten um",
+    "endsAt": "Deine 8 Stunden enden um {{time}}."
+  },
+  "endOfDay": {
+    "title": "Ende des Tages",
+    "auto": "Um {{time}} automatisch ausstempeln",
+    "autoHint": "Dein Eintrag endet genau, wenn die 8 Stunden um sind, auch wenn InTime geschlossen ist.",
+    "autoOn": "Dein Eintrag endet um {{time}} von selbst. Du kannst jederzeit früher ausstempeln.",
+    "open": "Erinnerung und Ausstempeln",
+    "nothingSet": "Deine 8 Stunden sind um {{time}} um. Noch nichts eingestellt.",
+    "reminderAt": "Erinnerung um {{time}}",
+    "autoAt": "Stempelt um {{time}} aus",
+    "subtitle": "Deine 8 Stunden sind um {{time}} um.",
+    "done": "Fertig"
   }
 }

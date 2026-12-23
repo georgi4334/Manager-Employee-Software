@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { useSidebarStore } from '@/shared/stores/sidebar.store';
+import { WorkdayReminderWatcher } from '@/features/attendance/WorkdayReminder';
 import { NotificationToast } from '@/features/notifications/NotificationToast';
 import { BottomNav } from './BottomNav';
 import { Sidebar } from './Sidebar';
@@ -28,6 +29,7 @@ export function AppShell() {
       </div>
       <BottomNav />
       <NotificationToast />
+      <WorkdayReminderWatcher />
     </div>
   );
 }

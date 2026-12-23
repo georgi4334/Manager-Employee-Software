@@ -5,7 +5,7 @@ import {
   type AttendanceMode,
 } from '@intime/contracts';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/features/auth/permissions';
 import { isApiError } from '@/shared/api/api-error';
@@ -24,6 +24,8 @@ import { liveMinutes } from './live';
 import { RecordForm } from './RecordForm';
 import { RecordRow, useDuration } from './RecordRow';
 import { useAttendanceErrors } from './use-attendance-errors';
+import { useReminderStore } from './reminder-store';
+import { EndOfDay } from './WorkdayReminder';
 
 /**
  * Check in and out and today's records. While a record is open, the total and the ribbon count up to the moment the
@@ -39,6 +41,23 @@ export function TodayTab() {
   const viewedAt = useViewedAt();
   const canCorrect = usePermission('attendance.correct');
   const [adding, setAdding] = useState(false);
+  const reminder = useReminderStore((s) => s.reminder);
+  const cancelReminder = useReminderStore((s) => s.cancel);
+  // checked out (here or elsewhere): a reminder for that record has nothing left to wait for
+  const openId = status.data ? (status.data.open?.id ?? null) : undefined;
+  useEffect(() => {
+    if (reminder && openId !== undefined && reminder.recordId !== openId) cancelReminder();
+  }, [reminder, openId, cancelReminder]);
+  // the record checks out by itself at its moment: read the status again then, once
+  const autoAt = status.data?.autoCheckout?.at;
+  const { refetch } = status;
+  useEffect(() => {
+    if (!autoAt) return;
+    const wait = Date.parse(autoAt) - Date.now() + 1000;
+    if (wait > 2_147_483_647) return;
+    const timer = setTimeout(() => void refetch(), Math.max(0, wait));
+    return () => clearTimeout(timer);
+  }, [autoAt, refetch]);
 
   if (status.isPending) {
     return (
@@ -70,7 +89,14 @@ export function TodayTab() {
           {t('today.total', { duration: duration(minutes) })}
         </p>
         <DayRibbon records={records} minutes={minutes} level={level} target={target} />
-        {open ? <ClockOut since={open.startTime} mode={open.mode} /> : <ClockIn />}
+        {open ? (
+          <>
+            <EndOfDay status={status.data} target={target} viewedAt={viewedAt} />
+            <ClockOut since={open.startTime} mode={open.mode} />
+          </>
+        ) : (
+          <ClockIn />
+        )}
       </Card>
 
       <section className="space-y-2" aria-labelledby="today-records">

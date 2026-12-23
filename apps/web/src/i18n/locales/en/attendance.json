@@ -127,5 +127,40 @@
     "breaks": "Breaks {{duration}}",
     "targetAt": "{{target}} reached at {{time}}",
     "targetBy": "{{target}} at {{time}} if you keep going"
+  },
+  "reminder": {
+    "set": "Remind me at {{time}}",
+    "armed": "Reminder set for {{time}}",
+    "hintSystem": "You will get a notification when your 8 hours are done, also with InTime in the background.",
+    "hintInApp": "InTime shows a message when your 8 hours are done, while it is open in a tab.",
+    "cancel": "Cancel reminder",
+    "title": "Your 8 hours are done",
+    "open": "Attendance",
+    "dismiss": "Dismiss reminder",
+    "when": "Remind me",
+    "atEnd": "At {{time}}, when the 8 hours are done",
+    "before_one": "{{count}} minute before",
+    "before_other": "{{count}} minutes before",
+    "custom": "Custom…",
+    "customMinutes": "Minutes before",
+    "customInvalid": "Enter 1 to {{max}} minutes.",
+    "passed": "That time has passed already: choose fewer minutes.",
+    "leadNote_one": "{{count}} minute before your 8 hours end at {{time}}.",
+    "leadNote_other": "{{count}} minutes before your 8 hours end at {{time}}.",
+    "titleSoon_one": "Your 8 hours are done in {{count}} minute",
+    "titleSoon_other": "Your 8 hours are done in {{count}} minutes",
+    "endsAt": "Your 8 hours end at {{time}}."
+  },
+  "endOfDay": {
+    "title": "End of the day",
+    "auto": "Check out automatically at {{time}}",
+    "autoHint": "Your record ends exactly when the 8 hours are done, also when InTime is closed.",
+    "autoOn": "Your record ends at {{time}} by itself. Check out earlier any time.",
+    "open": "Reminder and check-out",
+    "nothingSet": "Your 8 hours are done at {{time}}. Nothing set yet.",
+    "reminderAt": "Reminder at {{time}}",
+    "autoAt": "Checks out at {{time}}",
+    "subtitle": "Your 8 hours are done at {{time}}.",
+    "done": "Done"
   }
 }
