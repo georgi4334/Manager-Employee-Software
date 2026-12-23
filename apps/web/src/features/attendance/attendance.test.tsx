@@ -1,4 +1,8 @@
 import {
+  countPresence,
+  sortPresence,
+  type PresencePage,
+  type PresenceSort,
   groupAttendanceDays,
   sortAttendanceDays,
   summarizeAttendanceDays,
@@ -102,7 +106,7 @@ interface Served {
 }
 
 function serve(o: Served = {}) {
-  const calls = { days: [] as URL[] };
+  const calls = { days: [] as URL[], people: [] as URL[] };
   server.use(
     http.get(`${API}/employees/me`, () =>
       o.employee === 'none'
@@ -116,6 +120,25 @@ function serve(o: Served = {}) {
         items: o.presence ?? [],
       } satisfies Presence),
     ),
+    // who is in today, sorted on the server and handed out a page at a time
+    http.get(`${API}/attendance/today/people`, ({ request: r }) => {
+      const url = new URL(r.url);
+      calls.people.push(url);
+      const skip = Number(url.searchParams.get('skip'));
+      const take = Number(url.searchParams.get('take'));
+      const all = o.presence ?? [];
+      return HttpResponse.json({
+        date: '2026-10-23',
+        items: sortPresence(all, url.searchParams.get('sort') as PresenceSort).slice(
+          skip,
+          skip + take,
+        ),
+        total: all.length,
+        skip,
+        take,
+        counts: countPresence(all),
+      } satisfies PresencePage);
+    }),
     // the server groups and sorts the whole period, then hands out one page of days
     http.get(`${API}/attendance/days`, async ({ request: r }) => {
       const url = new URL(r.url);
@@ -1014,13 +1037,57 @@ describe('team', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent('Person1 Test');
-    expect(rows[0]).toHaveTextContent('Since 08:30 (Remote)');
+    expect(rows[0]).toHaveTextContent('Remote · since 08:30');
     expect(rows[0]).toHaveTextContent('Working');
     expect(within(rows[0]!).getByText('Working')).toHaveClass('bg-info', 'text-info-foreground');
     expect(within(rows[2]!).getByText('On leave')).not.toHaveClass('bg-info');
     expect(rows[1]).toHaveTextContent('8 h 0 min');
     expect(rows[2]).toHaveTextContent('On leave');
     expect(rows[3]).toHaveTextContent('Not recorded');
+  });
+
+  it('counts everybody per state and loads the cards ten at a time', async () => {
+    as('manager');
+    const calls = serve({
+      presence: Array.from({ length: 12 }, (_, i) =>
+        presenceItem(i + 1, i < 3 ? { state: 'working', since: '08:00', mode: 'office' } : {}),
+      ),
+    });
+    await renderApp('/attendance?tab=team');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Today' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    const counts = screen.getByRole('list', { name: 'People by state' });
+    expect(counts).toHaveTextContent('3Working');
+    expect(counts).toHaveTextContent('9Not recorded');
+    expect(screen.getByText('10 of 12 people shown')).toBeInTheDocument();
+    expect(calls.people.at(-1)!.searchParams.get('take')).toBe('10');
+    await user.click(screen.getByRole('button', { name: 'Load more people' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(12));
+    expect(calls.people.at(-1)!.searchParams.get('skip')).toBe('10');
+    expect(screen.getByText('All 12 people shown')).toBeInTheDocument();
+  });
+
+  it('shows the hours large on a recorded card, the share of the 8 hours and what is left or over in words', async () => {
+    as('manager');
+    serve({
+      presence: [
+        presenceItem(1, { state: 'done', minutes: 300, mode: 'remote' }),
+        presenceItem(2, { state: 'done', minutes: 540, mode: 'office' }),
+        presenceItem(3, { state: 'leave' }),
+      ],
+    });
+    await renderApp('/attendance?tab=team');
+    const list = await screen.findByRole('list', { name: 'Today' });
+    const [short, over, leave] = within(list).getAllByRole('listitem');
+    expect(short).toHaveTextContent('5 h 0 min of 8 h 0 min');
+    expect(short).toHaveTextContent('63 %');
+    expect(short).toHaveTextContent('Short');
+    expect(short).toHaveTextContent('Remote');
+    expect(over).toHaveTextContent('113 %');
+    expect(over).toHaveTextContent('Overtime');
+    expect(leave).toHaveTextContent('On leave today');
+    expect(within(leave!).queryByTestId('target-bar')).toBeNull();
   });
 
   it('sorts who is in today by name or hours, and shows the 8-hour line for recorded days', async () => {
@@ -1164,7 +1231,7 @@ describe('team', () => {
   it('shows an empty state and API errors', async () => {
     as('manager');
     serve();
-    server.use(http.get(`${API}/attendance/today`, () => errorResponse('FORBIDDEN', 403)));
+    server.use(http.get(`${API}/attendance/today/people`, () => errorResponse('FORBIDDEN', 403)));
     await renderApp('/attendance?tab=team');
     expect(await screen.findByText('You are not allowed to do this.')).toBeInTheDocument();
   });

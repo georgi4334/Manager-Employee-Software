@@ -7,6 +7,8 @@ import type {
   CreateRecordRequest,
   AttendanceSort,
   Presence,
+  PresencePage,
+  PresenceSort,
   UpdateRecordRequest,
 } from '@intime/contracts';
 import { apiRequest } from '@/shared/api/client';
@@ -16,6 +18,8 @@ export const attendanceKeys = {
   all: ['attendance'] as const,
   status: ['attendance', 'status'] as const,
   presence: ['attendance', 'presence'] as const,
+  presencePage: (sort: PresenceSort, take: number) =>
+    ['attendance', 'presence-page', sort, take] as const,
   days: (params: DayParams) => ['attendance', 'days', params] as const,
 };
 
@@ -42,6 +46,10 @@ export const fetchDays = (params: DayParams, skip: number) => {
 
 export const fetchStatus = () => apiRequest<AttendanceStatus>('/attendance/status');
 export const fetchPresence = () => apiRequest<Presence>('/attendance/today');
+export const fetchPresencePage = (sort: PresenceSort, take: number, skip: number) =>
+  apiRequest<PresencePage>(
+    `/attendance/today/people?${new URLSearchParams({ sort, skip: String(skip), take: String(take) })}`,
+  );
 export const checkIn = (body: CheckInRequest) =>
   apiRequest<AttendanceRecord>('/attendance/check-in', { method: 'POST', body });
 export const checkOut = (body: CheckOutRequest) =>

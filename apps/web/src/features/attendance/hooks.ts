@@ -13,11 +13,13 @@ import {
   deleteRecord,
   fetchDays,
   fetchPresence,
+  fetchPresencePage,
   fetchStatus,
   setAutoCheckout,
   updateRecord,
   type DayParams,
 } from './api';
+import type { PresenceSort } from '@intime/contracts';
 
 /** Days of a period, `take` at a time: the next page starts where the loaded days end. */
 export const useAttendanceDays = (params: DayParams, enabled = true) =>
@@ -32,6 +34,20 @@ export const useAttendanceDays = (params: DayParams, enabled = true) =>
       return last.items.length > 0 && next < last.total ? next : undefined;
     },
     enabled,
+    retry: false,
+  });
+
+/** Who is in today, `take` cards at a time, sorted on the server; the next page starts where the loaded cards end. */
+export const usePresencePage = (sort: PresenceSort, take: number) =>
+  useInfiniteQuery({
+    queryKey: attendanceKeys.presencePage(sort, take),
+    queryFn: ({ pageParam }) => fetchPresencePage(sort, take, pageParam),
+    initialPageParam: 0,
+    placeholderData: keepPreviousData,
+    getNextPageParam: (last) => {
+      const next = last.skip + last.items.length;
+      return last.items.length > 0 && next < last.total ? next : undefined;
+    },
     retry: false,
   });
 

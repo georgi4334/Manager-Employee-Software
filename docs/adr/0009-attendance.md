@@ -186,3 +186,19 @@ Web: one "Reminder and check-out" button on the Today card while checked in (`En
 says what is set ("Reminder at 15:50 · Checks out at 16:00") and opens an "End of the day" dialog (shared `Modal`) with
 the reminder choice and the "Check out automatically at 16:00" switch (`role="switch"`, hint that it works with InTime
 closed). A set reminder follows record changes whether the dialog is open or not.
+
+## Update: who is in today, a page at a time
+
+The Team tab's "Today" cards loaded every person in scope at once (up to 1000). They now page like the day lists:
+`GET /attendance/today/people` (`attendance.view`, `presenceQuerySchema`: `sort` of `PRESENCE_SORTS`, default
+`status`, `skip` 0–10000, `take` 1–50, default 10) builds the same list as `GET /attendance/today`, sorts it on the
+server (`sortPresence`) and returns `presencePageSchema`: one page of cards, `total`, and `counts` per state over
+everybody in scope (`countPresence`). `GET /attendance/today` stays whole for the dashboard and for the "Add a record
+for someone" picker, which reads it only while the form is open. The web loads ten cards at a time (`PresenceSection`
+in `PresenceCards.tsx`: `useLoadMore` near the end, a "Load more people" button, skeletons, "10 of 12 people shown").
+
+The cards were redesigned for visibility: a coloured ring around the initials per state (working blue,
+done green, on leave light blue, not recorded neutral), the mode with its icon and the start time, the recorded hours in
+large type with "of 8 h 0 min" and the share in percent coloured by level, the 8-hour bar, and what is left or over in
+words with the level pill. Leave and not-recorded cards say so in words instead of an empty bar. The counts row above
+the cards ("3 Working · 9 Not recorded") covers everybody, not only the loaded cards.
