@@ -270,7 +270,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
   // ---------------------------------------------------------------------------------------------
   describe('typing in a period', () => {
     it('records a day in the workspace time zone', async () => {
-      const person = await onboard(acme, 'entryx');
+      const person = await onboard(acme, 'entryx', 'manager');
       const res = await entry(
         person,
         day(ago(1), '09:00', '17:30', { note: 'Client site', mode: 'field' }),
@@ -293,7 +293,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('allows the last 7 days for yourself, not the 8th and not the future', async () => {
-      const person = await onboard(acme, 'entrywindow');
+      const person = await onboard(acme, 'entrywindow', 'manager');
       expect((await entry(person, day(ago(7)))).status).toBe(201);
       for (const [label, date] of [
         ['eighth day back', ago(8)],
@@ -307,7 +307,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('refuses overlaps but allows records that touch', async () => {
-      const person = await onboard(acme, 'entryoverlap');
+      const person = await onboard(acme, 'entryoverlap', 'manager');
       expect((await entry(person, day(ago(2), '09:00', '12:00'))).status).toBe(201);
       for (const [from, to] of [
         ['11:00', '13:00'],
@@ -326,7 +326,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('refuses an entry that overlaps an open record', async () => {
-      const person = await onboard(acme, 'entryopen');
+      const person = await onboard(acme, 'entryopen', 'manager');
       await insertRecord(person.employeeId, zonedToUtc(ago(3), '10:00', ZONE)!, null);
       const res = await entry(person, day(ago(3), '09:00', '11:00'));
       expect([res.status, errorBody(res).params]).toEqual([409, { field: 'overlap' }]);
@@ -343,13 +343,17 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       ['an unknown mode', day(ago(3), '09:00', '10:00', { mode: 'moon' })],
       ['a source (mass assignment)', day(ago(3), '09:00', '10:00', { source: 'correction' })],
     ])('rejects %s', async (_label, body) => {
-      const person = await onboard(acme, `entrybad${Math.random().toString(36).slice(2, 6)}`);
+      const person = await onboard(
+        acme,
+        `entrybad${Math.random().toString(36).slice(2, 6)}`,
+        'manager',
+      );
       const res = await entry(person, body);
       expect([res.status, errorBody(res).code]).toEqual([400, 'VALIDATION_FAILED']);
     });
 
     it('allows exactly 16 hours', async () => {
-      const person = await onboard(acme, 'entry16');
+      const person = await onboard(acme, 'entry16', 'manager');
       // a recent day of exactly 24 hours: on a clock-change day 00:00-16:00 is 15 or 17 real hours
       const plain = [3, 4, 5]
         .map(ago)
@@ -424,6 +428,43 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       }
     });
 
+    it('lets plain employees only check in and out: no typing in, changing or deleting their own', async () => {
+      const person = await onboard(acme, 'plainx');
+      await manage(acme, person.employeeId, mia.employeeId);
+      const typed = await entry(person, day(ago(1)));
+      expect([typed.status, errorBody(typed).code]).toEqual([403, 'FORBIDDEN']);
+      const viaId = await entry(person, { ...day(ago(1)), employeeId: person.employeeId });
+      expect(viaId.status).toBe(403);
+
+      // a record their manager typed in for them: visible, not changeable by them
+      const record = attendanceRecordSchema.parse(
+        (await entry(mia, { ...day(ago(2)), employeeId: person.employeeId })).body,
+      );
+      expect((await list(person, { from: ago(2), to: ago(2) })).items[0]?.canEdit).toBe(false);
+      const patch = await person.agent
+        .patch(`/api/v1/attendance/records/${record.id}`)
+        .send({ mode: 'remote' });
+      expect([patch.status, errorBody(patch).code]).toEqual([403, 'FORBIDDEN']);
+      expect((await person.agent.delete(`/api/v1/attendance/records/${record.id}`)).status).toBe(
+        403,
+      );
+
+      // the clock still works, and the open record cannot be edited either
+      const open = attendanceRecordSchema.parse((await checkIn(person)).body);
+      expect(open.canEdit).toBe(false);
+      expect(
+        (await person.agent.patch(`/api/v1/attendance/records/${open.id}`).send({ note: 'x' }))
+          .status,
+      ).toBe(403);
+      expect((await checkOut(person)).status).toBe(200);
+
+      // their manager still corrects it
+      expect(
+        (await mia.agent.patch(`/api/v1/attendance/records/${record.id}`).send({ mode: 'remote' }))
+          .status,
+      ).toBe(200);
+    });
+
     it('rejects unknown employees and employees of other workspaces', async () => {
       const foreign = await system.employee.findFirstOrThrow({
         where: { tenantId: globex.tenantId },
@@ -438,7 +479,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('changes and deletes records: owner within 7 days, correctors for their scope, audited without times', async () => {
-      const person = await onboard(acme, 'chgx');
+      const person = await onboard(acme, 'chgx', 'manager');
       await manage(acme, person.employeeId, mia.employeeId);
       const created = attendanceRecordSchema.parse((await entry(person, day(ago(2)))).body);
       const patch = (who: Member, id: string, body: object) =>
@@ -525,7 +566,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('closes open records only by checking out, but lets mode and note change', async () => {
-      const person = await onboard(acme, 'openedit');
+      const person = await onboard(acme, 'openedit', 'manager');
       const open = attendanceRecordSchema.parse((await checkIn(person)).body);
       const patch = (b: object) =>
         person.agent.patch(`/api/v1/attendance/records/${open.id}`).send(b);
@@ -537,7 +578,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     });
 
     it('refuses edits that overlap, are empty, malformed or for unknown records', async () => {
-      const person = await onboard(acme, 'editbad');
+      const person = await onboard(acme, 'editbad', 'manager');
       await entry(person, day(ago(4), '09:00', '12:00'));
       const second = attendanceRecordSchema.parse(
         (await entry(person, day(ago(4), '13:00', '14:00'))).body,
@@ -716,7 +757,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
   describe('tenant isolation and database rules', () => {
     it('keeps another workspace away from records, in lists and in every write', async () => {
       const record = attendanceRecordSchema.parse(
-        (await entry(dan, day(ago(2), '10:00', '11:00'))).body,
+        (await entry(mia, day(ago(2), '10:00', '11:00'))).body,
       );
       const g = globex.admin;
       for (const res of await Promise.all([

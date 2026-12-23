@@ -60,7 +60,7 @@ export class AttendanceController {
   @Post('records')
   @RequirePermission('attendance.record')
   @ApiOperation({
-    summary: 'Type in a period (yourself, last 7 days; others with attendance.correct)',
+    summary: 'Type in a period (needs attendance.correct; yourself: last 7 days)',
   })
   create(
     @CurrentAuth() actor: RequestAuth,
@@ -72,7 +72,7 @@ export class AttendanceController {
   @Patch('records/:id')
   @Authenticated()
   @ApiOperation({
-    summary: 'Change a record: your own of the last 7 days, or one in your correction scope',
+    summary: 'Change a record in your correction scope (your own: last 7 days only)',
   })
   update(
     @CurrentAuth() actor: RequestAuth,

@@ -26,15 +26,15 @@ Rules the database enforces (not only the application):
 
 ### 2. Who may do what (`/api/v1/attendance`)
 
-| Action                             | Permission                    | Rules                                                                                                                                                                |
-| ---------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /check-in` `{ mode, note? }` | `attendance.record`           | the server clock decides the time; refused while a record is open (`CONFLICT`, field `open`)                                                                         |
-| `POST /check-out` `{ at? }`        | `attendance.record`           | closes the own open record now, or at `at` (after the check-in, not in the future); refused if it would exceed 16 h                                                  |
-| `POST /records` (type in a day)    | `attendance.record`           | own records for today and the last 7 days; for other people `attendance.correct` within its scope, never for yourself on older days                                  |
-| `PATCH/DELETE /records/:id`        | owner or `attendance.correct` | owner: own records of the last 7 days; otherwise `attendance.correct` covering the owner — **never your own old records** (ask your manager/HR, like leave approval) |
-| `GET /records`                     | `attendance.view`             | only people inside the scope, date range of at most 93 days, paged                                                                                                   |
-| `GET /status`                      | `attendance.record`           | the own open record, today's records and total                                                                                                                       |
-| `GET /today`                       | `attendance.view`             | presence of the people inside the scope: working (mode, since), done, on approved leave, not recorded                                                                |
+| Action                             | Permission           | Rules                                                                                                                                                  |
+| ---------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /check-in` `{ mode, note? }` | `attendance.record`  | the server clock decides the time; refused while a record is open (`CONFLICT`, field `open`)                                                           |
+| `POST /check-out` `{ at? }`        | `attendance.record`  | closes the own open record now, or at `at` (after the check-in, not in the future); refused if it would exceed 16 h                                    |
+| `POST /records` (type in a day)    | `attendance.record`  | `attendance.correct` covering the person (update below); yourself: today and the last 7 days only, never older days                                    |
+| `PATCH/DELETE /records/:id`        | `attendance.correct` | `attendance.correct` covering the owner; your own only for the last 7 days — **never your own old records** (ask your manager/HR, like leave approval) |
+| `GET /records`                     | `attendance.view`    | only people inside the scope, date range of at most 93 days, paged                                                                                     |
+| `GET /status`                      | `attendance.record`  | the own open record, today's records and total                                                                                                         |
+| `GET /today`                       | `attendance.view`    | presence of the people inside the scope: working (mode, since), done, on approved leave, not recorded                                                  |
 
 Times are typed as `HH:MM` in the **workspace time zone** and stored as instants; the API answers with both the
 instants and the local `date`/`HH:MM`, so the client never converts time zones. Daylight-saving gaps and
@@ -84,3 +84,13 @@ night-shift records across midnight in one entry, attendance export, retention j
   do not carry them); the line uses the standard day.
 - Sorting is client-side over the loaded period (`sortAttendanceDays`: newest, oldest, most, fewest
   hours, needs attention first, name; `sortPresence`: working first, name, most, fewest).
+
+## Update: plain employees only check in and out
+
+Employees could type in, change and delete their own records of the last 7 days, so the clock was only as reliable as
+whatever they typed afterwards. Now typing in a period, changing and deleting a record **always need `attendance.correct`
+covering the owner** (Manager: their team, HR and Admin: everybody; any scope covers yourself). A person without it only
+checks in and out; their manager or HR fixes a forgotten check-out. Correctors keep the old limit for their own records:
+the last 7 days, never older ones. `canEdit` follows the same rule, so the Edit/Delete buttons and "Add a period" are
+hidden for plain employees (cosmetic; the server refuses with `FORBIDDEN`). Checking out is unchanged and needs only
+`attendance.record`.

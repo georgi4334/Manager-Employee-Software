@@ -82,10 +82,11 @@ describe.skipIf(!urls)('attendance versus logged time over HTTP (real database)'
     assignmentSchema.parse(staffed.body);
     return who;
   }
-  const present = async (who: Member, startTime: string, endTime: string, date = day) => {
-    const res = await who.agent
+  const present = async (who: Person, startTime: string, endTime: string, date = day) => {
+    // plain employees do not type in periods (ADR 0009): HR types them in
+    const res = await hr.agent
       .post(`${api}/attendance/records`)
-      .send({ date, startTime, endTime, mode: 'office' });
+      .send({ employeeId: who.employeeId, date, startTime, endTime, mode: 'office' });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
   };
   const logged = async (who: Member, minutes: number, workDate = day) => {

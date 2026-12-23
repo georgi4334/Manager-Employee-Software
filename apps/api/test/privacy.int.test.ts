@@ -103,7 +103,9 @@ describe.skipIf(!urls)('privacy: export and erasure over HTTP (real database)', 
       location: 'Sofia',
     });
     expect(patch.status, JSON.stringify(patch.body)).toBe(200);
-    const attendance = await who.agent.post('/api/v1/attendance/records').send({
+    // plain employees do not type in periods (ADR 0009): HR types it in for them
+    const attendance = await human.agent.post('/api/v1/attendance/records').send({
+      employeeId: who.employeeId,
       date: addDays(today, -1),
       startTime: '09:00',
       endTime: '17:00',
@@ -158,7 +160,8 @@ describe.skipIf(!urls)('privacy: export and erasure over HTTP (real database)', 
       .put(`/api/v1/org/employees/${dan.employeeId}/assignment`)
       .send({ managerId: mia.employeeId, departmentId: null });
     expect(manage.status).toBe(204);
-    await eve.agent.post('/api/v1/attendance/records').send({
+    await hr.agent.post('/api/v1/attendance/records').send({
+      employeeId: eve.employeeId,
       date: addDays(today, -1),
       startTime: '09:00',
       endTime: '10:00',
@@ -275,7 +278,7 @@ describe.skipIf(!urls)('privacy: export and erasure over HTTP (real database)', 
       expect(doc.attendance[0]).toMatchObject({
         note: 'Hospital Alpha',
         mode: 'office',
-        source: 'entry',
+        source: 'correction',
       });
       expect(doc.calendarEvents.map((e) => e.title)).toEqual(['Dentist for Dan']);
       expect(doc.leave.requests).toHaveLength(2);

@@ -160,7 +160,9 @@ export class AttendanceService {
       const forSelf = target.id === own?.id;
 
       if (forSelf) {
+        // typing in your own period is a correction too: plain employees only check in and out
         await this.authz.assert(actor, 'attendance.record', { ownerEmployeeId: target.id });
+        await this.authz.assert(actor, 'attendance.correct', { ownerEmployeeId: target.id });
         if (target.status !== 'active') throw notFound('Employee record');
         this.assertSelfWindow(body.date, ctx.today);
       } else {
@@ -406,7 +408,10 @@ export class AttendanceService {
     return this.authz.allowedEmployees(actor, 'attendance.view', everyone);
   }
 
-  /** Own recent records may be changed by their owner; everybody else's only by a corrector, never your own old ones. */
+  /**
+   * Changing a record needs `attendance.correct` covering its owner. Plain employees only check in and out; a corrector
+   * may change their own records of the last 7 days, never their own older ones.
+   */
   private async assertMayChange(
     tx: TenantTx,
     actor: RequestAuth,
@@ -416,6 +421,7 @@ export class AttendanceService {
     const isOwner = row.employee.userId === actor.userId;
     if (isOwner) {
       await this.authz.assert(actor, 'attendance.record', { ownerEmployeeId: row.employeeId });
+      await this.authz.assert(actor, 'attendance.correct', { ownerEmployeeId: row.employeeId });
       if (daysBetween(dateOut(row.workDate), today) > ATTENDANCE_SELF_EDIT_DAYS) {
         throw forbidden('Older records can only be changed by your manager or HR');
       }
@@ -522,9 +528,9 @@ export class AttendanceService {
       const isOwner = row.employee.userId === actor.userId;
       const local = utcToZoned(row.checkInAt, zone);
       const end = row.checkOutAt ? utcToZoned(row.checkOutAt, zone) : null;
-      const canEdit = isOwner
-        ? daysBetween(dateOut(row.workDate), today) <= ATTENDANCE_SELF_EDIT_DAYS
-        : correctable.has(row.employeeId);
+      const canEdit =
+        correctable.has(row.employeeId) &&
+        (!isOwner || daysBetween(dateOut(row.workDate), today) <= ATTENDANCE_SELF_EDIT_DAYS);
       return {
         id: row.id,
         employee: {
