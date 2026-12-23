@@ -10,3 +10,6 @@ coverage
 .DS_Store
 .vite
 apps/api/src/generated
+.agents
+.claude
+.windsurf
