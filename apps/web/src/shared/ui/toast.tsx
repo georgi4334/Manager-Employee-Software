@@ -1,12 +1,13 @@
 import { CheckCircle2, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { usePresence } from '@/shared/lib/motion';
 
 const TOAST_MS = 6000;
 
 /**
  * A confirmation at the bottom of the screen, in the look of the dashboard's undo toast (inverse colours, countdown
- * line). `message` null hides it; `stamp` changes with every message so the countdown restarts.
+ * line). Rendered in the body: an animated ancestor (tab panel) would pin it to itself, not the screen. `message` null hides it; `stamp` changes with every message so the countdown restarts.
  */
 export function BottomToast({
   message,
@@ -33,7 +34,7 @@ export function BottomToast({
   }, [message, stamp]);
 
   if (!presence.mounted) return null;
-  return (
+  return createPortal(
     <div
       role="status"
       data-state={presence.state}
@@ -60,6 +61,7 @@ export function BottomToast({
         className="toast-countdown absolute inset-x-0 bottom-0 h-1 origin-left bg-primary"
         style={{ animationDuration: `${TOAST_MS}ms` }}
       />
-    </div>
+    </div>,
+    document.body,
   );
 }

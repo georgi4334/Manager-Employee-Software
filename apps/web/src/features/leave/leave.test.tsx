@@ -319,6 +319,8 @@ describe('requesting leave', () => {
     ]);
     // the form folds away again and the confirmation sits in the bottom toast, which can be dismissed
     expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    // outside the tab panel, whose animation would pin it to the panel instead of the screen
+    expect(screen.getByText('Request sent. It waits for approval.').closest('main')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() =>
       expect(screen.queryByText('Request sent. It waits for approval.')).not.toBeInTheDocument(),
