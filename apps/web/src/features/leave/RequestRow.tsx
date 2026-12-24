@@ -1,4 +1,5 @@
 import type { LeaveRequest } from '@intime/contracts';
+import { Ban, CheckCircle2, Clock, XCircle, type LucideIcon } from 'lucide-react';
 import { ConflictsPanel } from './ConflictsPanel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,10 +12,24 @@ import { useTypeName } from './names';
 import { useLeaveErrors } from './use-leave-errors';
 
 const STATUS_STYLE: Record<LeaveRequest['status'], string> = {
-  pending: 'bg-secondary text-secondary-foreground',
+  pending: 'border border-warning text-warning',
   approved: 'border border-success text-success',
   rejected: 'border border-danger text-danger',
   cancelled: 'border border-border text-muted-foreground',
+};
+
+const STATUS_EDGE: Record<LeaveRequest['status'], string> = {
+  pending: 'border-l-warning',
+  approved: 'border-l-success',
+  rejected: 'border-l-danger',
+  cancelled: 'border-l-border',
+};
+
+const STATUS_ICON: Record<LeaveRequest['status'], LucideIcon> = {
+  pending: Clock,
+  approved: CheckCircle2,
+  rejected: XCircle,
+  cancelled: Ban,
 };
 
 const COLOR_DOT: Record<string, string> = {
@@ -48,6 +63,15 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
   const [comment, setComment] = useState('');
   const [mode, setMode] = useState<'approve' | 'reject' | null>(null);
 
+  const StatusIcon = STATUS_ICON[request.status];
+  const tile = (date: string) => ({
+    month: formatDay(date, language, { month: 'short' }),
+    day: formatDay(date, language, { day: 'numeric' }),
+    weekday: formatDay(date, language, { weekday: 'short' }),
+  });
+  const first = tile(request.startDate);
+  const last = tile(request.endDate);
+  const sameDay = request.startDate === request.endDate;
   const from = formatDay(request.startDate, language);
   const to = formatDay(request.endDate, language);
   const error = approve.error ?? reject.error ?? cancelRequest.error;
@@ -55,41 +79,60 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
   const name = `${request.employee.firstName} ${request.employee.lastName}`;
 
   return (
-    <li className="space-y-2 rounded-xl glass p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          {showEmployee && <p className="font-medium">{name}</p>}
-          <p className={cn('text-sm', showEmployee ? 'text-muted-foreground' : 'font-medium')}>
-            {request.startDate === request.endDate ? from : t('range', { from, to })}
-          </p>
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            {request.leaveType ? (
-              <>
-                <span
-                  className={cn(
-                    'inline-block size-2.5 rounded-full',
-                    COLOR_DOT[request.leaveType.color],
-                  )}
-                  aria-hidden="true"
-                />
-                {typeName(request.leaveType)}
-              </>
-            ) : (
-              t('absent')
-            )}
-            {' · '}
-            {t('days', {
-              count: request.days,
-              formattedCount: formatNumber(request.days, language),
-            })}
-          </p>
+    <li className={cn('space-y-2 rounded-xl glass border-l-4 p-4', STATUS_EDGE[request.status])}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <div aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
+            {[first, ...(sameDay ? [] : [last])].map((part, index) => (
+              <div key={index} className="flex items-center gap-1.5">
+                {index > 0 && <span className="text-muted-foreground">→</span>}
+                <div className="w-12 overflow-hidden rounded-lg border border-border bg-surface text-center">
+                  <p className="bg-secondary py-0.5 text-[0.65rem] font-semibold uppercase leading-none text-secondary-foreground">
+                    {part.month}
+                  </p>
+                  <p className="text-lg font-semibold leading-tight">{part.day}</p>
+                  <p className="pb-0.5 text-[0.65rem] leading-none text-muted-foreground">
+                    {part.weekday}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="min-w-0">
+            {showEmployee && <p className="font-medium">{name}</p>}
+            <p className={cn('text-sm', showEmployee ? 'text-muted-foreground' : 'font-medium')}>
+              {request.startDate === request.endDate ? from : t('range', { from, to })}
+            </p>
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              {request.leaveType ? (
+                <>
+                  <span
+                    className={cn(
+                      'inline-block size-2.5 rounded-full',
+                      COLOR_DOT[request.leaveType.color],
+                    )}
+                    aria-hidden="true"
+                  />
+                  {typeName(request.leaveType)}
+                </>
+              ) : (
+                t('absent')
+              )}
+              {' · '}
+              {t('days', {
+                count: request.days,
+                formattedCount: formatNumber(request.days, language),
+              })}
+            </p>
+          </div>
         </div>
         <span
           className={cn(
-            'rounded-full px-2.5 py-0.5 text-xs font-medium',
+            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
             STATUS_STYLE[request.status],
           )}
         >
+          <StatusIcon className="size-3.5" aria-hidden="true" />
           {t(`status.${request.status}`)}
         </span>
       </div>

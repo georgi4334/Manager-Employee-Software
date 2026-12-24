@@ -245,6 +245,7 @@ describe('requesting leave', () => {
     to = FUTURE_END,
   ) {
     await screen.findByText('Leave balance');
+    await user.click(await screen.findByRole('button', { name: 'Request leave' }));
     await user.selectOptions(await screen.findByLabelText('Type'), typeName);
     await user.type(screen.getByLabelText('From'), from);
     await user.type(screen.getByLabelText('To'), to);
@@ -264,6 +265,7 @@ describe('requesting leave', () => {
     );
     await renderApp('/leave');
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Request leave' }));
     await user.click(await screen.findByRole('button', { name: 'Send request' }));
     expect(await screen.findAllByText('This field is required.')).toHaveLength(3);
     await user.selectOptions(screen.getByLabelText('Type'), 'Annual leave');
@@ -315,9 +317,16 @@ describe('requesting leave', () => {
         reason: 'Family trip',
       },
     ]);
-    // the form is empty again, the type stays selected
-    expect(screen.getByLabelText('From')).toHaveValue('');
-    expect(screen.getByLabelText('Type')).toHaveValue(ANNUAL);
+    // the form folds away again and the confirmation sits in the bottom toast, which can be dismissed
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Request sent. It waits for approval.')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Request leave' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('warns when there are too few days left, and when the dates contain no working day', async () => {
@@ -358,7 +367,7 @@ describe('requesting leave', () => {
     await renderApp('/leave');
     const user = userEvent.setup();
     await screen.findByText('Leave balance');
-    expect(screen.getByLabelText('Note (optional)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Note (optional)')).not.toBeInTheDocument();
     await fill(user, 'Sick leave');
     expect(screen.queryByLabelText('Note (optional)')).not.toBeInTheDocument();
     expect(screen.getByText(/no reason is stored/)).toBeInTheDocument();

@@ -60,7 +60,9 @@
       "remainingAfter": "Remaining after this request: {{value}}",
       "notEnough": "This is more than the days you have left.",
       "checking": "Calculating…"
-    }
+    },
+    "close": "Close",
+    "dismiss": "Dismiss"
   },
   "requests": {
     "mine": "My requests",

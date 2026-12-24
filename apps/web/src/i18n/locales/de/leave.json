@@ -60,7 +60,9 @@
       "remainingAfter": "Verbleibend nach diesem Antrag: {{value}}",
       "notEnough": "Das sind mehr Tage, als Sie übrig haben.",
       "checking": "Wird berechnet…"
-    }
+    },
+    "close": "Schließen",
+    "dismiss": "Schließen"
   },
   "requests": {
     "mine": "Meine Anträge",

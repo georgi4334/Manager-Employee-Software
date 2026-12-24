@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { LeaveType } from '@intime/contracts';
+import { CalendarPlus, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +16,7 @@ import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Capsule } from '@/shared/ui/progress';
 import { Select } from '@/shared/ui/select';
+import { BottomToast } from '@/shared/ui/toast';
 import { requestFormSchema, toPreview, toRequest, type RequestFormValues } from './forms';
 import {
   useBalances,
@@ -54,11 +56,46 @@ export function MyLeaveTab({ currentYear }: { currentYear: number }) {
       <Alert tone="danger">{t('common:connectionProblemText')}</Alert>
     );
   }
+  return <MyLeaveContent currentYear={currentYear} employeeId={own.data.id} />;
+}
+
+function MyLeaveContent({ currentYear, employeeId }: { currentYear: number; employeeId: string }) {
+  const { t } = useTranslation('leave');
+  const [open, setOpen] = useState(false);
+  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
   return (
     <div className="space-y-4">
       <BalanceCards currentYear={currentYear} />
-      <RequestForm />
-      <MyRequests employeeId={own.data.id} />
+      <div className="flex justify-end">
+        <Button
+          variant={open ? 'secondary' : 'primary'}
+          aria-expanded={open}
+          aria-controls="leave-request-form"
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? (
+            <X className="size-4" aria-hidden="true" />
+          ) : (
+            <CalendarPlus className="size-4" aria-hidden="true" />
+          )}
+          {open ? t('form.close') : t('form.title')}
+        </Button>
+      </div>
+      {open && (
+        <RequestForm
+          onSent={(text) => {
+            setOpen(false);
+            setToast({ text, stamp: Date.now() });
+          }}
+        />
+      )}
+      <MyRequests employeeId={employeeId} />
+      <BottomToast
+        message={toast?.text ?? null}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('form.dismiss')}
+        onDismiss={() => setToast(null)}
+      />
     </div>
   );
 }
@@ -164,7 +201,7 @@ function BalanceCards({ currentYear }: { currentYear: number }) {
   );
 }
 
-function RequestForm() {
+function RequestForm({ onSent }: { onSent: (text: string) => void }) {
   const { t, i18n } = useTranslation('leave');
   const messages = useMessages();
   const errors = useLeaveErrors();
@@ -173,7 +210,6 @@ function RequestForm() {
   const types = useLeaveTypes();
   const create = useCreateRequest();
   const preview = usePreviewRequest();
-  const [notice, setNotice] = useState<string | null>(null);
   const active = (types.data ?? []).filter((type) => type.isActive);
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(requestFormSchema),
@@ -203,14 +239,14 @@ function RequestForm() {
   const submit = (v: RequestFormValues) =>
     create.mutate(toRequest(v, selected?.isSick ?? false), {
       onSuccess: (request) => {
-        setNotice(request.status === 'approved' ? t('form.sentApproved') : t('form.sentApproval'));
         form.reset({ ...EMPTY, leaveTypeId: v.leaveTypeId });
         preview.reset();
+        onSent(request.status === 'approved' ? t('form.sentApproved') : t('form.sentApproval'));
       },
     });
 
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-3" id="leave-request-form">
       <CardTitle>{t('form.title')}</CardTitle>
       <form noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(submit)}>
         <div className="sm:col-span-2">
@@ -298,11 +334,6 @@ function RequestForm() {
           )}
         </div>
 
-        {notice && (
-          <div className="sm:col-span-2">
-            <Alert tone="success">{notice}</Alert>
-          </div>
-        )}
         {create.isError && (
           <div className="sm:col-span-2">
             <Alert tone="danger">{errors.apiError(create.error)}</Alert>
