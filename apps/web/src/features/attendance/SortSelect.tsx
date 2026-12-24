@@ -31,7 +31,7 @@ export function SortSelect<T extends AttendanceSort | PresenceSort>({
         onChange={(e) => onChange(e.target.value as T)}
         className="w-auto min-w-44"
       >
-        {options.map((option) => (
+        {options.map((option: AttendanceSort | PresenceSort) => (
           <option key={option} value={option}>
             {t(`sort.${option}`)}
           </option>

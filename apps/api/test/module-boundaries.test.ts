@@ -276,8 +276,8 @@ describe('the lint config', () => {
   it('turns the rule on for the API source, with this map', async () => {
     const eslint = new ESLint({ cwd: path.resolve(API, '../..') });
     const config = await eslint.calculateConfigForFile(at('modules/leave/leave.module.ts'));
-    const setting = config.rules['intime/module-boundaries'];
-    expect(setting[0]).toBe(2);
-    expect(setting[1]).toEqual({ srcRoot: SRC, modules: MODULES });
+    const setting = config?.rules?.['intime/module-boundaries'];
+    expect(setting?.[0]).toBe(2);
+    expect(setting?.[1]).toEqual({ srcRoot: SRC, modules: MODULES });
   });
 });

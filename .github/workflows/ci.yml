@@ -50,8 +50,7 @@ jobs:
   e2e:
     needs: verify
     if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
-    # Pinned: Playwright 1.56 cannot install Chromium on ubuntu-latest (26.04). Lift with a Playwright upgrade.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:16-alpine
