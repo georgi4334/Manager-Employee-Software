@@ -73,9 +73,9 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
 
   return (
     <li className="space-y-2 rounded-xl glass p-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 space-y-2">
-          <div className="flex min-w-0 items-start gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
               {[first, ...(sameDay ? [] : [last])].map((part, index) => (
                 <div key={index} className="flex items-center gap-1.5">
@@ -92,7 +92,7 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
                 </div>
               ))}
             </div>
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-col justify-center self-stretch rounded-lg border border-border bg-surface px-3 py-1.5">
               {showEmployee && <p className="font-medium">{name}</p>}
               <p className={cn('text-sm', showEmployee ? 'text-muted-foreground' : 'font-medium')}>
                 {request.startDate === request.endDate ? from : t('range', { from, to })}
@@ -102,7 +102,7 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
                   <>
                     <span
                       className={cn(
-                        'inline-block size-2.5 rounded-full',
+                        'inline-block size-2.5 shrink-0 rounded-full',
                         COLOR_DOT[request.leaveType.color],
                       )}
                       aria-hidden="true"
