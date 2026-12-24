@@ -34,10 +34,10 @@
     "adjustment": "Korrektur",
     "used": "Genommen",
     "pending": "Beantragt",
-    "remaining": "Verbleibend",
     "empty": "Keine Urlaubsart mit Jahresanspruch.",
-    "usedCount": "{{value}} genommen",
-    "leftCount": "{{value}} übrig"
+    "usedOf": "{{used}} von {{total}} Tagen genommen",
+    "daysLeft_one": "Tag übrig",
+    "daysLeft_other": "Tage übrig"
   },
   "form": {
     "title": "Urlaub beantragen",
@@ -61,7 +61,6 @@
       "notEnough": "Das sind mehr Tage, als Sie übrig haben.",
       "checking": "Wird berechnet…"
     },
-    "close": "Schließen",
     "dismiss": "Schließen"
   },
   "requests": {

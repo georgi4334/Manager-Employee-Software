@@ -34,10 +34,10 @@
     "adjustment": "Adjustment",
     "used": "Used",
     "pending": "Pending",
-    "remaining": "Remaining",
     "empty": "No leave type with a yearly allowance.",
-    "usedCount": "{{value}} used",
-    "leftCount": "{{value}} left"
+    "usedOf": "{{used}} of {{total}} days used",
+    "daysLeft_one": "day left",
+    "daysLeft_other": "days left"
   },
   "form": {
     "title": "Request leave",
@@ -61,7 +61,6 @@
       "notEnough": "This is more than the days you have left.",
       "checking": "Calculating…"
     },
-    "close": "Close",
     "dismiss": "Dismiss"
   },
   "requests": {

@@ -107,7 +107,8 @@ same transaction as the change (ADR 0004). Parameters: ids, dates, day count and
 
 ### 8. Web
 
-"Leave" entry: **My leave** (balance cards, request form with live day count, own requests with cancel),
+"Leave" entry: **My leave** (balance: days left per type over a slim used/pending bar; "Request leave" opens the
+form with its live day count in a dialog and a bottom toast confirms it; own requests with cancel),
 **Approvals** (pending requests the user may decide), **Team** (who is off, by date range, inside the scope),
 **Settings** (HR: types and policies, holidays, privacy switch, balance adjustments). Strings en/de/bg.
 

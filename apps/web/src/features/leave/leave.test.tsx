@@ -214,7 +214,8 @@ describe('balances', () => {
     expect(figures).toHaveTextContent('Carried over2.5');
     expect(figures).toHaveTextContent('Used5');
     expect(figures).toHaveTextContent('Pending3');
-    expect(screen.getByLabelText('Remaining: 14.5')).toBeInTheDocument();
+    expect(screen.getByText('14.5').closest('p')).toHaveTextContent('14.5 days left');
+    expect(screen.getByText('5 of 22.5 days used')).toBeInTheDocument();
   });
 
   it('switches the year', async () => {
@@ -276,6 +277,21 @@ describe('requesting leave', () => {
     expect(bodies).toEqual([]);
   });
 
+  it('opens the form in a dialog and closes it without sending anything', async () => {
+    serve();
+    await renderApp('/leave');
+    const user = userEvent.setup();
+    const opener = await screen.findByRole('button', { name: 'Request leave' });
+    expect(screen.queryByLabelText('Type')).not.toBeInTheDocument();
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Request leave' });
+    expect(within(dialog).getByLabelText('Type')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+    expect(screen.queryByText('Request sent. It waits for approval.')).not.toBeInTheDocument();
+  });
+
   it('shows the counted days and what is left while typing, then sends the request', async () => {
     serve();
     const previews: unknown[] = [];
@@ -317,17 +333,13 @@ describe('requesting leave', () => {
         reason: 'Family trip',
       },
     ]);
-    // the form folds away again and the confirmation sits in the bottom toast, which can be dismissed
-    expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    // the dialog closes and the confirmation sits in the bottom toast, which can be dismissed
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // outside the tab panel, whose animation would pin it to the panel instead of the screen
     expect(screen.getByText('Request sent. It waits for approval.').closest('main')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() =>
       expect(screen.queryByText('Request sent. It waits for approval.')).not.toBeInTheDocument(),
-    );
-    expect(screen.getByRole('button', { name: 'Request leave' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
     );
   });
 

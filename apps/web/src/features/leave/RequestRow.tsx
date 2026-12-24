@@ -18,13 +18,6 @@ const STATUS_STYLE: Record<LeaveRequest['status'], string> = {
   cancelled: 'border border-border text-muted-foreground',
 };
 
-const STATUS_EDGE: Record<LeaveRequest['status'], string> = {
-  pending: 'border-l-warning',
-  approved: 'border-l-success',
-  rejected: 'border-l-danger',
-  cancelled: 'border-l-border',
-};
-
 const STATUS_ICON: Record<LeaveRequest['status'], LucideIcon> = {
   pending: Clock,
   approved: CheckCircle2,
@@ -79,107 +72,107 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
   const name = `${request.employee.firstName} ${request.employee.lastName}`;
 
   return (
-    <li className={cn('space-y-2 rounded-xl glass border-l-4 p-4', STATUS_EDGE[request.status])}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <div aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
-            {[first, ...(sameDay ? [] : [last])].map((part, index) => (
-              <div key={index} className="flex items-center gap-1.5">
-                {index > 0 && <span className="text-muted-foreground">→</span>}
-                <div className="w-12 overflow-hidden rounded-lg border border-border bg-surface text-center">
-                  <p className="bg-secondary py-0.5 text-[0.65rem] font-semibold uppercase leading-none text-secondary-foreground">
-                    {part.month}
-                  </p>
-                  <p className="text-lg font-semibold leading-tight">{part.day}</p>
-                  <p className="pb-0.5 text-[0.65rem] leading-none text-muted-foreground">
-                    {part.weekday}
-                  </p>
+    <li className="space-y-2 rounded-xl glass p-4">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row">
+        <div className="min-w-0 space-y-2">
+          <div className="flex min-w-0 items-start gap-3">
+            <div aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
+              {[first, ...(sameDay ? [] : [last])].map((part, index) => (
+                <div key={index} className="flex items-center gap-1.5">
+                  {index > 0 && <span className="text-muted-foreground">→</span>}
+                  <div className="w-12 overflow-hidden rounded-lg border border-border bg-surface text-center">
+                    <p className="bg-secondary py-0.5 text-[0.65rem] font-semibold uppercase leading-none text-secondary-foreground">
+                      {part.month}
+                    </p>
+                    <p className="text-lg font-semibold leading-tight">{part.day}</p>
+                    <p className="pb-0.5 text-[0.65rem] leading-none text-muted-foreground">
+                      {part.weekday}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <div className="min-w-0">
+              {showEmployee && <p className="font-medium">{name}</p>}
+              <p className={cn('text-sm', showEmployee ? 'text-muted-foreground' : 'font-medium')}>
+                {request.startDate === request.endDate ? from : t('range', { from, to })}
+              </p>
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                {request.leaveType ? (
+                  <>
+                    <span
+                      className={cn(
+                        'inline-block size-2.5 rounded-full',
+                        COLOR_DOT[request.leaveType.color],
+                      )}
+                      aria-hidden="true"
+                    />
+                    {typeName(request.leaveType)}
+                  </>
+                ) : (
+                  t('absent')
+                )}
+                {' · '}
+                {t('days', {
+                  count: request.days,
+                  formattedCount: formatNumber(request.days, language),
+                })}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            {showEmployee && <p className="font-medium">{name}</p>}
-            <p className={cn('text-sm', showEmployee ? 'text-muted-foreground' : 'font-medium')}>
-              {request.startDate === request.endDate ? from : t('range', { from, to })}
+          {request.reason && (
+            <p className="text-sm text-muted-foreground">
+              {t('requests.reason', { text: request.reason })}
             </p>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              {request.leaveType ? (
-                <>
-                  <span
-                    className={cn(
-                      'inline-block size-2.5 rounded-full',
-                      COLOR_DOT[request.leaveType.color],
-                    )}
-                    aria-hidden="true"
-                  />
-                  {typeName(request.leaveType)}
-                </>
-              ) : (
-                t('absent')
-              )}
-              {' · '}
-              {t('days', {
-                count: request.days,
-                formattedCount: formatNumber(request.days, language),
-              })}
-            </p>
-          </div>
-        </div>
-        <span
-          className={cn(
-            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
-            STATUS_STYLE[request.status],
           )}
-        >
-          <StatusIcon className="size-3.5" aria-hidden="true" />
-          {t(`status.${request.status}`)}
-        </span>
+          {request.decisionComment && (
+            <p className="text-sm text-muted-foreground">
+              {t('requests.comment', { text: request.decisionComment })}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
+              STATUS_STYLE[request.status],
+            )}
+          >
+            <StatusIcon className="size-3.5" aria-hidden="true" />
+            {t(`status.${request.status}`)}
+          </span>
+          {cancel && request.canCancel && (
+            <Button
+              variant="secondary"
+              disabled={pending}
+              onClick={() => cancelRequest.mutate({ request })}
+            >
+              {cancelRequest.isPending ? t('requests.cancelling') : t('requests.cancel')}
+            </Button>
+          )}
+        </div>
       </div>
 
-      {request.reason && (
-        <p className="text-sm text-muted-foreground">
-          {t('requests.reason', { text: request.reason })}
-        </p>
-      )}
-      {request.decisionComment && (
-        <p className="text-sm text-muted-foreground">
-          {t('requests.comment', { text: request.decisionComment })}
-        </p>
-      )}
       {error && <Alert tone="danger">{errors.apiError(error)}</Alert>}
       {decide && request.canApprove && <ConflictsPanel requestId={request.id} name={name} />}
 
-      {(decide && request.canApprove) || (cancel && request.canCancel) ? (
+      {decide && request.canApprove ? (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            {decide && request.canApprove && (
-              <>
-                <Button
-                  variant="secondary"
-                  aria-pressed={mode === 'approve'}
-                  onClick={() => setMode(mode === 'approve' ? null : 'approve')}
-                >
-                  {t('approvals.approve')}
-                </Button>
-                <Button
-                  variant="secondary"
-                  aria-pressed={mode === 'reject'}
-                  onClick={() => setMode(mode === 'reject' ? null : 'reject')}
-                >
-                  {t('approvals.reject')}
-                </Button>
-              </>
-            )}
-            {cancel && request.canCancel && (
-              <Button
-                variant="secondary"
-                disabled={pending}
-                onClick={() => cancelRequest.mutate({ request })}
-              >
-                {cancelRequest.isPending ? t('requests.cancelling') : t('requests.cancel')}
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              aria-pressed={mode === 'approve'}
+              onClick={() => setMode(mode === 'approve' ? null : 'approve')}
+            >
+              {t('approvals.approve')}
+            </Button>
+            <Button
+              variant="secondary"
+              aria-pressed={mode === 'reject'}
+              onClick={() => setMode(mode === 'reject' ? null : 'reject')}
+            >
+              {t('approvals.reject')}
+            </Button>
           </div>
           {mode && (
             <div

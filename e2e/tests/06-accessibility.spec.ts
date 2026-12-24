@@ -144,6 +144,10 @@ for (const variant of variants) {
       await eventForm.getByRole('button', { name: 'Search' }).click();
       await eventForm.getByRole('list', { name: 'Suggested times' }).waitFor();
       found.push(...(await scan(page, '/calendar (repeat, find a time)')));
+      await settle(page, '/leave');
+      await page.getByRole('button', { name: 'Request leave' }).click();
+      await page.getByRole('dialog', { name: 'Request leave' }).waitFor();
+      found.push(...(await scan(page, '/leave (request dialog)')));
       await settle(page, '/attendance');
       await page.getByRole('button', { name: 'Add a period' }).click();
       found.push(...(await scan(page, '/attendance (period form)')));
