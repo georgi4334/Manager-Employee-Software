@@ -9,6 +9,7 @@ import { initials } from '@/shared/ui/tiles';
 import { groupDay, itemLength } from './day-groups';
 import type { CalendarItem } from './items';
 import { KIND_DOT, KIND_EVENT } from './kinds';
+import { useLengthText } from './length';
 
 /** Guests drawn as initials, and named, before "+N more". */
 const FACES = 4;
@@ -228,6 +229,7 @@ function EventRow(props: PanelItemProps) {
   const event = item.event;
   const first = item.startDate === date;
   const last = item.endDate === date;
+  const lengthText = useLengthText();
   const length = itemLength(item);
   const whole = item.allDay || (!first && !last);
   const when = whole
@@ -264,15 +266,7 @@ function EventRow(props: PanelItemProps) {
         <p className="flex flex-wrap gap-x-3 text-sm">
           <span>{t(`layers.${item.kind}`)}</span>
           {event?.team && <span>{event.team.name}</span>}
-          {length && (
-            <span>
-              {length.hours === 0
-                ? t('length.minutes', { minutes: length.minutes })
-                : length.minutes === 0
-                  ? t('length.hours', { hours: length.hours })
-                  : t('length.both', length)}
-            </span>
-          )}
+          {length && <span>{lengthText(length)}</span>}
         </p>
         {item.startDate !== item.endDate && (
           <p className="text-sm">

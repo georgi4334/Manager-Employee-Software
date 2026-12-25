@@ -111,7 +111,8 @@ Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissio
   list, which scrolls after six rows) and the day panel, beside it from `2xl` in the week and from `xl`
   in the day, else under it. The day has no tiles and no panel heading, since the header names it. Below `lg` the week is
   one row of month tiles over the panel; on phones the day is only the panel. This replaces the card list below the time grid;
-  event cards (`DayList`) are the agenda's.
+  `DayList` is the agenda's: one card per day (the date tile of leave, `shared/ui/date-tile`, the date and how many
+  entries) with a row per item (`ItemRow`: an icon or initials in the colour of its kind, details, the time at the right).
 - New event opens in the shared `Modal` in every view, on the picked day; a bottom toast confirms it. The focus starts in
   the title and the times are filled in (`suggestedTimes`: the next full hour today, else 09:00, for an hour). Moving
   the start moves the end along (`endFor`), buttons set the usual lengths, and the last day shows only for whole days or

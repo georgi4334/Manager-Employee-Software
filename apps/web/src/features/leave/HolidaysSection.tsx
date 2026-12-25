@@ -22,7 +22,7 @@ import { SwitchField } from '@/shared/ui/switch-field';
 import { BottomToast } from '@/shared/ui/toast';
 import { FIRST_YEAR, LAST_YEAR, YearNav } from '@/shared/ui/year-nav';
 import { CountrySelect, isCountryCode, type CountryChoice } from './CountrySelect';
-import { DateTile } from './DateTile';
+import { DateTile } from '@/shared/ui/date-tile';
 import { holidayFormSchema, toHolidayRequest, type HolidayFormValues } from './forms';
 import { holidayCounts, holidayMonths } from './holiday-months';
 import { useCreateHoliday, useDeleteHoliday, useHolidayYear, useLeaveSettings } from './hooks';

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { COLOR_DOT } from './colors';
 import { ConflictsPanel } from './ConflictsPanel';
-import { DateTile } from './DateTile';
+import { DateTile } from '@/shared/ui/date-tile';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/shared/ui/alert';

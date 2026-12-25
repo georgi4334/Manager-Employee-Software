@@ -644,7 +644,7 @@ describe('layers', () => {
     expect(await screen.findByText('BG · Liberation Day')).toBeInTheDocument();
     expect(screen.getByText('Founders Day')).toBeInTheDocument(); // the workspace's own day
     expect(screen.getAllByText(/Dan Dimitrov · Annual leave/)).toHaveLength(2);
-    expect(screen.getByText('(pending)')).toBeInTheDocument();
+    expect(screen.getByText('pending')).toBeInTheDocument();
     expect(screen.getByText(/Dan Dimitrov · Absent/)).toBeInTheDocument(); // a masked sick leave: only "absent"
     expect(screen.queryByText('Out of range')).not.toBeInTheDocument();
     // opening an item: the event can be changed, a colleague's leave and a holiday only read

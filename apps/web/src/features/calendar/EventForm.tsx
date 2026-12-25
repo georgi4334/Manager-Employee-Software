@@ -39,6 +39,7 @@ import { GuestPicker } from './GuestPicker';
 import { RepeatFields } from './RepeatFields';
 import { SeriesScope } from './SeriesScope';
 import { KIND_DOT } from './kinds';
+import { useLengthText } from './length';
 import { minutesOf } from './time-grid';
 import { useCalendarErrors } from './use-calendar-errors';
 
@@ -71,6 +72,7 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
   const { t } = useTranslation('calendar');
   const messages = useMessages();
   const errors = useCalendarErrors();
+  const lengthText = useLengthText();
   const create = useCreateEvent();
   const update = useUpdateEvent(event?.id ?? '');
   const mutation = event ? update : create;
@@ -179,12 +181,6 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
   const showEndDate = allDay || otherDay || endDate !== startDate || Boolean(fieldErrors.endDate);
   const length =
     startTime && endTime && startDate === endDate ? minutesOf(endTime) - minutesOf(startTime) : 0;
-  const lengthText = (minutes: number) =>
-    minutes < 60
-      ? t('length.minutes', { minutes })
-      : minutes % 60 === 0
-        ? t('length.hours', { hours: minutes / 60 })
-        : t('length.both', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
   const offered = EXTRAS.filter(
     ([extra]) =>
       !extras.has(extra) &&
@@ -305,7 +301,7 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
                   onClick={() => set({ endTime: endAfter(startTime, minutes) })}
                   className="min-h-11 rounded-full border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
                 >
-                  {lengthText(minutes)}
+                  {lengthText({ hours: Math.floor(minutes / 60), minutes: minutes % 60 })}
                 </button>
               ))}
             </div>

@@ -18,11 +18,11 @@ export const KIND_EVENT: Record<ItemKind, string> = {
   holiday: '[--event:var(--accent-foreground)]',
 };
 
-/** Edge and date colour per kind (text colours are the AA-checked tokens). */
-export const KIND_ACCENT: Record<ItemKind, { edge: string; text: string }> = {
-  personal: { edge: 'border-l-primary', text: 'text-primary' },
-  team: { edge: 'border-l-info', text: 'text-info' },
-  company: { edge: 'border-l-success', text: 'text-success' },
-  leave: { edge: 'border-l-warning', text: 'text-warning' },
-  holiday: { edge: 'border-l-accent-foreground', text: 'text-accent-foreground' },
+/** Text colour per kind (the AA-checked tokens). */
+export const KIND_TEXT: Record<ItemKind, string> = {
+  personal: 'text-primary',
+  team: 'text-info',
+  company: 'text-success',
+  leave: 'text-warning',
+  holiday: 'text-accent-foreground',
 };
