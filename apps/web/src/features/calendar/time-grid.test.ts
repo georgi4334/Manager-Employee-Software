@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarItem } from './items';
-import { allDayOn, isWeekend, layoutDay, minutesOf, segmentOf } from './time-grid';
+import { isWeekend, layoutDay, layoutSpans, minutesOf, segmentOf, spanRows } from './time-grid';
 
 const item = (key: string, over: Partial<CalendarItem> = {}): CalendarItem => ({
   key,
@@ -94,17 +94,71 @@ describe('layoutDay', () => {
   });
 });
 
-describe('allDayOn and isWeekend', () => {
-  it('lists all-day items covering the day', () => {
-    const leave = item('l', {
-      allDay: true,
-      startTime: null,
-      endTime: null,
-      endDate: '2026-10-30',
-    });
-    expect(allDayOn([leave, item('t')], '2026-10-29').map((i) => i.key)).toEqual(['l']);
-    expect(allDayOn([leave], '2026-10-31')).toEqual([]);
+describe('layoutSpans', () => {
+  const days = ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29'];
+  const whole = (key: string, startDate: string, endDate = startDate) =>
+    item(key, { allDay: true, startTime: null, endTime: null, startDate, endDate });
+
+  it('covers its days with one bar and stacks what overlaps in the first free row', () => {
+    const spans = layoutSpans(
+      [
+        whole('c', '2026-10-29'),
+        whole('b', '2026-10-27'),
+        whole('a', '2026-10-26', '2026-10-28'),
+        item('timed'),
+      ],
+      days,
+    );
+    expect(spans.map((s) => [s.item.key, s.from, s.to, s.lane])).toEqual([
+      ['a', 0, 2, 0],
+      ['b', 1, 1, 1],
+      ['c', 3, 3, 0],
+    ]);
   });
+
+  it('cuts at the shown days and says that it goes on', () => {
+    expect(layoutSpans([whole('a', '2026-10-20', '2026-11-05')], days)).toMatchObject([
+      { from: 0, to: 3, before: true, after: true },
+    ]);
+    expect(layoutSpans([whole('a', '2026-10-30')], days)).toEqual([]);
+    expect(layoutSpans([whole('a', '2026-10-27')], [])).toEqual([]);
+  });
+});
+
+describe('spanRows', () => {
+  const days = ['2026-10-26', '2026-10-27', '2026-10-28'];
+  const stack = (n: number) =>
+    layoutSpans(
+      Array.from({ length: n }, (_, i) =>
+        item(`k${i}`, { allDay: true, startTime: null, endTime: null }),
+      ),
+      days,
+    );
+
+  it.each([
+    [0, 0, 1],
+    [1, 1, 1],
+    [2, 2, 2],
+  ])('shows %i stacked items as they are', (count, shown, rows) => {
+    const result = spanRows(stack(count), 3, false);
+    expect(result).toMatchObject({ rows, folds: false, hidden: [0, 0, 0] });
+    expect(result.shown).toHaveLength(shown);
+  });
+
+  it('keeps one row of bars and counts the rest on their own days', () => {
+    const result = spanRows(stack(3), 3, false);
+    expect(result).toMatchObject({ rows: 2, folds: true, hidden: [0, 2, 0] });
+    expect(result.shown.map((s) => s.item.key)).toEqual(['k0']);
+  });
+
+  it('shows everything when open', () => {
+    const result = spanRows(stack(5), 3, true);
+    expect(result).toMatchObject({ rows: 5, folds: true, hidden: [0, 0, 0] });
+    expect(result.shown).toHaveLength(5);
+  });
+});
+
+describe('isWeekend', () => {
   it.each([
     ['2026-10-31', true],
     ['2026-11-01', true],

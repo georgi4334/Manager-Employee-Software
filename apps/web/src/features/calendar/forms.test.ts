@@ -7,7 +7,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   emptyEvent,
+  endAfter,
+  endFor,
   eventFormSchema,
+  suggestedTimes,
   toCreateRequest,
   toUpdateRequest,
   valuesOf,
@@ -255,5 +258,24 @@ describe('event form', () => {
         'reminderMinutes',
       );
     });
+  });
+});
+
+describe('times of a new event', () => {
+  it('starts at nine, or at the next full hour today', () => {
+    const at = (now: number) => suggestedTimes('2026-11-03', '2026-11-03', now);
+    expect(suggestedTimes('2026-11-04', '2026-11-03', 900)).toEqual({
+      startTime: '09:00',
+      endTime: '10:00',
+    });
+    expect(at(14 * 60 + 20)).toEqual({ startTime: '15:00', endTime: '16:00' });
+    expect(at(23 * 60 + 30)).toEqual({ startTime: '23:00', endTime: '23:59' });
+  });
+  it('keeps the length when the start moves, within the day', () => {
+    expect(endFor('09:00', '10:30', '14:00')).toBe('15:30');
+    expect(endFor('09:00', '10:30', '23:00')).toBe('23:59');
+    expect(endFor('', '', '08:00')).toBe('09:00');
+    expect(endFor('10:00', '09:00', '08:00')).toBe('09:00');
+    expect(endAfter('09:50', 15)).toBe('10:05');
   });
 });

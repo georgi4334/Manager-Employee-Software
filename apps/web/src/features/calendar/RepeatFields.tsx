@@ -11,7 +11,13 @@ import type { EventFormValues } from './forms';
 /** A Monday, so that weekday number n (Monday = 0) is `MONDAY + n` and Intl names it for us. */
 const MONDAY = '2024-01-01';
 
-export function RepeatFields({ form }: { form: UseFormReturn<EventFormValues> }) {
+export function RepeatFields({
+  form,
+  autoFocus,
+}: {
+  form: UseFormReturn<EventFormValues>;
+  autoFocus?: boolean;
+}) {
   const { t, i18n } = useTranslation('calendar');
   const messages = useMessages();
   const language = i18n.resolvedLanguage ?? 'en';
@@ -30,18 +36,20 @@ export function RepeatFields({ form }: { form: UseFormReturn<EventFormValues> })
   return (
     <fieldset className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
       <legend className="sr-only">{t('repeat.label')}</legend>
-      <Field label={t('repeat.label')}>
-        {(field) => (
-          <Select {...field} {...form.register('repeat')}>
-            <option value="none">{t('repeat.none')}</option>
-            {RECURRENCE_FREQS.map((freq) => (
-              <option key={freq} value={freq}>
-                {t(`repeat.freq.${freq}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      <div className={repeat === 'none' ? 'sm:col-span-2' : undefined}>
+        <Field label={t('repeat.label')}>
+          {(field) => (
+            <Select {...field} autoFocus={autoFocus} {...form.register('repeat')}>
+              <option value="none">{t('repeat.none')}</option>
+              {RECURRENCE_FREQS.map((freq) => (
+                <option key={freq} value={freq}>
+                  {t(`repeat.freq.${freq}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </div>
       {repeat !== 'none' && (
         <>
           <Field

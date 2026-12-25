@@ -246,6 +246,22 @@
       background-color: var(--glass-solid);
     }
   }
+  /* Today in the month grid: a glow from the top edge, gone before the titles at the bottom. */
+  .day-today {
+    background-image: radial-gradient(
+      130% 85% at 50% 0,
+      color-mix(in oklab, var(--brand) 45%, transparent),
+      transparent
+    );
+  }
+  /*
+   * An event in the week and day grids: a tint of its kind's colour (--event) with text in the same hue, pulled
+   * towards the foreground because the plain hues miss 4.5:1 on their own tint. Opaque: hour lines stay behind it.
+   */
+  .event-tint {
+    background-color: color-mix(in srgb, var(--event) 15%, var(--surface));
+    color: color-mix(in srgb, var(--event) 80%, var(--foreground));
+  }
   /* The dimmed layer behind a drawer or dialog: a light blur keeps the eye on what was opened. */
   .scrim {
     background-color: color-mix(in oklab, var(--foreground) 35%, transparent);

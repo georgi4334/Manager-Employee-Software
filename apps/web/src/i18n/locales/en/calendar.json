@@ -11,7 +11,20 @@
   "nav": {
     "previous": "Previous",
     "next": "Next",
-    "today": "Today"
+    "today": "Today",
+    "year": "Year",
+    "previousDay": "Previous day",
+    "nextDay": "Next day"
+  },
+  "filter": {
+    "open": "Filter",
+    "hidden_one": "{{count}} hidden",
+    "hidden_other": "{{count}} hidden"
+  },
+  "length": {
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h",
+    "both": "{{hours}} h {{minutes}} min"
   },
   "layers": {
     "label": "Show on the calendar",
@@ -31,16 +44,21 @@
     "empty": "Nothing in this period."
   },
   "day": {
+    "add": "Add an event",
     "empty": "Nothing on this day.",
     "allDay": "All day",
+    "allDayList": "All day: show every entry",
     "range": "{{start}} – {{end}}",
     "from": "From {{start}}",
     "until": "Until {{end}}",
     "span": "{{from}} – {{to}}",
     "pending": "pending",
-    "details": "Details"
+    "details": "Details",
+    "events": "Events"
   },
   "event": {
+    "added": "Event added.",
+    "dismiss": "Dismiss",
     "new": "New event",
     "edit": "Edit",
     "delete": "Delete",
@@ -54,9 +72,9 @@
   "form": {
     "newTitle": "New event",
     "editTitle": "Change event",
-    "scope": "Calendar",
+    "scope": "Who can see it",
     "scopes": {
-      "personal": "Only me",
+      "personal": "Me and guests",
       "team": "A team",
       "company": "Everybody"
     },
@@ -67,11 +85,21 @@
     "endDate": "End date",
     "startTime": "Start time",
     "endTime": "End time",
-    "location": "Location (optional)",
-    "description": "Description (optional)",
+    "location": "Location",
+    "description": "Description",
     "save": "Save",
     "saving": "Saving…",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "add": "Add event",
+    "length": "Duration",
+    "otherDay": "Ends on another day",
+    "more": {
+      "label": "Add to the event",
+      "repeat": "Repeat",
+      "reminder": "Reminder",
+      "location": "Location",
+      "description": "Description"
+    }
   },
   "rule": {
     "nonexistent_time": "That time does not exist on that day (clocks change)."
@@ -117,7 +145,6 @@
     "results": "Matching colleagues",
     "add": "Invite {{name}}",
     "remove": "Remove {{name}}",
-    "none": "No guests yet.",
     "noMatch": "Nobody found.",
     "limit": "At most {{count}} guests.",
     "organizer": "Organizer: {{name}}",

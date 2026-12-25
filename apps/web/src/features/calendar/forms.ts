@@ -15,6 +15,7 @@ import {
   type UpdateEventRequest,
 } from '@intime/contracts';
 import { z } from 'zod';
+import { minutesOf } from './time-grid';
 
 /** Messages are keys of `errors:validation`; rules mirror @intime/contracts (see forms.test.ts). */
 const date = z
@@ -162,7 +163,32 @@ export const toUpdateRequest = (
 const reminderValue = (event: CalendarEvent): string =>
   event.reminderMinutes ? String(event.reminderMinutes) : '';
 
-export const emptyEvent = (date: string): EventFormValues => ({
+const LAST_MINUTE = 24 * 60 - 1;
+const clock = (minutes: number): string => {
+  const kept = Math.max(0, Math.min(minutes, LAST_MINUTE));
+  return `${String(Math.floor(kept / 60)).padStart(2, '0')}:${String(kept % 60).padStart(2, '0')}`;
+};
+
+/** The end of an event of this length, on the same day at the latest. */
+export const endAfter = (start: string, minutes: number): string =>
+  clock(minutesOf(start) + minutes);
+
+/** Moves the end along when the start moves, so the event keeps its length (an hour when it had none). */
+export function endFor(before: string, end: string, start: string): string {
+  const length = TIME.test(before) && TIME.test(end) ? minutesOf(end) - minutesOf(before) : 0;
+  return endAfter(start, length > 0 ? length : 60);
+}
+
+/** The times a new event starts with: the next full hour today, the start of the working day otherwise. */
+export function suggestedTimes(date: string, today: string, now: number) {
+  const startTime = date === today ? clock(Math.min(Math.floor(now / 60) + 1, 23) * 60) : '09:00';
+  return { startTime, endTime: endAfter(startTime, 60) };
+}
+
+export const emptyEvent = (
+  date: string,
+  times: { startTime: string; endTime: string } = { startTime: '', endTime: '' },
+): EventFormValues => ({
   scope: 'personal',
   teamId: '',
   title: '',
@@ -171,8 +197,7 @@ export const emptyEvent = (date: string): EventFormValues => ({
   allDay: false,
   startDate: date,
   endDate: date,
-  startTime: '',
-  endTime: '',
+  ...times,
   repeat: 'none',
   interval: '1',
   weekdays: [],

@@ -139,10 +139,24 @@ async function openCard(
 ) {
   const main = within(await screen.findByRole('main'));
   const all = await main.findAllByRole('button', title ? { name: title } : {});
-  const cards = all.filter((b) => b.getAttribute('aria-haspopup') === 'dialog');
+  const cards = all.filter((b) => b.getAttribute('aria-haspopup') === 'dialog' && b.closest('li'));
   await user.click(cards[index]!);
   return within(await screen.findByRole('dialog'));
 }
+
+/** Opens the menu with the layers and countries. */
+/** The fields start filled in, so the old time goes first. */
+const setTime = async (
+  user: ReturnType<typeof userEvent.setup>,
+  field: HTMLElement,
+  time: string,
+) => {
+  await user.clear(field);
+  await user.type(field, time);
+};
+
+const openFilter = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await screen.findByRole('button', { name: /^Filter/ }));
 
 describe('access and structure', () => {
   it('is not for people without a calendar permission', async () => {
@@ -177,7 +191,7 @@ describe('access and structure', () => {
     await initTestI18n('bg');
     await renderApp(MARCH);
     expect(await screen.findByRole('heading', { name: 'Календар' })).toBeInTheDocument();
-    expect(await screen.findByText(/март 2030/)).toBeInTheDocument();
+    expect(await screen.findByRole('grid', { name: /март 2030/ })).toBeInTheDocument();
   });
 });
 
@@ -208,9 +222,7 @@ describe('month view', () => {
     const card = screen.getByText('Dentist').closest('li')!;
     expect(within(card).getByText('My events')).toBeInTheDocument();
     expect(within(card).getByText('09:00 – 10:00')).toBeInTheDocument();
-    // the date block on the right: day number and month
-    expect(within(card).getByText('10')).toBeInTheDocument();
-    expect(within(card).getByText('March')).toBeInTheDocument();
+    expect(within(card).getByText('1 h')).toBeInTheDocument();
     // a multi-day event marks every day it covers
     const day = (label: RegExp) => within(grid).getByRole('gridcell', { name: label });
     expect(day(/12 March 2030/)).toHaveAccessibleName(/1 entry/);
@@ -308,19 +320,228 @@ describe('month view', () => {
   });
 });
 
+describe('month header, tiles and day panel', () => {
+  const titled = (n: number, title: string, startTime: string, o: Partial<CalendarEvent> = {}) =>
+    event(n, { title, startTime, endTime: '18:00', ...o });
+  const panel = () => within(screen.getByRole('region', { name: /March 2030/ }));
+
+  it('picks the month and the year by name', async () => {
+    serve();
+    const { router } = await renderApp(MARCH);
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Month' }), 'September');
+    expect(await screen.findByRole('grid', { name: 'September 2030' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Year' }), '2031');
+    expect(await screen.findByRole('grid', { name: 'September 2031' })).toBeInTheDocument();
+    expect(router.state.location.search).toContain('date=2031-09-01');
+  });
+
+  it('says how much is hidden, and closes the filter on Escape and a click outside', async () => {
+    serve();
+    await renderApp(MARCH);
+    const user = userEvent.setup();
+    await openFilter(user);
+    await user.click(screen.getByRole('checkbox', { name: 'Team events' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Germany' }));
+    expect(screen.getByRole('button', { name: 'Filter 2 hidden' })).toBeInTheDocument();
+    // without the holidays layer its countries do not count
+    await user.click(screen.getByRole('checkbox', { name: 'Public holidays' }));
+    const button = screen.getByRole('button', { name: 'Filter 2 hidden' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    await user.click(button);
+    expect(screen.getByRole('checkbox', { name: 'Team events' })).not.toBeChecked();
+    await user.click(screen.getByRole('heading', { name: 'Calendar' }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('shows three titles in a day and counts the rest', async () => {
+    const restore = wideScreen();
+    try {
+      serve({
+        events: [
+          titled(1, 'One', '08:00'),
+          titled(2, 'Two', '09:00'),
+          titled(3, 'Three', '10:00'),
+          titled(4, 'Four', '11:00'),
+          titled(5, 'Five', '12:00'),
+        ],
+      });
+      await renderApp(MARCH);
+      const cell = within(
+        await screen.findByRole('gridcell', { name: /10 March 2030, 5 entries/ }),
+      );
+      expect(cell.getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'One',
+        'Two',
+        'Three',
+      ]);
+      expect(cell.getByText('+2 more')).toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  it('lists the picked day along its times, with guests, and opens an item', async () => {
+    const guest = (
+      n: number,
+      firstName: string,
+      response: 'accepted' | 'declined' = 'accepted',
+    ) => ({
+      employee: { id: uuid(300 + n), firstName, lastName: 'Test' },
+      response,
+    });
+    serve({
+      events: [
+        titled(1, 'Late', '13:00'),
+        titled(2, 'Early', '09:00', {
+          location: 'Room 2',
+          endTime: '10:15',
+          attendees: [
+            guest(1, 'Ada'),
+            guest(2, 'Bob'),
+            guest(3, 'Cid'),
+            guest(4, 'Never', 'declined'),
+          ],
+        }),
+      ],
+      publicHolidays: [feedDay('2030-03-10', 'BG', 'Free day')],
+    });
+    await renderApp(MARCH);
+    await screen.findByText('Free day');
+    await screen.findByText('Early');
+    expect(
+      panel()
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['Public holidays', 'Events']);
+    expect(
+      panel()
+        .getAllByRole('button', { name: /^(Free day|Early|Late)$/ })
+        .map((b) => b.textContent),
+    ).toEqual(['Free day', 'Early', 'Late']);
+    const early = within(panel().getByText('Early').closest('li')!);
+    expect(early.getByText('Room 2')).toBeInTheDocument();
+    expect(early.getByText('1 h 15 min')).toBeInTheDocument();
+    expect(early.getByText('Ada Test and Bob Test')).toBeInTheDocument();
+    expect(early.getByText('+1 more')).toBeInTheDocument();
+    await userEvent.setup().click(early.getByRole('button', { name: 'Early' }));
+    expect(await screen.findByRole('dialog', { name: 'Early' })).toBeInTheDocument();
+  });
+
+  it('shows who is away with the kind of leave and the dates, after the events', async () => {
+    as('hr');
+    serve({
+      events: [titled(1, 'Early', '09:00')],
+      leave: [
+        leaveRequest(1, { startDate: '2030-03-08', endDate: '2030-03-12', status: 'pending' }),
+      ],
+    });
+    await renderApp(MARCH);
+    const away = await waitFor(() => panel().getByRole('button', { name: 'Dan Dimitrov' }));
+    const row = within(away.closest('li')!);
+    expect(row.getByText('Annual leave (pending)')).toBeInTheDocument();
+    expect(row.getByText('8 Mar – 12 Mar')).toBeInTheDocument();
+    expect(
+      panel()
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['Events', 'Leave']);
+  });
+
+  it('steps day by day, and turns the month past the shown weeks', async () => {
+    serve();
+    await renderApp('/calendar?view=month&date=2030-03-10&day=2030-04-06');
+    const user = userEvent.setup();
+    const next = await screen.findByRole('button', { name: 'Next day' });
+    await user.click(next);
+    expect(screen.getByRole('grid', { name: 'March 2030' })).toBeInTheDocument();
+    expect(screen.getByRole('gridcell', { name: /7 April 2030/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(next);
+    expect(await screen.findByRole('grid', { name: 'April 2030' })).toBeInTheDocument();
+    expect(screen.getByRole('gridcell', { name: /\b8 April 2030/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+    expect(screen.getByRole('gridcell', { name: /\b7 April 2030/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('offers a new event on an empty day; a failure keeps the dialog and the input', async () => {
+    serve();
+    let broken = true;
+    server.use(
+      http.post(`${API}/calendar/events`, () =>
+        broken ? errorResponse('INTERNAL', 500) : HttpResponse.json(event(1), { status: 201 }),
+      ),
+    );
+    await renderApp('/calendar?view=month&date=2030-03-10&day=2030-03-20');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add an event' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New event' }));
+    expect(dialog.getByLabelText('Start date')).toHaveValue('2030-03-20');
+    await user.type(dialog.getByLabelText('Title'), 'Dentist');
+    await setTime(user, dialog.getByLabelText('Start time'), '09:00');
+    await setTime(user, dialog.getByLabelText('End time'), '10:00');
+    await user.click(dialog.getByRole('button', { name: 'Add event' }));
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Title')).toHaveValue('Dentist');
+    broken = false;
+    await user.click(dialog.getByRole('button', { name: 'Add event' }));
+    expect(await screen.findByText('Event added.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
 describe('week, day and agenda', () => {
-  it('lists the days of the week with empty days marked', async () => {
+  it('shows the week as seven tiles over the picked day on phones', async () => {
     const calls = serve({
       events: [event(1, { title: 'Dentist', startDate: '2030-03-05', endDate: '2030-03-05' })],
     });
-    await renderApp('/calendar?view=week&date=2030-03-04');
-    expect(await screen.findByText('Dentist')).toBeInTheDocument();
+    const { router } = await renderApp('/calendar?view=week&date=2030-03-04');
+    const grid = within(await screen.findByRole('grid'));
+    expect(grid.getAllByRole('gridcell')).toHaveLength(7);
     const q = calls.events.at(-1)!.searchParams;
     expect([q.get('from'), q.get('to')]).toEqual(['2030-03-04', '2030-03-10']);
-    expect(screen.getAllByText('Nothing on this day.')).toHaveLength(6);
+    expect(await screen.findByText('Nothing on this day.')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(await grid.findByRole('gridcell', { name: /5 March 2030, 1 entry/ }));
+    expect(await screen.findByText('Dentist')).toBeInTheDocument();
+    // a step past Sunday turns the week
+    await user.click(screen.getByRole('gridcell', { name: /10 March 2030/ }));
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(await screen.findByRole('gridcell', { name: /11 March 2030/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(router.state.location.search).toContain('date=2030-03-11');
   });
 
-  it('shows one day', async () => {
+  it('puts the hours of the week and the picked day in one card on wide screens', async () => {
+    const restore = wideScreen();
+    try {
+      serve({
+        events: [event(1, { title: 'Dentist', startDate: '2030-03-05', endDate: '2030-03-05' })],
+      });
+      await renderApp('/calendar?view=week&date=2030-03-04');
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: /^Tuesday.*5 March 2030/ }));
+      const panel = within(screen.getByRole('region', { name: /5 March 2030/ }));
+      await user.click(await panel.findByRole('button', { name: 'Dentist' }));
+      expect(await screen.findByRole('dialog', { name: 'Dentist' })).toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  it('shows one day, named once', async () => {
     const calls = serve({
       events: [event(1, { title: 'Dentist', startDate: '2030-03-04', endDate: '2030-03-04' })],
     });
@@ -328,6 +549,8 @@ describe('week, day and agenda', () => {
     expect(await screen.findByText('Dentist')).toBeInTheDocument();
     const q = calls.events.at(-1)!.searchParams;
     expect([q.get('from'), q.get('to')]).toEqual(['2030-03-04', '2030-03-04']);
+    expect(screen.queryByRole('button', { name: 'Next day' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   });
 
   it('lists only days with something in the agenda, and says so when there is nothing', async () => {
@@ -366,7 +589,7 @@ describe('week, day and agenda', () => {
     await screen.findByRole('grid');
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Week' }));
     await waitFor(() => expect(calls.events.at(-1)!.searchParams.get('from')).toBe('2030-03-04'));
-    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    expect(screen.queryByRole('grid', { name: 'March 2030' })).not.toBeInTheDocument();
   });
 });
 
@@ -445,6 +668,7 @@ describe('layers', () => {
     await renderApp(AGENDA);
     await screen.findByText('BG · Liberation Day');
     const user = userEvent.setup();
+    await openFilter(user);
     await user.click(screen.getByRole('checkbox', { name: 'Public holidays' }));
     expect(screen.queryByText('BG · Liberation Day')).not.toBeInTheDocument();
     expect(screen.getByText('Dentist')).toBeInTheDocument();
@@ -456,6 +680,7 @@ describe('layers', () => {
     server.use(...signedInHandlers(userWithPermissions({ 'calendar.manage_own': 'own' })));
     const calls = serve({ leave: [leaveRequest(1)] });
     await renderApp(AGENDA);
+    await openFilter(userEvent.setup());
     await screen.findByRole('checkbox', { name: 'My events' });
     expect(screen.queryByRole('checkbox', { name: 'Leave' })).not.toBeInTheDocument();
     expect(calls.leave).toEqual([]);
@@ -464,12 +689,13 @@ describe('layers', () => {
   it('does not ask for leave when the layer is switched off', async () => {
     const calls = serve({ leave: [leaveRequest(1)] });
     await renderApp(AGENDA);
+    await openFilter(userEvent.setup());
     await screen.findByRole('checkbox', { name: 'Leave' });
     await waitFor(() => expect(calls.leave.length).toBeGreaterThan(0));
     const before = calls.leave.length;
     await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Leave' }));
     await userEvent.setup().click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('checkbox', { name: 'Leave' });
+    await screen.findByRole('button', { name: 'Filter 1 hidden' });
     expect(calls.leave.length).toBe(before);
   });
 });
@@ -500,6 +726,7 @@ describe('public holidays from the feed', () => {
     expect(url.get('to')! >= url.get('from')!).toBe(true);
 
     const user = userEvent.setup();
+    await openFilter(user);
     await user.click(screen.getByRole('checkbox', { name: 'Public holidays' }));
     expect(screen.queryByRole('group', { name: 'Countries' })).not.toBeInTheDocument();
     const before = calls.feed.length;
@@ -513,6 +740,7 @@ describe('public holidays from the feed', () => {
     await renderApp(AGENDA);
     await screen.findByText('DE · Tag der Einheit');
     const user = userEvent.setup();
+    await openFilter(user);
     const countries = within(screen.getByRole('group', { name: 'Countries' }));
     expect(countries.getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked)).toEqual([
       true,
@@ -538,6 +766,7 @@ describe('public holidays from the feed', () => {
       ],
     });
     await renderApp(AGENDA);
+    await openFilter(userEvent.setup());
     expect(await screen.findByText('BG · Liberation Day')).toBeInTheDocument();
     expect(screen.getByText(/feed could not be reached/)).toBeInTheDocument();
   });
@@ -579,12 +808,13 @@ describe('creating events', () => {
     );
     await renderApp(AGENDA);
     const { user, form } = await open();
-    await user.click(form.getByRole('button', { name: 'Save' }));
-    expect(await screen.findAllByText('This field is required.')).toHaveLength(3); // title and both times
+    await user.click(form.getByRole('button', { name: 'Add event' }));
+    // the times start filled in, so only the title is missing
+    expect(await screen.findAllByText('This field is required.')).toHaveLength(1);
     await user.type(form.getByLabelText('Title'), 'Dentist');
-    await user.type(form.getByLabelText('Start time'), '10:00');
-    await user.type(form.getByLabelText('End time'), '09:00');
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await setTime(user, form.getByLabelText('Start time'), '10:00');
+    await setTime(user, form.getByLabelText('End time'), '09:00');
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     expect(await screen.findByText('The end cannot be before the start.')).toBeInTheDocument();
     expect(bodies).toEqual([]);
   });
@@ -602,9 +832,9 @@ describe('creating events', () => {
     const { user, form } = await open();
     expect(form.getByLabelText('Start date')).toHaveValue('2030-03-04');
     await user.type(form.getByLabelText('Title'), '  Dentist ');
-    await user.type(form.getByLabelText('Start time'), '09:00');
-    await user.type(form.getByLabelText('End time'), '10:30');
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await setTime(user, form.getByLabelText('Start time'), '09:00');
+    await setTime(user, form.getByLabelText('End time'), '10:30');
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     await waitFor(() =>
       expect(bodies).toEqual([
         {
@@ -637,39 +867,110 @@ describe('creating events', () => {
     await user.type(form.getByLabelText('Title'), 'Conference');
     await user.click(form.getByLabelText('All day'));
     expect(form.queryByLabelText('Start time')).not.toBeInTheDocument();
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ allDay: true });
     expect(bodies[0]).not.toHaveProperty('startTime');
   });
 
+  it('starts in the title with an hour filled in, and keeps the length when the start moves', async () => {
+    serve();
+    await renderApp(AGENDA);
+    const { user, form } = await open();
+    expect(form.getByLabelText('Title')).toHaveFocus();
+    expect(form.getByLabelText('Start time')).toHaveValue('09:00');
+    expect(form.getByLabelText('End time')).toHaveValue('10:00');
+    await user.click(form.getByRole('button', { name: '1 h 30 min' }));
+    expect(form.getByLabelText('End time')).toHaveValue('10:30');
+    expect(form.getByRole('button', { name: '1 h 30 min' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await setTime(user, form.getByLabelText('Start time'), '14:00');
+    expect(form.getByLabelText('End time')).toHaveValue('15:30');
+  });
+
+  it('asks for the last day only when it is another one, and moves it with the first', async () => {
+    serve();
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${API}/calendar/events`, async ({ request: r }) => {
+        bodies.push(await r.json());
+        return HttpResponse.json(event(1), { status: 201 });
+      }),
+    );
+    await renderApp(AGENDA);
+    const { user, form } = await open();
+    expect(form.queryByLabelText('End date')).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Ends on another day' }));
+    await setTime(user, form.getByLabelText('End date'), '2030-03-06');
+    await setTime(user, form.getByLabelText('Start date'), '2030-03-11');
+    expect(form.getByLabelText('End date')).toHaveValue('2030-03-13');
+    await user.type(form.getByLabelText('Title'), 'Trip');
+    await user.click(form.getByRole('button', { name: 'Add event' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ startDate: '2030-03-11', endDate: '2030-03-13' });
+  });
+
+  it('keeps place and description behind their buttons', async () => {
+    serve();
+    await renderApp(AGENDA);
+    const { user, form } = await open();
+    expect(form.queryByLabelText('Location')).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Location' }));
+    expect(form.getByLabelText('Location')).toHaveFocus();
+    expect(form.queryByRole('button', { name: 'Location' })).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Description' }));
+    expect(form.getByLabelText('Description')).toHaveFocus();
+  });
+
+  it('picks an only team by itself and forgets it for a personal event', async () => {
+    as('manager');
+    serve({ teams: [team(TEAM_A, 'Alpha', ME, [])] });
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${API}/calendar/events`, async ({ request: r }) => {
+        bodies.push(await r.json());
+        return HttpResponse.json(event(1), { status: 201 });
+      }),
+    );
+    await renderApp(AGENDA);
+    const { user, form } = await open();
+    await user.type(form.getByLabelText('Title'), 'Planning');
+    await user.click(form.getByRole('radio', { name: 'A team' }));
+    await waitFor(() => expect(form.getByLabelText('Team')).toHaveDisplayValue('Alpha'));
+    await user.click(form.getByRole('radio', { name: 'Me and guests' }));
+    await user.click(form.getByRole('button', { name: 'Add event' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ scope: 'personal' });
+    expect(bodies[0]).not.toHaveProperty('teamId');
+  });
+
   it('offers only "only me" to employees, more to managers and HR', async () => {
     const scopes = async () => {
       const { form } = await open();
-      return within(form.getByLabelText('Calendar'))
-        .getAllByRole('option')
-        .map((o) => o.textContent);
+      return form.queryAllByRole('radio').map((o) => o.closest('label')?.textContent);
     };
     serve();
     const first = await renderApp(AGENDA);
-    expect(await scopes()).toEqual(['Only me']);
+    expect(await scopes()).toEqual([]); // nothing to choose
     first.unmount();
     as('manager');
     serve();
     const second = await renderApp(AGENDA);
-    expect(await scopes()).toEqual(['Only me', 'A team']);
+    expect(await scopes()).toEqual(['Me and guests', 'A team']);
     second.unmount();
     as('hr');
     serve();
     await renderApp(AGENDA);
-    expect(await scopes()).toEqual(['Only me', 'A team', 'Everybody']);
+    expect(await scopes()).toEqual(['Me and guests', 'A team', 'Everybody']);
   });
 
   it('lets a manager pick only their own teams, and HR all of them', async () => {
     const teams = [team(TEAM_A, 'Alpha', ME, []), team(TEAM_B, 'Beta', uuid(99), [uuid(98)])];
     const options = async () => {
       const { user, form } = await open();
-      await user.selectOptions(form.getByLabelText('Calendar'), 'A team');
+      await user.click(form.getByRole('radio', { name: 'A team' }));
       return within(form.getByLabelText('Team'))
         .getAllByRole('option')
         .map((o) => o.textContent);
@@ -687,7 +988,7 @@ describe('creating events', () => {
 
   it('requires a team for a team event and sends it', async () => {
     as('hr');
-    serve({ teams: [team(TEAM_A, 'Alpha', null, [])] });
+    serve({ teams: [team(TEAM_A, 'Alpha', null, []), team(TEAM_B, 'Beta', null, [])] });
     const bodies: unknown[] = [];
     server.use(
       http.post(`${API}/calendar/events`, async ({ request: r }) => {
@@ -697,13 +998,13 @@ describe('creating events', () => {
     );
     await renderApp(AGENDA);
     const { user, form } = await open();
-    await user.selectOptions(form.getByLabelText('Calendar'), 'A team');
+    await user.click(form.getByRole('radio', { name: 'A team' }));
     await user.type(form.getByLabelText('Title'), 'Planning');
     await user.click(form.getByLabelText('All day'));
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     expect(await screen.findByText('This field is required.')).toBeInTheDocument();
     await user.selectOptions(form.getByLabelText('Team'), 'Alpha');
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ scope: 'team', teamId: TEAM_A });
   });
@@ -722,9 +1023,9 @@ describe('creating events', () => {
     await renderApp(AGENDA);
     const { user, form } = await open();
     await user.type(form.getByLabelText('Title'), 'Dentist');
-    await user.type(form.getByLabelText('Start time'), '03:30');
-    await user.type(form.getByLabelText('End time'), '05:00');
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await setTime(user, form.getByLabelText('Start time'), '03:30');
+    await setTime(user, form.getByLabelText('End time'), '05:00');
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
@@ -895,11 +1196,11 @@ describe('changing and deleting events', () => {
     await openCard(user);
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     const form = within(screen.getByRole('form', { name: 'Change event' }));
-    expect(form.queryByLabelText('Calendar')).not.toBeInTheDocument();
+    expect(form.queryByRole('radio')).not.toBeInTheDocument();
     const title = form.getByLabelText('Title');
     await user.clear(title);
     await user.type(title, 'Dentist (moved)');
-    await user.clear(form.getByLabelText('Location (optional)'));
+    await user.clear(form.getByLabelText('Location'));
     await user.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(bodies).toEqual([
@@ -1026,8 +1327,9 @@ describe('repeating events, guests and answers', () => {
     await renderApp(AGENDA);
     const { user, form } = await openNew();
     await user.type(form.getByLabelText('Title'), 'Sync');
-    await user.type(form.getByLabelText('Start time'), '09:00');
-    await user.type(form.getByLabelText('End time'), '09:30');
+    await setTime(user, form.getByLabelText('Start time'), '09:00');
+    await setTime(user, form.getByLabelText('End time'), '09:30');
+    await user.click(form.getByRole('button', { name: 'Repeat' }));
     await user.selectOptions(form.getByLabelText('Repeats'), 'weekly');
     await user.clear(form.getByLabelText('Interval in weeks'));
     await user.type(form.getByLabelText('Interval in weeks'), '2');
@@ -1037,7 +1339,7 @@ describe('repeating events, guests and answers', () => {
     await user.type(form.getByLabelText('Invite colleagues (type a name)'), 'dan');
     await user.click(await form.findByRole('button', { name: 'Invite Dan Dimitrov' }));
     expect(form.getByRole('button', { name: 'Remove Dan Dimitrov' })).toBeInTheDocument();
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     await waitFor(() =>
       expect(bodies).toEqual([
         {
@@ -1067,18 +1369,19 @@ describe('repeating events, guests and answers', () => {
     await renderApp(AGENDA);
     const { user, form } = await openNew();
     await user.type(form.getByLabelText('Title'), 'Sync');
-    await user.type(form.getByLabelText('Start time'), '09:00');
-    await user.type(form.getByLabelText('End time'), '09:30');
+    await setTime(user, form.getByLabelText('Start time'), '09:00');
+    await setTime(user, form.getByLabelText('End time'), '09:30');
     await user.type(form.getByLabelText('Invite colleagues (type a name)'), 'dan');
     await user.click(await form.findByRole('button', { name: 'Invite Dan Dimitrov' }));
     await user.click(form.getByRole('button', { name: 'Remove Dan Dimitrov' }));
-    expect(form.getByText('No guests yet.')).toBeInTheDocument();
+    expect(form.queryByRole('list', { name: 'Guests' })).not.toBeInTheDocument();
     await user.type(form.getByLabelText('Invite colleagues (type a name)'), 'zzz');
     expect(await form.findByText('Nobody found.')).toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Repeat' }));
     await user.selectOptions(form.getByLabelText('Repeats'), 'daily');
     await user.clear(form.getByLabelText('Interval in days'));
     await user.type(form.getByLabelText('Interval in days'), '0');
-    await user.click(form.getByRole('button', { name: 'Save' }));
+    await user.click(form.getByRole('button', { name: 'Add event' }));
     expect(await form.findByText('Enter a whole number from 1 to 30.')).toBeInTheDocument();
     expect(bodies).toEqual([]);
   });
@@ -1089,7 +1392,7 @@ describe('repeating events, guests and answers', () => {
     await renderApp(AGENDA);
     const { user, form } = await openNew();
     expect(form.getByLabelText('Invite colleagues (type a name)')).toBeInTheDocument();
-    await user.selectOptions(form.getByLabelText('Calendar'), 'team');
+    await user.click(form.getByRole('radio', { name: 'A team' }));
     expect(form.queryByLabelText('Invite colleagues (type a name)')).not.toBeInTheDocument();
     expect(form.queryByRole('button', { name: 'Find a time' })).not.toBeInTheDocument();
   });
@@ -1213,11 +1516,13 @@ describe('repeating events, guests and answers', () => {
       await renderApp(AGENDA);
       const { user, form } = await openNew();
       await user.type(form.getByLabelText('Title'), 'Sync');
-      await user.type(form.getByLabelText('Start time'), '09:00');
-      await user.type(form.getByLabelText('End time'), '09:30');
+      await setTime(user, form.getByLabelText('Start time'), '09:00');
+      await setTime(user, form.getByLabelText('End time'), '09:30');
+      await user.click(form.getByRole('button', { name: 'Reminder' }));
+      expect(form.getByLabelText('Reminder')).toHaveFocus();
       expect(form.getByLabelText('Reminder')).toHaveValue('');
       await user.selectOptions(form.getByLabelText('Reminder'), '1 day before');
-      await user.click(form.getByRole('button', { name: 'Save' }));
+      await user.click(form.getByRole('button', { name: 'Add event' }));
       await waitFor(() => expect(bodies).toHaveLength(1));
       expect(bodies[0]).toMatchObject({ reminderMinutes: 1440 });
     });
@@ -1235,14 +1540,15 @@ describe('repeating events, guests and answers', () => {
       await renderApp(AGENDA);
       const { user, form } = await openNew();
       await user.type(form.getByLabelText('Title'), 'Plain');
-      await user.type(form.getByLabelText('Start time'), '09:00');
-      await user.type(form.getByLabelText('End time'), '09:30');
-      await user.click(form.getByRole('button', { name: 'Save' }));
+      await setTime(user, form.getByLabelText('Start time'), '09:00');
+      await setTime(user, form.getByLabelText('End time'), '09:30');
+      await user.click(form.getByRole('button', { name: 'Add event' }));
       await waitFor(() => expect(bodies).toHaveLength(1));
       expect(bodies[0]).not.toHaveProperty('reminderMinutes');
       await user.click(await screen.findByRole('button', { name: 'New event' }));
       const again = within(await screen.findByRole('form', { name: 'New event' }));
-      await user.selectOptions(again.getByLabelText('Calendar'), 'company');
+      await user.click(again.getByRole('radio', { name: 'Everybody' }));
+      expect(again.queryByRole('button', { name: 'Reminder' })).not.toBeInTheDocument();
       expect(again.queryByLabelText('Reminder')).not.toBeInTheDocument();
     });
 
@@ -1429,7 +1735,7 @@ describe('repeating events, guests and answers', () => {
       expect(within(list).getAllByRole('button')).toHaveLength(2);
       await user.click(within(list).getByRole('button', { name: /14:30–15:30/ }));
       expect(form.getByLabelText('Start date')).toHaveValue('2030-03-06');
-      expect(form.getByLabelText('End date')).toHaveValue('2030-03-06');
+      expect(form.queryByRole('list', { name: 'Suggested times' })).not.toBeInTheDocument();
       expect(form.getByLabelText('Start time')).toHaveValue('14:30');
       expect(form.getByLabelText('End time')).toHaveValue('15:30');
     });

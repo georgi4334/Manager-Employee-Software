@@ -13,13 +13,15 @@ test('a repeating event with a guest: the guest answers, the organizer sees it',
   await form.getByLabel('Title').fill('Weekly sync');
   await form.getByLabel('Start time').fill('08:00');
   await form.getByLabel('End time').fill('08:30');
+  await form.getByRole('button', { name: 'Repeat', exact: true }).click();
   await form.getByLabel('Repeats').selectOption('weekly');
   await form.getByLabel('Ends').selectOption('count');
   await form.getByLabel('Number of times').fill('3');
+  await form.getByRole('button', { name: 'Reminder' }).click();
   await form.getByLabel('Reminder').selectOption({ label: '1 hour before' });
   await form.getByLabel('Invite colleagues (type a name)').fill('Eva');
   await form.getByRole('button', { name: 'Invite Eva Employee' }).click();
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: 'Add event' }).click();
   const mine = ada.getByText('Weekly sync').first().locator('xpath=ancestor::li');
   await expect(mine).toContainText('Repeats weekly');
   await expect(mine).toContainText('Reminder: 1 hour before');
@@ -75,6 +77,8 @@ test('find a time suggests a common free slot and fills the form', async ({ page
   const slots = form.getByRole('list', { name: 'Suggested times' });
   await expect(slots.getByRole('button').first()).toBeVisible();
   await slots.getByRole('button').first().click();
+  // picking a time closes the suggestions and leaves the fields filled
+  await expect(slots).toHaveCount(0);
   await expect(form.getByLabel('Start time')).not.toHaveValue('');
   await expect(form.getByLabel('End time')).not.toHaveValue('');
 });

@@ -11,7 +11,7 @@ test('an employee adds a personal event that nobody else sees', async ({ browser
   await form.getByLabel('Title').fill('Dentist');
   await form.getByLabel('Start time').fill('09:00');
   await form.getByLabel('End time').fill('10:30');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: 'Add event' }).click();
   await expect(eva.getByText('Dentist')).toBeVisible();
   await expect(eva.getByText('09:00 – 10:30')).toBeVisible();
   await expect(eva.getByText('My events', { exact: true }).first()).toBeVisible();
@@ -31,10 +31,13 @@ test('a company event reaches everybody, and only administrators can change it',
   await ada.goto('/calendar?view=agenda');
   await ada.getByRole('button', { name: 'New event' }).click();
   const form = ada.getByRole('form', { name: 'New event' });
-  await form.getByLabel('Calendar').selectOption({ label: 'Everybody' });
+  // the radio is visually hidden; its label is what a person clicks
+  await form.getByText('Everybody', { exact: true }).click();
   await form.getByLabel('Title').fill('Company picnic');
-  await form.getByLabel('All day').check();
-  await form.getByRole('button', { name: 'Save' }).click();
+  // the box itself is visually hidden; the row is what a person clicks
+  await form.getByText('All day').click();
+  await expect(form.getByLabel('All day')).toBeChecked();
+  await form.getByRole('button', { name: 'Add event' }).click();
   await expect(ada.getByText('Company picnic')).toBeVisible();
 
   const eva = await (await browser.newContext()).newPage();
