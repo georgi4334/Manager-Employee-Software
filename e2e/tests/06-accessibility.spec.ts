@@ -229,6 +229,9 @@ for (const variant of variants) {
       await settle(page, '/leave?tab=settings');
       await page.getByRole('button', { name: 'Edit Annual leave' }).click();
       found.push(...(await scan(page, '/leave settings (leave type dialog)')));
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Add company day' }).click();
+      found.push(...(await scan(page, '/leave settings (company day dialog)')));
       await settle(page, '/leave?tab=approvals');
       await page
         .getByRole('button', { name: /^Check the project impact/ })

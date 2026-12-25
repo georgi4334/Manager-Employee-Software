@@ -111,7 +111,8 @@ same transaction as the change (ADR 0004). Parameters: ids, dates, day count and
 form with its live day count in a dialog and a bottom toast confirms it; own requests with cancel),
 **Approvals** (pending requests the user may decide), **Team** (who is off, by date range, inside the scope; ten at
 a time while scrolling or with "Load more requests", `absences=true` leaves out rejected and cancelled ones on the server),
-**Settings** (HR: types and policies as aligned rows with days, carry-over and approval, added and edited in a dialog, holidays, privacy switch, balance adjustments). Strings en/de/bg.
+**Settings** (HR: types and policies as aligned rows with days, carry-over and approval, added and edited in a dialog,
+holidays of a country and year by month with company days added in a dialog and deleted after a question, holidays, privacy switch, balance adjustments). Strings en/de/bg.
 
 ## Consequences
 

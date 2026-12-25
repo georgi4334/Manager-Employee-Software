@@ -72,6 +72,16 @@ export const useHolidays = (year: number, country: string) =>
     retry: false,
   });
 
+/** The holidays of a year for the settings page; the shown days stay while others load. No country = nothing asked. */
+export const useHolidayYear = (year: number, country: string | null) =>
+  useQuery({
+    queryKey: leaveKeys.holidays(year, country ?? ''),
+    queryFn: () => fetchHolidays(year, country ?? ''),
+    placeholderData: keepPreviousData,
+    enabled: country !== null,
+    retry: false,
+  });
+
 /** Requests change balances and pending approvals everywhere, so everything under "leave" is refreshed. */
 function useRefresh() {
   const client = useQueryClient();

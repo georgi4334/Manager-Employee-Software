@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { LeaveBalance, LeaveType } from '@intime/contracts';
-import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarPlus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import { Input } from '@/shared/ui/input';
 import { Modal } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
 import { BottomToast } from '@/shared/ui/toast';
+import { YearNav } from '@/shared/ui/year-nav';
 import { requestFormSchema, toPreview, toRequest, type RequestFormValues } from './forms';
 import {
   useBalances,
@@ -100,34 +101,13 @@ function BalanceCards({ currentYear }: { currentYear: number }) {
     <Card className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-lg">{t('balance.title')}</CardTitle>
-        <div
-          className="flex items-center rounded-lg border border-border"
-          role="group"
-          aria-label={t('balance.year')}
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('balance.previousYear')}
-            onClick={() => setYear((y) => y - 1)}
-          >
-            <ChevronLeft className="size-5" aria-hidden="true" />
-          </Button>
-          <span
-            className="min-w-12 text-center text-sm font-semibold tabular-nums"
-            aria-live="polite"
-          >
-            {year}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('balance.nextYear')}
-            onClick={() => setYear((y) => y + 1)}
-          >
-            <ChevronRight className="size-5" aria-hidden="true" />
-          </Button>
-        </div>
+        <YearNav
+          year={year}
+          onChange={setYear}
+          label={t('balance.year')}
+          previousLabel={t('balance.previousYear')}
+          nextLabel={t('balance.nextYear')}
+        />
       </div>
       {balances.isPending && (
         <p role="status" className="text-sm text-muted-foreground">

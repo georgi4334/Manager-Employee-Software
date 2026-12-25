@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { COLOR_DOT } from './colors';
 import { ConflictsPanel } from './ConflictsPanel';
+import { DateTile } from './DateTile';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/shared/ui/alert';
@@ -81,13 +82,6 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
   const [mode, setMode] = useState<'approve' | 'reject' | null>(null);
 
   const StatusIcon = STATUS_ICON[request.status];
-  const tile = (date: string) => ({
-    month: formatDay(date, language, { month: 'short' }),
-    day: formatDay(date, language, { day: 'numeric' }),
-    weekday: formatDay(date, language, { weekday: 'short' }),
-  });
-  const first = tile(request.startDate);
-  const last = tile(request.endDate);
   const sameDay = request.startDate === request.endDate;
   const from = formatDay(request.startDate, language);
   const to = formatDay(request.endDate, language);
@@ -144,18 +138,10 @@ export function RequestRow({ request, showEmployee, decide, cancel }: RequestRow
         >
           <div className="flex min-w-0 items-center gap-3">
             <div aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
-              {[first, ...(sameDay ? [] : [last])].map((part, index) => (
+              {[request.startDate, ...(sameDay ? [] : [request.endDate])].map((part, index) => (
                 <div key={index} className="flex items-center gap-1.5">
                   {index > 0 && <span className="text-muted-foreground">→</span>}
-                  <div className="w-12 overflow-hidden rounded-lg border border-border bg-surface text-center">
-                    <p className="bg-secondary py-0.5 text-[0.65rem] font-semibold uppercase leading-none text-secondary-foreground">
-                      {part.month}
-                    </p>
-                    <p className="text-lg font-semibold leading-tight">{part.day}</p>
-                    <p className="pb-0.5 text-[0.65rem] leading-none text-muted-foreground">
-                      {part.weekday}
-                    </p>
-                  </div>
+                  <DateTile date={part} />
                 </div>
               ))}
             </div>
