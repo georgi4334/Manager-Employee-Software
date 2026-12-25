@@ -951,6 +951,14 @@ describe.skipIf(!urls)('leave over HTTP (real database)', () => {
       expect(
         (await list({ from: addDays(w1.endDate, 1), to: addDays(w1.endDate, 2) })).items,
       ).toEqual([]);
+      // absences leave out what is rejected or cancelled, also from the total and the pages
+      expect(await list({ absences: 'true', pageSize: 1 })).toMatchObject({
+        total: 1,
+        items: [{ id: a }],
+      });
+      expect((await list({ absences: 'true', pageSize: 1, page: 2 })).items).toEqual([]);
+      expect((await list({ absences: 'true', status: 'cancelled' })).items).toEqual([]);
+      expect((await list({ absences: 'false' })).total).toBe(2);
       const paged = await list({ pageSize: 1, page: 2 });
       expect(paged).toMatchObject({ total: 2, page: 2, pageSize: 1 });
       expect(paged.items).toHaveLength(1);
@@ -966,6 +974,7 @@ describe.skipIf(!urls)('leave over HTTP (real database)', () => {
         { pageSize: 101 },
         { from: 'x' },
         { approvable: 'maybe' },
+        { absences: 'maybe' },
       ]) {
         expect((await person.agent.get('/api/v1/leave/requests').query(bad)).status).toBe(400);
       }

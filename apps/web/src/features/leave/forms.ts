@@ -1,5 +1,6 @@
 import {
   LEAVE_COLORS,
+  MAX_ADJUSTMENT_DAYS,
   type AdjustBalanceRequest,
   type CreateHolidayRequest,
   type CreateLeaveRequest,
@@ -14,11 +15,13 @@ const date = z
   .min(1, { error: 'required', abort: true })
   .regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'invalidDate' });
 const name = z.string().trim().min(1, { error: 'required' }).max(100, { error: 'tooLong' });
+/** "2.5" or "2,5": phone keyboards offer the separator of the person's language. */
+const toDays = (value: string) => Number(value.trim().replace(',', '.'));
 const halfDays = z
   .string()
   .trim()
   .min(1, { error: 'required' })
-  .refine((v) => !Number.isNaN(Number(v)) && Number.isInteger(Number(v) * 2), {
+  .refine((v) => Number.isInteger(toDays(v) * 2), {
     error: 'invalidDays',
   });
 const country = z
@@ -73,17 +76,27 @@ export const decisionFormSchema = z.object({
 });
 export type DecisionFormValues = z.input<typeof decisionFormSchema>;
 
-export const typeFormSchema = z.object({
+const typeFields = z.object({
   name,
   tracksBalance: z.boolean(),
   requiresApproval: z.boolean(),
   isSick: z.boolean(),
   color: z.enum(LEAVE_COLORS),
   isActive: z.boolean(),
-  allowanceDays: halfDays,
-  carryOverMaxDays: halfDays,
+  allowanceDays: z.string(),
+  carryOverMaxDays: z.string(),
 });
-export type TypeFormValues = z.input<typeof typeFormSchema>;
+export type TypeFormValues = z.input<typeof typeFields>;
+
+/** The day fields count only with a yearly allowance; without one they are hidden and not sent. */
+export const typeFormSchema = z.discriminatedUnion('tracksBalance', [
+  typeFields.extend({
+    tracksBalance: z.literal(true),
+    allowanceDays: halfDays,
+    carryOverMaxDays: halfDays,
+  }),
+  typeFields.extend({ tracksBalance: z.literal(false) }),
+]);
 
 export const toTypeRequest = (v: TypeFormValues): CreateLeaveTypeRequest => ({
   name: v.name.trim(),
@@ -92,7 +105,7 @@ export const toTypeRequest = (v: TypeFormValues): CreateLeaveTypeRequest => ({
   isSick: v.isSick,
   color: v.color,
   ...(v.tracksBalance
-    ? { allowanceDays: Number(v.allowanceDays), carryOverMaxDays: Number(v.carryOverMaxDays) }
+    ? { allowanceDays: toDays(v.allowanceDays), carryOverMaxDays: toDays(v.carryOverMaxDays) }
     : {}),
 });
 
@@ -114,12 +127,10 @@ export type SettingsFormValues = z.input<typeof settingsFormSchema>;
 
 export const adjustFormSchema = z.object({
   employeeId: z.string().min(1, { error: 'required' }),
-  year: z
-    .string()
-    .regex(/^\d{4}$/, { error: 'required' })
-    .refine((v) => Number(v) >= 2000 && Number(v) <= 2100, { error: 'required' }),
-  delta: halfDays.refine((v) => Number(v) !== 0 && Math.abs(Number(v)) <= 60, {
-    error: 'invalidDays',
+  year: z.number().int().min(2000).max(2100),
+  direction: z.enum(['add', 'remove']),
+  days: halfDays.refine((v) => toDays(v) > 0 && toDays(v) <= MAX_ADJUSTMENT_DAYS, {
+    error: 'adjustDays',
   }),
 });
 export type AdjustFormValues = z.input<typeof adjustFormSchema>;
@@ -130,6 +141,6 @@ export const toAdjustRequest = (
 ): AdjustBalanceRequest => ({
   employeeId: v.employeeId,
   leaveTypeId,
-  year: Number(v.year),
-  delta: Number(v.delta),
+  year: v.year,
+  delta: v.direction === 'remove' ? -toDays(v.days) : toDays(v.days),
 });

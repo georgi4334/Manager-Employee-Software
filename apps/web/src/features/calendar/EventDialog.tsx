@@ -9,7 +9,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatDay } from '@/shared/lib/format';
 import { EventForm } from './EventForm';
 import { useDeleteEvent, useRespond } from './hooks';
-import { KIND_ACCENT, KIND_DOT } from './kinds';
+import { KIND_DOT, KIND_TEXT } from './kinds';
 import type { CalendarItem } from './items';
 import { SeriesScope } from './SeriesScope';
 import { useCalendarErrors } from './use-calendar-errors';
@@ -49,7 +49,6 @@ export function EventDialog({ item, date, onClose }: EventDialogProps) {
   };
   if (!shown) return null;
   const { item: current, date: day } = shown;
-  const accent = KIND_ACCENT[current.kind];
   const title = `${current.who ? `${current.who} · ` : ''}${current.title}`;
 
   return (
@@ -63,7 +62,9 @@ export function EventDialog({ item, date, onClose }: EventDialogProps) {
             className={cn('inline-block size-2 rounded-full', KIND_DOT[current.kind])}
             aria-hidden="true"
           />
-          <span className={cn('font-medium', accent.text)}>{t(`layers.${current.kind}`)}</span>
+          <span className={cn('font-medium', KIND_TEXT[current.kind])}>
+            {t(`layers.${current.kind}`)}
+          </span>
         </span>
       }
     >

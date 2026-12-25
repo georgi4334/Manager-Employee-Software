@@ -215,6 +215,7 @@ export class LeaveRequestsService {
           : query.status
             ? { status: query.status }
             : {}),
+        ...(query.absences ? { NOT: { status: { in: ['rejected', 'cancelled'] } } } : {}),
         ...(query.from ? { endDate: { gte: dateIn(query.from) } } : {}),
         ...(query.to ? { startDate: { lte: dateIn(query.to) } } : {}),
       };

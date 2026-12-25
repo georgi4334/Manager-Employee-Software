@@ -79,9 +79,15 @@ describe('leaveRequestQuerySchema', () => {
     });
   });
 
+  it('reads absences as a boolean, not as any text', () => {
+    expect(leaveRequestQuerySchema.parse({ absences: 'true' }).absences).toBe(true);
+    expect(leaveRequestQuerySchema.parse({ absences: 'false' }).absences).toBe(false);
+  });
+
   it.each([
     ['an unknown status', { status: 'deleted' }],
     ['approvable=maybe', { approvable: 'maybe' }],
+    ['absences=1', { absences: '1' }],
     ['a page size of 101', { pageSize: '101' }],
     ['a bad date', { from: 'yesterday' }],
     ['a non-uuid employee', { employeeId: 'me' }],

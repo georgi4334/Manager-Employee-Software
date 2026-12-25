@@ -88,7 +88,8 @@ Notification params carry the date only. The e-mail never carries details (ADR 0
 
 ### 4. Web
 
-Leave approvals: "Check project impact" per pending request. My time: "Compare with attendance" under the week (hidden
+Leave approvals: "Check project impact" per pending request, a full-width row that opens in place into one block each
+for projects (share of time as a bar and in words), milestones and tasks due (date on the right), with counts. My time: "Compare with attendance" under the week (hidden
 without `attendance.view`), also shown in the approvals detail of a timesheet. Notification texts and settings entries
 for the two reminders in en/de/bg.
 

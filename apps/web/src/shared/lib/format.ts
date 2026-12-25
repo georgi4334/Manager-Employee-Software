@@ -38,6 +38,15 @@ export function formatMoney(minor: number, currency: string, language: string): 
   return formatNumber(minor / 100, language, { style: 'currency', currency });
 }
 
+/** A country's name in the user's language; a code without one is shown as it is. */
+export function formatCountry(code: string, language: string): string {
+  try {
+    return new Intl.DisplayNames(intlLocale(language), { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 /** "HR, Manager and Employee" / "HR, Manager und Employee": a list in the language's own style. */
 export function formatList(items: readonly string[], language: string): string {
   return new Intl.ListFormat(intlLocale(language), { style: 'long', type: 'conjunction' }).format(

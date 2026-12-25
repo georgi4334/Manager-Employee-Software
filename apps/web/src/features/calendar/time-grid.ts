@@ -68,9 +68,65 @@ export function layoutDay(items: readonly CalendarItem[], date: string): Segment
   return result;
 }
 
-/** Items shown in the all-day row: all-day items and leave/holiday layers. */
-export const allDayOn = (items: readonly CalendarItem[], date: string): CalendarItem[] =>
-  items.filter((item) => item.allDay && item.startDate <= date && date <= item.endDate);
+/** An all-day item as one bar over the shown days it covers. */
+export interface Span {
+  item: CalendarItem;
+  /** Index of the first and last shown day it covers. */
+  from: number;
+  to: number;
+  /** Its row among the bars. */
+  lane: number;
+  /** It began before, or goes on after, the shown days. */
+  before: boolean;
+  after: boolean;
+}
+
+/** Stacks the all-day items of the shown days: earlier and longer ones on top, each in the first free row. */
+export function layoutSpans(items: readonly CalendarItem[], days: readonly string[]): Span[] {
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (!first || !last) return [];
+  const laneEnds: number[] = [];
+  return items
+    .filter((item) => item.allDay && item.startDate <= last && item.endDate >= first)
+    .map((item) => ({
+      item,
+      from: Math.max(0, days.indexOf(item.startDate)),
+      to: item.endDate > last ? days.length - 1 : days.indexOf(item.endDate),
+      before: item.startDate < first,
+      after: item.endDate > last,
+    }))
+    .sort((a, b) => a.from - b.from || b.to - a.to || a.item.key.localeCompare(b.item.key))
+    .map((span) => {
+      let lane = laneEnds.findIndex((end) => end < span.from);
+      if (lane === -1) lane = laneEnds.length;
+      laneEnds[lane] = span.to;
+      return { ...span, lane };
+    });
+}
+
+/** Rows the closed all-day section takes at most. */
+const CLOSED_ROWS = 2;
+
+/** What the all-day section draws: closed, one row of bars and a count per day once two rows do not hold them all. */
+export function spanRows(
+  spans: readonly Span[],
+  dayCount: number,
+  open: boolean,
+): { shown: Span[]; hidden: number[]; rows: number; folds: boolean } {
+  const lanes = Math.max(1, ...spans.map((span) => span.lane + 1));
+  const folds = lanes > CLOSED_ROWS;
+  const bars = folds && !open ? CLOSED_ROWS - 1 : lanes;
+  return {
+    shown: spans.filter((span) => span.lane < bars),
+    hidden: Array.from(
+      { length: dayCount },
+      (_, day) => spans.filter((s) => s.lane >= bars && s.from <= day && day <= s.to).length,
+    ),
+    rows: folds && !open ? CLOSED_ROWS : lanes,
+    folds,
+  };
+}
 
 /** Saturday or Sunday. */
 export const isWeekend = (date: string): boolean => {

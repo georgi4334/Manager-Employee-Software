@@ -7,7 +7,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   emptyEvent,
+  endAfter,
   eventFormSchema,
+  eventLength,
+  suggestedTimes,
   toCreateRequest,
   toUpdateRequest,
   valuesOf,
@@ -255,5 +258,31 @@ describe('event form', () => {
         'reminderMinutes',
       );
     });
+  });
+});
+
+describe('times of a new event', () => {
+  it('starts at nine, or at the next full hour today', () => {
+    const at = (now: number) => suggestedTimes('2026-11-03', '2026-11-03', now);
+    expect(suggestedTimes('2026-11-04', '2026-11-03', 900)).toEqual({
+      startTime: '09:00',
+      endTime: '10:00',
+    });
+    expect(at(14 * 60 + 20)).toEqual({ startTime: '15:00', endTime: '16:00' });
+    expect(at(23 * 60 + 30)).toEqual({ startTime: '23:00', endTime: '23:59' });
+  });
+  it('works out the length, an hour when the times do not say', () => {
+    expect(eventLength('09:00', '10:30')).toBe(90);
+    expect(eventLength('', '')).toBe(60);
+    expect(eventLength('10:00', '09:00')).toBe(60);
+  });
+  it('uses the intended length only for an end cut off at the last minute of the day', () => {
+    expect(eventLength('23:00', '23:59', 120)).toBe(120);
+    expect(eventLength('23:00', '23:59')).toBe(59);
+    expect(eventLength('09:00', '10:30', 120)).toBe(90);
+  });
+  it('ends an event on the same day at the latest', () => {
+    expect(endAfter('09:50', 15)).toBe('10:05');
+    expect(endAfter('23:00', 90)).toBe('23:59');
   });
 });

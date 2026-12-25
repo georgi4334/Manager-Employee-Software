@@ -1,5 +1,11 @@
 import type { LeaveRequest } from '@intime/contracts';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   adjustBalance,
   createHoliday,
@@ -43,10 +49,36 @@ export const useLeaveRequests = (params: RequestParams, enabled = true) =>
     retry: false,
   });
 
+export const ABSENCE_PAGE_SIZE = 10;
+
+/** Who is off in a period, ten requests at a time. */
+export const useAbsences = (from: string, to: string, enabled: boolean) =>
+  useInfiniteQuery({
+    queryKey: leaveKeys.absences(from, to),
+    queryFn: ({ pageParam }) =>
+      fetchRequests({ from, to, absences: true, page: pageParam, pageSize: ABSENCE_PAGE_SIZE }),
+    initialPageParam: 1,
+    placeholderData: keepPreviousData,
+    getNextPageParam: (last) =>
+      last.page * last.pageSize < last.total ? last.page + 1 : undefined,
+    enabled,
+    retry: false,
+  });
+
 export const useHolidays = (year: number, country: string) =>
   useQuery({
     queryKey: leaveKeys.holidays(year, country),
     queryFn: () => fetchHolidays(year, country),
+    retry: false,
+  });
+
+/** The holidays of a year for the settings page; the shown days stay while others load. No country = nothing asked. */
+export const useHolidayYear = (year: number, country: string | null) =>
+  useQuery({
+    queryKey: leaveKeys.holidays(year, country ?? ''),
+    queryFn: () => fetchHolidays(year, country ?? ''),
+    placeholderData: keepPreviousData,
+    enabled: country !== null,
     retry: false,
   });
 

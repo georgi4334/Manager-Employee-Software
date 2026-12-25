@@ -1,11 +1,14 @@
 import { addDays } from '@intime/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLoadMore } from '@/shared/lib/use-load-more';
 import { Alert } from '@/shared/ui/alert';
+import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { useLeaveRequests } from './hooks';
+import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
+import { useAbsences } from './hooks';
 import { RequestRow } from './RequestRow';
 import { useLeaveErrors } from './use-leave-errors';
 
@@ -16,11 +19,14 @@ export function TeamTab({ today }: { today: string }) {
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(addDays(today, 30));
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
-  const list = useLeaveRequests({ from, to, page: 1, pageSize: 100 }, valid);
-  // Rejected and cancelled requests are not absences.
-  const absences = (list.data?.items ?? []).filter(
-    (r) => r.status === 'approved' || r.status === 'pending',
-  );
+  const list = useAbsences(from, to, valid);
+  const pages = list.data?.pages ?? [];
+  const absences = pages.flatMap((page) => page.items);
+  const total = pages[0]?.total ?? 0;
+  const canLoad = Boolean(list.hasNextPage) && !list.isFetching && !list.isFetchNextPageError;
+  const sentinel = useLoadMore<HTMLDivElement>(() => {
+    if (canLoad) void list.fetchNextPage();
+  }, canLoad);
 
   return (
     <div className="space-y-3">
@@ -37,7 +43,15 @@ export function TeamTab({ today }: { today: string }) {
           )}
         </Field>
       </div>
-      {list.isError && <Alert tone="danger">{errors.apiError(list.error)}</Alert>}
+      {list.isLoading && (
+        <SkeletonGroup label={t('loading')} className="space-y-2">
+          <SkeletonCard rows={1} className="min-h-0" />
+          <SkeletonCard rows={1} className="min-h-0" />
+        </SkeletonGroup>
+      )}
+      {list.isError && !list.isFetchNextPageError && (
+        <Alert tone="danger">{errors.apiError(list.error)}</Alert>
+      )}
       {valid && list.data && absences.length === 0 && (
         <Card>
           <p className="text-center text-sm text-muted-foreground">{t('team.empty')}</p>
@@ -49,6 +63,33 @@ export function TeamTab({ today }: { today: string }) {
             <RequestRow key={request.id} request={request} showEmployee cancel />
           ))}
         </ul>
+      )}
+      <div ref={sentinel} aria-hidden="true" />
+      {list.isFetchingNextPage && (
+        <SkeletonGroup label={t('team.loadingMore')} className="space-y-2">
+          <SkeletonCard rows={1} className="min-h-0" />
+          <SkeletonCard rows={1} className="min-h-0" />
+        </SkeletonGroup>
+      )}
+      {list.isFetchNextPageError && <Alert tone="danger">{errors.apiError(list.error)}</Alert>}
+      {list.hasNextPage && (
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button
+            variant="secondary"
+            onClick={() => void list.fetchNextPage()}
+            disabled={list.isFetching}
+          >
+            {t('team.loadMore')}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            {t('team.shown', { shown: absences.length, total })}
+          </p>
+        </div>
+      )}
+      {absences.length > 0 && !list.hasNextPage && (
+        <p className="pt-1 text-center text-sm text-muted-foreground">
+          {t('team.allShown', { count: total })}
+        </p>
       )}
     </div>
   );

@@ -78,19 +78,19 @@ balance until someone decides (or the requester's request is cancelled by an app
 
 ### 5. Who sees what (endpoints under `/api/v1/leave`)
 
-| Endpoint                                     | Permission                    | Rules                                                                                           |
-| -------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `GET /types`                                 | authenticated                 | active types (HR sees inactive ones too)                                                        |
-| `POST/PATCH /types[/:id]`                    | `leave.manage_types_policies` | includes the policy fields                                                                      |
-| `GET/PUT /settings`                          | `leave.manage_types_policies` | `hideSickTypeFromTeam`, `defaultCountry`                                                        |
-| `GET /holidays?year&country`                 | authenticated                 | built-in + custom days for a country (own country by default)                                   |
-| `POST/DELETE /holidays[/:id]`                | `leave.manage_types_policies` | custom holidays                                                                                 |
-| `GET /balances?employeeId&year`              | `leave.view_balance`          | own by default; others only inside the scope                                                    |
-| `POST /balances/adjustments`                 | `leave.adjust_balance`        | `{ employeeId, leaveTypeId, year, delta }`, audited                                             |
-| `POST /requests`                             | `leave.request`               | create                                                                                          |
-| `GET /requests`                              | `leave.view`                  | filters `employeeId`, `status`, `from`, `to`, `approvable`; only people inside the scope; paged |
-| `POST /requests/:id/{approve,reject,cancel}` | `leave.approve` / owner       | rules above                                                                                     |
-| `POST /requests/preview`                     | `leave.request`               | counted days and balance effect for a date range, without saving (live feedback in the form)    |
+| Endpoint                                     | Permission                    | Rules                                                                                                       |
+| -------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /types`                                 | authenticated                 | active types (HR sees inactive ones too)                                                                    |
+| `POST/PATCH /types[/:id]`                    | `leave.manage_types_policies` | includes the policy fields                                                                                  |
+| `GET/PUT /settings`                          | `leave.manage_types_policies` | `hideSickTypeFromTeam`, `defaultCountry`                                                                    |
+| `GET /holidays?year&country`                 | authenticated                 | built-in + custom days for a country (own country by default)                                               |
+| `POST/DELETE /holidays[/:id]`                | `leave.manage_types_policies` | custom holidays                                                                                             |
+| `GET /balances?employeeId&year`              | `leave.view_balance`          | own by default; others only inside the scope                                                                |
+| `POST /balances/adjustments`                 | `leave.adjust_balance`        | `{ employeeId, leaveTypeId, year, delta }`, audited                                                         |
+| `POST /requests`                             | `leave.request`               | create                                                                                                      |
+| `GET /requests`                              | `leave.view`                  | filters `employeeId`, `status`, `from`, `to`, `approvable`, `absences`; only people inside the scope; paged |
+| `POST /requests/:id/{approve,reject,cancel}` | `leave.approve` / owner       | rules above                                                                                                 |
+| `POST /requests/preview`                     | `leave.request`               | counted days and balance effect for a date range, without saving (live feedback in the form)                |
 
 ### 6. Privacy
 
@@ -107,9 +107,14 @@ same transaction as the change (ADR 0004). Parameters: ids, dates, day count and
 
 ### 8. Web
 
-"Leave" entry: **My leave** (balance cards, request form with live day count, own requests with cancel),
-**Approvals** (pending requests the user may decide), **Team** (who is off, by date range, inside the scope),
-**Settings** (HR: types and policies, holidays, privacy switch, balance adjustments). Strings en/de/bg.
+"Leave" entry: **My leave** (balance: days left per type over a slim used/pending bar; "Request leave" opens the
+form with its live day count in a dialog and a bottom toast confirms it; own requests with cancel),
+**Approvals** (pending requests the user may decide), **Team** (who is off, by date range, inside the scope; ten at
+a time while scrolling or with "Load more requests", `absences=true` leaves out rejected and cancelled ones on the server),
+**Settings** (HR: types and policies as aligned rows with days, carry-over and approval, added and edited in a dialog,
+holidays of a country and year by month with company days added in a dialog and deleted after a question, the sick-type switch and default
+country, and balance adjustments: person, year, add or remove days, with the days left now and after the change. The page reads that
+balance for the current year only, because reading creates and freezes it). Strings en/de/bg.
 
 ## Consequences
 

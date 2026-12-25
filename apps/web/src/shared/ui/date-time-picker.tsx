@@ -116,12 +116,21 @@ export function PickerInput({
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [open]);
 
+  // In a dialog the panel can open below the visible part.
+  useEffect(() => {
+    if (open) document.getElementById(popoverId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, popoverId]);
+
   const toggle = () => {
     if (open) return close(false);
     const text = input.current?.value ?? '';
     setCurrent(complete(kind, text) ? text : '');
     const rect = wrapper.current?.getBoundingClientRect();
-    setAlignRight(Boolean(rect && rect.left + 320 > window.innerWidth));
+    // Inside a dialog the panel has to fit the dialog, not the window.
+    const edge =
+      wrapper.current?.closest('[role="dialog"]')?.getBoundingClientRect().right ??
+      window.innerWidth;
+    setAlignRight(Boolean(rect && rect.left + 320 > edge));
     setOpen(true);
   };
 
@@ -203,7 +212,7 @@ export function PickerInput({
           data-state={presence.state}
           style={{ '--pop-origin': alignRight ? 'top right' : 'top left' } as CSSProperties}
           className={cn(
-            'motion-pop menu-panel absolute top-full z-40 mt-1 w-[19.5rem] max-w-[calc(100vw-2rem)] p-3',
+            'motion-pop menu-panel absolute top-full z-40 scroll-my-4 mt-1 w-[19.5rem] max-w-[calc(100vw-2rem)] p-3',
             alignRight ? 'right-0' : 'left-0',
           )}
         >

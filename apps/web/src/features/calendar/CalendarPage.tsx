@@ -1,5 +1,10 @@
-import { PUBLIC_HOLIDAY_COUNTRIES, todayIn, type PublicHolidayCountry } from '@intime/contracts';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  addDays,
+  PUBLIC_HOLIDAY_COUNTRIES,
+  todayIn,
+  type PublicHolidayCountry,
+} from '@intime/contracts';
+import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -9,14 +14,29 @@ import { useHolidays } from '@/features/leave/hooks';
 import { useHolidayName, useTypeName } from '@/features/leave/names';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
+import { Modal } from '@/shared/ui/modal';
+import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
+import { BottomToast } from '@/shared/ui/toast';
+import { cn } from '@/shared/lib/cn';
 import { formatDay } from '@/shared/lib/format';
-import { CALENDAR_VIEWS, eachDay, rangeFor, shift, yearsIn, type CalendarView } from './dates';
+import { CalendarHeader } from './CalendarHeader';
+import {
+  CALENDAR_VIEWS,
+  eachDay,
+  firstOfMonth,
+  monthOf,
+  rangeFor,
+  shift,
+  yearsIn,
+  type CalendarView,
+} from './dates';
 import { DayList } from './DayList';
+import { DayPanel } from './DayPanel';
 import { EventForm } from './EventForm';
+import { suggestedTimes } from './forms';
 import { useEvents, useLeaveLayer, usePublicHolidays } from './hooks';
-import { LayerToggle } from './LayerToggle';
+import { FilterMenu } from './FilterMenu';
 import { EventDialog } from './EventDialog';
-import { KIND_DOT } from './kinds';
 import { ITEM_KINDS, itemFromEvent, type CalendarItem, type ItemKind } from './items';
 import { MonthGrid } from './MonthGrid';
 import { useCalendarErrors } from './use-calendar-errors';
@@ -27,6 +47,13 @@ import { useNowMinutes } from './use-now';
 
 /** The short label shown before a holiday's name ('ENG' because GB here means England). */
 const COUNTRY_SHORT: Record<PublicHolidayCountry, string> = { BG: 'BG', DE: 'DE', GB: 'ENG' };
+
+/** The grid and the day panel side by side; seven time columns need more room, so the week waits longer. */
+const COLUMNS: Record<Exclude<CalendarView, 'agenda'>, string> = {
+  month: 'xl:grid-cols-[minmax(0,1fr)_17rem] 2xl:grid-cols-[minmax(0,1fr)_20rem]',
+  week: '2xl:grid-cols-[minmax(0,1fr)_20rem]',
+  day: 'xl:grid-cols-[minmax(0,1fr)_20rem]',
+};
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isView = (value: string | null): value is CalendarView =>
@@ -52,7 +79,10 @@ export function CalendarPage() {
   const [countries, setCountries] = useState<ReadonlySet<PublicHolidayCountry>>(
     new Set(PUBLIC_HOLIDAY_COUNTRIES),
   );
-  const [creating, setCreating] = useState(false);
+  // The stamp gives every opening a fresh form.
+  const [creating, setCreating] = useState({ open: false, stamp: 0 });
+  const closeCreating = () => setCreating((current) => ({ ...current, open: false }));
+  const [toast, setToast] = useState<number | null>(null);
   const [opened, setOpened] = useState<{ key: string; date: string } | null>(null);
 
   // Dates follow the user's own time zone setting when there is one, else the browser's.
@@ -60,6 +90,8 @@ export function CalendarPage() {
   const today = todayIn(zone);
   const now = useNowMinutes(zone);
   const wide = useMediaQuery('(min-width: 768px)');
+  // Beside the menu seven days have room for titles only on wider screens.
+  const titles = useMediaQuery('(min-width: 1024px)');
   const requestedView = params.get('view');
   const view: CalendarView = isView(requestedView) ? requestedView : defaultView();
   const requestedDate = params.get('date');
@@ -188,21 +220,41 @@ export function CalendarPage() {
   const openItem = opened ? (items.find((i) => i.key === opened.key) ?? null) : null;
   const open = (item: CalendarItem, date: string) => setOpened({ key: item.key, date });
 
+  const create = () => setCreating({ open: true, stamp: Date.now() });
+  const step = (direction: -1 | 1) => {
+    const next = addDays(selected, direction);
+    // In the week `date` is the picked day itself, so a step past Sunday turns the week.
+    go(view === 'month' && next >= from && next <= to ? { day: next } : { date: next });
+  };
+  const header = (
+    <CalendarHeader
+      title={title}
+      month={view === 'month' ? firstOfMonth(anchor) : null}
+      filter={
+        <FilterMenu
+          kinds={ITEM_KINDS.filter((kind) => kind !== 'leave' || canSeeLeave)}
+          layers={layers}
+          onToggleLayer={toggle}
+          countries={countries}
+          onToggleCountry={toggleCountry}
+          offline={offline}
+        />
+      }
+      onMonth={(date) => go({ date })}
+      onStep={(direction) => go({ date: shift(view, anchor, direction) })}
+      onToday={() => go({ date: today })}
+    />
+  );
+
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className={cn('mx-auto space-y-4', view === 'agenda' ? 'max-w-6xl' : 'max-w-[90rem]')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <Button onClick={() => setCreating(true)} disabled={creating}>
+        <Button aria-haspopup="dialog" onClick={create}>
+          <Plus className="size-4" aria-hidden="true" />
           {t('event.new')}
         </Button>
       </div>
-
-      {creating && (
-        <section className="space-y-3 rounded-xl glass p-4">
-          <h2 className="text-base font-semibold">{t('form.newTitle')}</h2>
-          <EventForm defaultDate={selected} onDone={() => setCreating(false)} />
-        </section>
-      )}
 
       <TabList
         label={t('views.label')}
@@ -211,112 +263,85 @@ export function CalendarPage() {
         onChange={(name) => go({ view: name as (typeof CALENDAR_VIEWS)[number], date: selected })}
       />
 
-      <div className="flex items-center justify-between gap-3 rounded-xl glass p-2">
-        <Button
-          variant="secondary"
-          size="icon"
-          aria-label={t('nav.previous')}
-          onClick={() => go({ date: shift(view, anchor, -1) })}
-        >
-          <ChevronLeft className="size-5" aria-hidden="true" />
-        </Button>
-        <div className="flex min-w-0 flex-col items-center gap-1">
-          <p className="text-center text-xl font-semibold" aria-live="polite">
-            {title}
-          </p>
-          <Button variant="secondary" onClick={() => go({ date: today })}>
-            {t('nav.today')}
-          </Button>
-        </div>
-        <Button
-          variant="secondary"
-          size="icon"
-          aria-label={t('nav.next')}
-          onClick={() => go({ date: shift(view, anchor, 1) })}
-        >
-          <ChevronRight className="size-5" aria-hidden="true" />
-        </Button>
-      </div>
-
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="sr-only">{t('layers.label')}</legend>
-        {ITEM_KINDS.filter((kind) => kind !== 'leave' || canSeeLeave).map((kind) => (
-          <LayerToggle
-            key={kind}
-            checked={layers.has(kind)}
-            onChange={() => toggle(kind)}
-            dot={KIND_DOT[kind]}
-            label={t(`layers.${kind}`)}
-          />
-        ))}
-      </fieldset>
-
-      {showHolidays && (
-        <div className="space-y-2">
-          <fieldset className="flex flex-wrap items-center gap-2">
-            <legend className="sr-only">{t('holidays.label')}</legend>
-            {PUBLIC_HOLIDAY_COUNTRIES.map((country) => (
-              <LayerToggle
-                key={country}
-                checked={countries.has(country)}
-                onChange={() => toggleCountry(country)}
-                label={t(`holidays.countries.${country}`)}
-              />
-            ))}
-          </fieldset>
-          <p className="text-sm text-muted-foreground">
-            {offline ? t('holidays.offline') : t('holidays.informational')}
-          </p>
-        </div>
-      )}
-
       {failed && <Alert tone="danger">{errors.apiError(failed)}</Alert>}
-      {events.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('loading')}
-        </p>
-      )}
 
-      {view === 'month' ? (
-        <div className="space-y-4">
-          <MonthGrid
-            anchor={anchor}
-            selected={selected}
-            today={today}
-            items={items}
-            onSelect={(date) => go({ day: date })}
-            onOpen={open}
-            wide={wide}
-          />
-          <DayList days={[selected]} items={items} today={today} onOpen={open} />
-        </div>
-      ) : wide && (view === 'week' || view === 'day') ? (
-        <div className="space-y-4">
-          <TimeGrid
-            days={days}
-            items={items}
-            today={today}
-            now={now}
-            selected={selected}
-            onSelect={(date) => go({ date })}
-            onOpen={open}
-          />
-          <DayList days={[selected]} items={items} today={today} onOpen={open} />
-        </div>
+      {view === 'agenda' ? (
+        <>
+          <div className="rounded-xl glass p-3 md:px-5">{header}</div>
+          {events.isPending ? (
+            <SkeletonGroup label={t('loading')} className="space-y-2">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-24 w-full rounded-xl" />
+            </SkeletonGroup>
+          ) : (
+            <DayList days={days} items={items} today={today} onOpen={open} />
+          )}
+        </>
       ) : (
-        <DayList
-          days={days}
-          items={items}
-          today={today}
-          skipEmpty={view === 'agenda'}
-          onOpen={open}
-        />
+        <div className={cn('grid gap-5 rounded-xl glass p-3 md:p-5', COLUMNS[view])}>
+          <div className="min-w-0 space-y-4">
+            {header}
+            {(view === 'week' && titles) || (view === 'day' && wide) ? (
+              <TimeGrid
+                days={days}
+                items={items}
+                today={today}
+                now={now}
+                selected={selected}
+                onSelect={(date) => go({ date })}
+                onOpen={open}
+              />
+            ) : (
+              // On small screens a day is only its panel, and the week a row of tiles above it.
+              view !== 'day' && (
+                <MonthGrid
+                  days={days}
+                  label={title}
+                  month={view === 'month' ? monthOf(anchor) : undefined}
+                  selected={selected}
+                  today={today}
+                  items={items}
+                  onSelect={(date) => go(view === 'month' ? { day: date } : { date })}
+                  onOpen={open}
+                  wide={titles}
+                />
+              )
+            )}
+          </div>
+          <DayPanel
+            date={selected}
+            items={items}
+            loading={events.isPending}
+            beside={view === 'week' ? '2xl' : 'xl'}
+            onStep={view === 'day' ? undefined : step}
+            onOpen={open}
+            onAdd={create}
+          />
+        </div>
       )}
 
       <EventDialog
         item={openItem}
         date={opened?.date ?? selected}
         onClose={() => setOpened(null)}
+      />
+      <Modal open={creating.open} onClose={closeCreating} title={t('form.newTitle')}>
+        <EventForm
+          key={creating.stamp}
+          defaultDate={selected}
+          defaultTimes={suggestedTimes(selected, today, now)}
+          onDone={closeCreating}
+          onSaved={() => {
+            closeCreating();
+            setToast(Date.now());
+          }}
+        />
+      </Modal>
+      <BottomToast
+        message={toast === null ? null : t('event.added')}
+        stamp={toast ?? 0}
+        dismissLabel={t('event.dismiss')}
+        onDismiss={() => setToast(null)}
       />
     </div>
   );

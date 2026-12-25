@@ -19,6 +19,7 @@ test('the employee asks for leave and compares presence with time', async ({ pag
   const { from, to } = later();
   await signIn(page, EMPLOYEE_EMAIL);
   await page.goto('/leave');
+  await page.getByRole('button', { name: 'Request leave' }).click();
   await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Annual leave' });
   await page.getByLabel('From', { exact: true }).fill(from);
   await page.getByLabel('To', { exact: true }).fill(to);

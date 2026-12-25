@@ -34,10 +34,11 @@
     "adjustment": "Korrektur",
     "used": "Genommen",
     "pending": "Beantragt",
-    "remaining": "Verbleibend",
     "empty": "Keine Urlaubsart mit Jahresanspruch.",
-    "usedCount": "{{value}} genommen",
-    "leftCount": "{{value}} übrig"
+    "usedOf_one": "{{used}} von {{total}} Tag genommen",
+    "usedOf_other": "{{used}} von {{total}} Tagen genommen",
+    "daysLeft_one": "Tag übrig",
+    "daysLeft_other": "Tage übrig"
   },
   "form": {
     "title": "Urlaub beantragen",
@@ -60,7 +61,8 @@
       "remainingAfter": "Verbleibend nach diesem Antrag: {{value}}",
       "notEnough": "Das sind mehr Tage, als Sie übrig haben.",
       "checking": "Wird berechnet…"
-    }
+    },
+    "dismiss": "Schließen"
   },
   "requests": {
     "mine": "Meine Anträge",
@@ -68,7 +70,9 @@
     "cancel": "Antrag stornieren",
     "cancelling": "Wird storniert…",
     "reason": "Notiz: {{text}}",
+    "note": "Notiz",
     "comment": "Kommentar: {{text}}",
+    "commentLabel": "Kommentar",
     "list": "Urlaubsanträge"
   },
   "approvals": {
@@ -84,6 +88,11 @@
     "requester": "{{name}}"
   },
   "team": {
+    "loadingMore": "Weitere Anträge werden geladen…",
+    "loadMore": "Weitere Anträge laden",
+    "shown": "{{shown}} von {{total}} Anträgen angezeigt",
+    "allShown_one": "{{count}} Antrag angezeigt, das ist alles",
+    "allShown_other": "Alle {{count}} Anträge angezeigt",
     "title": "Wer ist abwesend",
     "from": "Von",
     "to": "Bis",
@@ -93,6 +102,23 @@
   },
   "settings": {
     "types": {
+      "addTitle": "Urlaubsart hinzufügen",
+      "editNamed": "{{name}} bearbeiten",
+      "saved": "Urlaubsart gespeichert.",
+      "perYear": "Pro Jahr",
+      "carryOverShort": "Übertrag",
+      "approval": "Genehmigung",
+      "noLimit": "Unbegrenzt",
+      "none": "Keiner",
+      "needed": "Nötig",
+      "automatic": "Automatisch",
+      "systemSick": "Vorgegeben, ohne Grund gespeichert",
+      "sickNote": "Ohne Grund gespeichert",
+      "locked": "Diese Art ist vorgegeben. Name und Anrechnung können nicht geändert werden.",
+      "approvalHint": "Wenn aus, werden Anträge automatisch genehmigt.",
+      "tracksHint": "Tage werden von einer jährlichen Anzahl abgezogen, die Sie festlegen.",
+      "sickHint": "Für Krankheit. Ein Grund kann nicht angegeben werden.",
+      "activeHint": "Diese Art kann für neue Anträge gewählt werden.",
       "title": "Urlaubsarten",
       "add": "Art hinzufügen",
       "name": "Name",
@@ -111,47 +137,73 @@
       "system": "Vorgegeben"
     },
     "colors": {
-      "primary": "Blau",
+      "primary": "Orange",
       "success": "Grün",
-      "warning": "Orange",
+      "warning": "Bernstein",
       "danger": "Rot",
-      "info": "Türkis",
-      "accent": "Violett"
+      "info": "Blau",
+      "accent": "Rostbraun"
     },
     "holidays": {
+      "none": "Für dieses Land ({{country}}) sind keine Feiertage eingebaut. Fügen Sie sie als betriebsfreie Tage hinzu, damit Urlaub richtig gezählt wird.",
+      "added": "Betriebsfreier Tag hinzugefügt.",
+      "deleted": "Betriebsfreier Tag gelöscht.",
+      "addShort": "Hinzufügen",
+      "appliesTo": "Gilt für",
+      "everyone": "Alle",
+      "otherCountry": "Anderes Land",
+      "countryCode": "Ländercode",
+      "countryCodeHint": "Zwei Buchstaben, zum Beispiel FR.",
+      "companyDay": "Betriebsfreier Tag",
+      "weekend": "Am Wochenende",
+      "halfDayHint": "Nur der halbe Tag ist frei, Urlaub an diesem Tag zählt als halber Tag.",
+      "deleteNamed": "{{name}} löschen",
+      "deleteTitle": "{{name}} löschen?",
+      "deleteText": "Neue Urlaubsanträge berücksichtigen diesen Tag nicht mehr. Bereits gestellte Anträge behalten ihre Tage.",
+      "deleting": "Wird gelöscht…",
+      "nationalCount_one": "{{formattedCount}} Feiertag",
+      "nationalCount_other": "{{formattedCount}} Feiertage",
+      "companyCount_one": "{{formattedCount}} betriebsfreier Tag",
+      "companyCount_other": "{{formattedCount}} betriebsfreie Tage",
+      "weekendCount_one": "{{formattedCount}} am Wochenende",
+      "weekendCount_other": "{{formattedCount}} am Wochenende",
       "title": "Feiertage",
       "year": "Jahr",
       "country": "Land",
-      "countryHint": "Zwei Buchstaben, zum Beispiel BG oder DE. Die nationalen Feiertage von Bulgarien und Deutschland sind eingebaut.",
-      "none": "Keine Feiertage für dieses Land und Jahr.",
       "add": "Betriebsfreien Tag hinzufügen",
       "date": "Datum",
       "name": "Name",
-      "allCountries": "Alle Länder",
       "halfDay": "Halber Tag",
       "delete": "Löschen",
-      "compensation": "Ersatzruhetag für {{name}}",
-      "builtIn": "Eingebaut",
-      "custom": "Von der Personalabteilung"
+      "compensation": "Ersatzruhetag für {{name}}"
     },
     "privacy": {
       "title": "Einstellungen",
-      "hideSick": "Art der Krankmeldung vor Kolleginnen und Kollegen verbergen (sie sehen nur „Abwesend“)",
+      "hideSick": "Art der Krankmeldung vor Kolleginnen und Kollegen verbergen",
+      "hideSickHint": "Sie sehen nur „Abwesend“.",
       "country": "Standardland für Feiertage",
-      "countryHint": "Gilt für Personen ohne Land. Zwei Buchstaben, zum Beispiel BG.",
+      "countryHint": "Gilt für Personen ohne Land.",
+      "noCountry": "Kein Standardland",
       "save": "Speichern",
       "saving": "Wird gespeichert…",
-      "saved": "Gespeichert."
+      "saved": "Einstellungen gespeichert."
     },
     "adjust": {
       "title": "Urlaubskonto korrigieren",
       "employee": "Mitarbeiter:in",
       "year": "Jahr",
-      "delta": "Zu addierende Tage (negativ zum Abziehen)",
-      "deltaHint": "In Schritten von einem halben Tag.",
-      "submit": "Korrigieren",
+      "change": "Änderung",
+      "add": "Hinzufügen",
+      "remove": "Abziehen",
+      "days": "Tage",
+      "daysHint": "In Schritten von einem halben Tag.",
+      "leftNow": "Jetzt übrig",
+      "leftAfter": "Nach der Änderung",
+      "otherYear": "Die verbleibenden Tage werden nur für das laufende Jahr angezeigt.",
+      "belowZero": "Der Jahresanspruch kann nicht unter null fallen. Ziehen Sie weniger Tage ab.",
+      "submit": "Konto korrigieren",
       "working": "Wird korrigiert…",
-      "done": "Verbleibend: {{value}} Tage.",
+      "done": "Urlaubskonto korrigiert: {{value}} übrig.",
       "choose": "Mitarbeiter:in auswählen"
     }
   },

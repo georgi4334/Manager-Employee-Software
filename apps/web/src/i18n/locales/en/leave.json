@@ -34,10 +34,11 @@
     "adjustment": "Adjustment",
     "used": "Used",
     "pending": "Pending",
-    "remaining": "Remaining",
     "empty": "No leave type with a yearly allowance.",
-    "usedCount": "{{value}} used",
-    "leftCount": "{{value}} left"
+    "usedOf_one": "{{used}} of {{total}} day used",
+    "usedOf_other": "{{used}} of {{total}} days used",
+    "daysLeft_one": "day left",
+    "daysLeft_other": "days left"
   },
   "form": {
     "title": "Request leave",
@@ -60,7 +61,8 @@
       "remainingAfter": "Remaining after this request: {{value}}",
       "notEnough": "This is more than the days you have left.",
       "checking": "Calculating…"
-    }
+    },
+    "dismiss": "Dismiss"
   },
   "requests": {
     "mine": "My requests",
@@ -68,7 +70,9 @@
     "cancel": "Cancel request",
     "cancelling": "Cancelling…",
     "reason": "Note: {{text}}",
+    "note": "Note",
     "comment": "Comment: {{text}}",
+    "commentLabel": "Comment",
     "list": "Leave requests"
   },
   "approvals": {
@@ -84,6 +88,11 @@
     "requester": "{{name}}"
   },
   "team": {
+    "loadingMore": "Loading more requests…",
+    "loadMore": "Load more requests",
+    "shown": "{{shown}} of {{total}} requests shown",
+    "allShown_one": "All {{count}} request shown",
+    "allShown_other": "All {{count}} requests shown",
     "title": "Who is off",
     "from": "From",
     "to": "To",
@@ -93,6 +102,23 @@
   },
   "settings": {
     "types": {
+      "addTitle": "Add leave type",
+      "editNamed": "Edit {{name}}",
+      "saved": "Leave type saved.",
+      "perYear": "Per year",
+      "carryOverShort": "Carry-over",
+      "approval": "Approval",
+      "noLimit": "No limit",
+      "none": "None",
+      "needed": "Needed",
+      "automatic": "Automatic",
+      "systemSick": "Built in, no reason stored",
+      "sickNote": "No reason stored",
+      "locked": "This type is built in, so its name and what it counts against cannot be changed.",
+      "approvalHint": "When off, requests are approved automatically.",
+      "tracksHint": "Days are taken from a yearly number you set.",
+      "sickHint": "For illness. People cannot enter a reason.",
+      "activeHint": "People can choose this type for new requests.",
       "title": "Leave types",
       "add": "Add type",
       "name": "Name",
@@ -111,47 +137,73 @@
       "system": "Built in"
     },
     "colors": {
-      "primary": "Blue",
+      "primary": "Orange",
       "success": "Green",
-      "warning": "Orange",
+      "warning": "Amber",
       "danger": "Red",
-      "info": "Cyan",
-      "accent": "Purple"
+      "info": "Blue",
+      "accent": "Rust"
     },
     "holidays": {
+      "none": "InTime has no built-in holidays for this country ({{country}}). Add them as company days so that leave is counted correctly.",
+      "added": "Company day added.",
+      "deleted": "Company day deleted.",
+      "addShort": "Add",
+      "appliesTo": "Applies to",
+      "everyone": "Everyone",
+      "otherCountry": "Other country",
+      "countryCode": "Country code",
+      "countryCodeHint": "Two letters, for example FR.",
+      "companyDay": "Company day",
+      "weekend": "On a weekend",
+      "halfDayHint": "Only half of the day is off, so leave on it counts as half a day.",
+      "deleteNamed": "Delete {{name}}",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteText": "New leave requests will no longer take this day into account. Requests already made keep their days.",
+      "deleting": "Deleting…",
+      "nationalCount_one": "{{formattedCount}} public holiday",
+      "nationalCount_other": "{{formattedCount}} public holidays",
+      "companyCount_one": "{{formattedCount}} company day",
+      "companyCount_other": "{{formattedCount}} company days",
+      "weekendCount_one": "{{formattedCount}} on a weekend",
+      "weekendCount_other": "{{formattedCount}} on a weekend",
       "title": "Public holidays",
       "year": "Year",
       "country": "Country",
-      "countryHint": "Two-letter code, for example BG or DE. Bulgarian and German national days are built in.",
-      "none": "No holidays for this country and year.",
       "add": "Add company day",
       "date": "Date",
       "name": "Name",
-      "allCountries": "All countries",
       "halfDay": "Half day",
       "delete": "Delete",
-      "compensation": "Day off for {{name}}",
-      "builtIn": "Built in",
-      "custom": "Added by HR"
+      "compensation": "Day off for {{name}}"
     },
     "privacy": {
       "title": "Workspace settings",
-      "hideSick": "Hide the type of sick leave from colleagues (they only see “Absent”)",
+      "hideSick": "Hide the type of sick leave from colleagues",
+      "hideSickHint": "They only see “Absent”.",
       "country": "Default holiday country",
-      "countryHint": "Used for people without a country. Two-letter code, for example BG.",
+      "countryHint": "Used for people without a country.",
+      "noCountry": "No default country",
       "save": "Save",
       "saving": "Saving…",
-      "saved": "Saved."
+      "saved": "Workspace settings saved."
     },
     "adjust": {
       "title": "Adjust a balance",
       "employee": "Employee",
       "year": "Year",
-      "delta": "Days to add (negative to subtract)",
-      "deltaHint": "In steps of half a day.",
-      "submit": "Adjust",
+      "change": "Change",
+      "add": "Add",
+      "remove": "Remove",
+      "days": "Days",
+      "daysHint": "In steps of half a day.",
+      "leftNow": "Left now",
+      "leftAfter": "After the change",
+      "otherYear": "The days left are only shown for the current year.",
+      "belowZero": "The yearly allowance cannot go below zero. Remove fewer days.",
+      "submit": "Adjust balance",
       "working": "Adjusting…",
-      "done": "The balance is now {{value}} days remaining.",
+      "done": "Balance adjusted: {{value}} left.",
       "choose": "Choose an employee"
     }
   },

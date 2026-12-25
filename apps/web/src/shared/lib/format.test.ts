@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRelative } from './format';
+import { formatCountry, formatRelative } from './format';
 
 describe('formatRelative', () => {
   const now = new Date('2026-12-22T12:00:00Z');
@@ -11,5 +11,13 @@ describe('formatRelative', () => {
   });
   it('is empty for an invalid date', () => {
     expect(formatRelative('nope', 'en', now)).toBe('');
+  });
+});
+
+describe('formatCountry', () => {
+  it('names countries in the language and keeps what has no name', () => {
+    expect(formatCountry('DE', 'en')).toBe('Germany');
+    expect(formatCountry('DE', 'de')).toBe('Deutschland');
+    expect(formatCountry('not a code', 'en')).toBe('not a code');
   });
 });

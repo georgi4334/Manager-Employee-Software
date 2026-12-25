@@ -105,6 +105,13 @@ describe('type form', () => {
   ])('rejects %s', (_label, patch, expected) => {
     expect(issues(typeFormSchema.safeParse({ ...type, ...patch }))).toContain(expected);
   });
+
+  it('ignores the hidden day fields without a yearly allowance, but nothing else', () => {
+    const free = { ...type, tracksBalance: false, allowanceDays: '', carryOverMaxDays: 'lots' };
+    expect(typeFormSchema.safeParse(free).success).toBe(true);
+    expect(createLeaveTypeRequestSchema.safeParse(toTypeRequest(free)).success).toBe(true);
+    expect(issues(typeFormSchema.safeParse({ ...free, name: '' }))).toEqual(['name:required']);
+  });
 });
 
 describe('holiday, settings and adjustment forms', () => {
@@ -144,17 +151,25 @@ describe('holiday, settings and adjustment forms', () => {
     ).toEqual(['defaultCountry:invalidCountry']);
   });
 
-  it('adjustment: half days, never zero, within the limit', () => {
-    const base = { employeeId: ID, year: '2026', delta: '2.5' };
+  it('adjustment: whole or half days above zero, added or removed, within the limit', () => {
+    const base = { employeeId: ID, year: 2026, direction: 'add' as const, days: '2.5' };
     expect(adjustFormSchema.safeParse(base).success).toBe(true);
     const body = toAdjustRequest(base, ID);
     expect(body).toEqual({ employeeId: ID, leaveTypeId: ID, year: 2026, delta: 2.5 });
     expect(adjustBalanceRequestSchema.safeParse(body).success).toBe(true);
-    for (const delta of ['0', '0.25', '61', '-61', '', 'x']) {
-      expect(adjustFormSchema.safeParse({ ...base, delta }).success, delta).toBe(false);
+    const removed = toAdjustRequest({ ...base, direction: 'remove', days: '60' }, ID);
+    expect(removed.delta).toBe(-60);
+    expect(adjustBalanceRequestSchema.safeParse(removed).success).toBe(true);
+    for (const days of ['0', '0.25', '60.5', '-1', '', 'x', '1,5,5']) {
+      expect(adjustFormSchema.safeParse({ ...base, days }).success, days).toBe(false);
     }
-    expect(adjustFormSchema.safeParse({ ...base, delta: '-60' }).success).toBe(true);
-    expect(adjustFormSchema.safeParse({ ...base, year: '26' }).success).toBe(false);
+    expect(adjustFormSchema.safeParse({ ...base, year: 1999 }).success).toBe(false);
     expect(adjustFormSchema.safeParse({ ...base, employeeId: '' }).success).toBe(false);
+  });
+
+  it('days may be typed with a decimal comma', () => {
+    const base = { employeeId: ID, year: 2026, direction: 'add' as const, days: '2,5' };
+    expect(adjustFormSchema.safeParse(base).success).toBe(true);
+    expect(toAdjustRequest(base, ID).delta).toBe(2.5);
   });
 });

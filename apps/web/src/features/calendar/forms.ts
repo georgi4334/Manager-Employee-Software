@@ -15,6 +15,7 @@ import {
   type UpdateEventRequest,
 } from '@intime/contracts';
 import { z } from 'zod';
+import { minutesOf } from './time-grid';
 
 /** Messages are keys of `errors:validation`; rules mirror @intime/contracts (see forms.test.ts). */
 const date = z
@@ -162,7 +163,36 @@ export const toUpdateRequest = (
 const reminderValue = (event: CalendarEvent): string =>
   event.reminderMinutes ? String(event.reminderMinutes) : '';
 
-export const emptyEvent = (date: string): EventFormValues => ({
+const LAST_MINUTE = 24 * 60 - 1;
+const clock = (minutes: number): string => {
+  const kept = Math.max(0, Math.min(minutes, LAST_MINUTE));
+  return `${String(Math.floor(kept / 60)).padStart(2, '0')}:${String(kept % 60).padStart(2, '0')}`;
+};
+
+/** The end of an event of this length, on the same day at the latest. */
+export const endAfter = (start: string, minutes: number): string =>
+  clock(minutesOf(start) + minutes);
+
+/**
+ * How long the event is meant to last (an hour when the times do not say). An end cut off at the
+ * last minute of the day hides that, so the length it was cut from can be passed as `intended`.
+ */
+export function eventLength(start: string, end: string, intended?: number): number {
+  if (intended && end === clock(LAST_MINUTE)) return intended;
+  const length = TIME.test(start) && TIME.test(end) ? minutesOf(end) - minutesOf(start) : 0;
+  return length > 0 ? length : 60;
+}
+
+/** The times a new event starts with: the next full hour today, the start of the working day otherwise. */
+export function suggestedTimes(date: string, today: string, now: number) {
+  const startTime = date === today ? clock(Math.min(Math.floor(now / 60) + 1, 23) * 60) : '09:00';
+  return { startTime, endTime: endAfter(startTime, 60) };
+}
+
+export const emptyEvent = (
+  date: string,
+  times: { startTime: string; endTime: string } = { startTime: '', endTime: '' },
+): EventFormValues => ({
   scope: 'personal',
   teamId: '',
   title: '',
@@ -171,8 +201,7 @@ export const emptyEvent = (date: string): EventFormValues => ({
   allDay: false,
   startDate: date,
   endDate: date,
-  startTime: '',
-  endTime: '',
+  ...times,
   repeat: 'none',
   interval: '1',
   weekdays: [],

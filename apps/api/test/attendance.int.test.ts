@@ -416,7 +416,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       const notes = await notesOf(dan);
       const note = notes.find((n) => n.type === 'attendance.corrected');
       expect(note?.params).toEqual({ date: ago(20), action: 'created' });
-      expect(JSON.stringify(note)).not.toMatch(/09:00|Forgot/);
+      expect(JSON.stringify(note)).not.toContain('Forgot'); // the times are ruled out by the exact params above
     });
 
     it('does not let employees correct anybody, nor managers themselves on old days', async () => {
@@ -523,7 +523,10 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       ).toHaveLength(1); // the manager's change only
       const logs = await system.auditLog.findMany({ where: { entityId: created.id } });
       expect(logs.map((l) => l.action)).toEqual(['attendance.updated']);
-      expect(JSON.stringify(logs)).not.toMatch(/17:00|08:30|Changed/);
+      // Only the values: the entry also has its own timestamp, which can read 17:00.
+      expect(JSON.stringify(logs.map((l) => [l.before, l.after]))).not.toMatch(
+        /17:00|08:30|Changed/,
+      );
 
       // deleting
       expect((await person.agent.delete(`/api/v1/attendance/records/${created.id}`)).status).toBe(

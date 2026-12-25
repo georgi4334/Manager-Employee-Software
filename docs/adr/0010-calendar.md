@@ -48,8 +48,7 @@ no notifications in this step (invitations arrive with Phase 4).
 
 "Calendar" page, 375 px first: views **Month** (grid with markers; tapping a day lists it), **Week** and **Day**
 (stacked day sections, all-day first), **Agenda** (next days as a list; default on narrow screens). Layer toggles:
-Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissions). Create/edit form in the page
-(no modal), delete with confirmation. All strings en/de/bg.
+Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissions). The create form opens in a dialog (see "Update: month view"), delete with confirmation. All strings en/de/bg.
 
 ## Update: time grid and weekends (2026-10)
 
@@ -60,10 +59,9 @@ Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissio
   that span midnight are cut per day. Below the grid the list of the selected day keeps the full
   details and actions (edit, delete, answer), which are also the accessible representation; the
   blocks in the grid are visual only (`aria-hidden`). Phones keep the day list.
-- Today is a filled orange pill in the headers; a red line (`--danger`) marks the current time in
+- Today is marked in the headers as in the month (see "Update: month view" below); a red line (`--danger`) marks the current time in
   today's column, with the time in the gutter, in the workspace time zone, updated every 30 s.
-- The month grid shows up to two event titles per day on wider screens (+N for more); phones keep
-  the dots. Layout of overlapping blocks is the pure `layoutDay` (`features/calendar/time-grid.ts`).
+- The month grid: see "Update: month view" below. Layout of overlapping blocks is the pure `layoutDay` (`features/calendar/time-grid.ts`).
 
 ## Consequences
 
@@ -94,3 +92,30 @@ Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissio
   reason masking is unchanged: the dialog uses the same item the list shows).
 - Editing happens inside the dialog (the form replaces the details and returns to them after saving);
   deleting asks for confirmation and, for a series, which events, then closes the dialog.
+
+## Update: month view
+
+- The days are separate tiles of one size (solid, not glass: 42 blurred panes would be slow). From `lg` a tile shows
+  up to three titles, each a thin bar in the colour of its kind plus the text, then "+N more"; narrower screens show
+  dots. Today glows from the top edge (`.day-today`, `aria-current="date"`), the picked day has a dashed outline.
+- The picked day is a panel (`DayPanel`) beside the grid from `xl`, under it otherwise, in up to three sections
+  (`groupDay`, `itemLength` in `day-groups.ts`, pure): public holidays (one line each), events (whole days first, then
+  each beside its hours) and leave (initials, name, type and dates). The whole row opens the item. Its
+  arrows step by day and turn the month past the shown weeks. Beside the grid it scrolls inside the grid's height.
+- One header for all views (`CalendarHeader`): month and year drop-downs in the month view, the period as text
+  elsewhere, Today and the arrows. Layers and countries are in `FilterMenu`; its button says how many are hidden.
+- Week and day have the same card: the time grid (each day a rounded column under a tile like the month's; events are
+  blocks tinted in the colour of their kind, `.event-tint`, with a bar at the edge, title, time and guests' initials when
+  there is room; all-day items are bars over the days they cover, `layoutSpans`; the section is closed at two rows at most: when they
+  do not hold everything, one row of bars and "+N more" per day, `spanRows`, and a button or a count opens the whole
+  list, which scrolls after six rows) and the day panel, beside it from `2xl` in the week and from `xl`
+  in the day, else under it. The day has no tiles and no panel heading, since the header names it. Below `lg` the week is
+  one row of month tiles over the panel; on phones the day is only the panel. This replaces the card list below the time grid;
+  `DayList` is the agenda's: one card per day (the date tile of leave, `shared/ui/date-tile`, the date and how many
+  entries) with a row per item (`ItemRow`: an icon or initials in the colour of its kind, details, the time at the right).
+- New event opens in the shared `Modal` in every view, on the picked day; a bottom toast confirms it. The focus starts in
+  the title and the times are filled in (`suggestedTimes`: the next full hour today, else 09:00, for an hour). Moving
+  the start moves the end along (`eventLength`, `endAfter`; an end cut off at 23:59 keeps the intended length), buttons set the usual lengths, and the last day shows only for whole days or
+  on "Ends on another day". Who can see it is a choice of up to three (hidden when there is only one); an only team is
+  picked by itself. Repeat, reminder, location and description open with a button; editing shows those in use. The
+  buttons stay docked at the bottom.

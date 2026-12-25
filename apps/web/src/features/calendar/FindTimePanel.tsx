@@ -40,11 +40,8 @@ export function FindTimePanel({ from, guestIds, onPick }: FindTimePanelProps) {
   };
 
   return (
-    <section
-      className="space-y-3 rounded-xl border border-border bg-background p-3 sm:col-span-2"
-      aria-label={t('findTime.title')}
-    >
-      <p className="text-sm text-muted-foreground">{t('findTime.hint', { count: DAYS })}</p>
+    <section className="space-y-3 border-y border-border py-4" aria-label={t('findTime.title')}>
+      <p className="text-sm">{t('findTime.hint', { count: DAYS })}</p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-40 flex-1">
           <Field label={t('findTime.duration')}>
@@ -63,7 +60,12 @@ export function FindTimePanel({ from, guestIds, onPick }: FindTimePanelProps) {
             )}
           </Field>
         </div>
-        <Button type="button" onClick={run} disabled={search.isPending || !own.data}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={run}
+          disabled={search.isPending || !own.data}
+        >
           {search.isPending ? t('findTime.searching') : t('findTime.search')}
         </Button>
       </div>

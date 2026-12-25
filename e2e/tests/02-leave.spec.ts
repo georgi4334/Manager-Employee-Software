@@ -34,6 +34,7 @@ test('a leave request goes from the employee to the approver and back', async ({
   await signIn(eva, EMPLOYEE_EMAIL);
   await eva.goto('/leave');
   await expect(eva.getByText('Leave balance')).toBeVisible();
+  await eva.getByRole('button', { name: 'Request leave' }).click();
   await eva.getByLabel('Type', { exact: true }).selectOption({ label: 'Annual leave' });
   await eva.getByLabel('From', { exact: true }).fill(from);
   await eva.getByLabel('To', { exact: true }).fill(to);

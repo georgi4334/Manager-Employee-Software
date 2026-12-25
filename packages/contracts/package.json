@@ -20,8 +20,8 @@
     "docs:permissions": "tsc -p tsconfig.build.json && node scripts/generate-permission-docs.mjs"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "vitest": "^5.0.5"
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -118,6 +118,10 @@ for (const variant of variants) {
         found.push(...(await scan(page, '/ (side menu collapsed)')));
         await page.getByRole('button', { name: 'Expand menu' }).click();
       }
+      // the month with its filter menu open
+      await settle(page, '/calendar?view=month');
+      await page.getByRole('button', { name: /^Filter/ }).click();
+      found.push(...(await scan(page, '/calendar (month, filter open)')));
       // forms and panels that only exist after an action
       await settle(page, '/calendar?view=agenda');
       // an event's dialog: details, then the form inside it
@@ -138,12 +142,19 @@ for (const variant of variants) {
       await eventForm.getByRole('button', { name: 'Open clock' }).first().click();
       found.push(...(await scan(page, '/calendar (time picker open)')));
       await page.keyboard.press('Escape');
+      for (const extra of ['Repeat', 'Reminder', 'Location', 'Description']) {
+        await eventForm.getByRole('button', { name: extra, exact: true }).click();
+      }
       await eventForm.getByLabel('Repeats').selectOption('weekly');
       await eventForm.getByLabel('Ends').selectOption('count');
       await eventForm.getByRole('button', { name: 'Find a time' }).click();
       await eventForm.getByRole('button', { name: 'Search' }).click();
       await eventForm.getByRole('list', { name: 'Suggested times' }).waitFor();
       found.push(...(await scan(page, '/calendar (repeat, find a time)')));
+      await settle(page, '/leave');
+      await page.getByRole('button', { name: 'Request leave' }).click();
+      await page.getByRole('dialog', { name: 'Request leave' }).waitFor();
+      found.push(...(await scan(page, '/leave (request dialog)')));
       await settle(page, '/attendance');
       await page.getByRole('button', { name: 'Add a period' }).click();
       found.push(...(await scan(page, '/attendance (period form)')));
@@ -222,6 +233,12 @@ for (const variant of variants) {
       await page.locator('main a[href^="/reviews/"]').first().click();
       await page.waitForLoadState('networkidle');
       found.push(...(await scan(page, '/reviews/:id (own review, editor open)')));
+      await settle(page, '/leave?tab=settings');
+      await page.getByRole('button', { name: 'Edit Annual leave' }).click();
+      found.push(...(await scan(page, '/leave settings (leave type dialog)')));
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Add company day' }).click();
+      found.push(...(await scan(page, '/leave settings (company day dialog)')));
       await settle(page, '/leave?tab=approvals');
       await page
         .getByRole('button', { name: /^Check the project impact/ })

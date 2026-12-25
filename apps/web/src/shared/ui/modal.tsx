@@ -37,7 +37,8 @@ export function Modal({ open, onClose, title, subtitle, children }: ModalProps) 
     const opener = document.activeElement as HTMLElement | null;
     const scroll = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    panel.current?.focus();
+    // A form can name the field to start in.
+    (panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current)?.focus();
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // Only this dialog closes; a menu or picker inside handles its own Escape first.

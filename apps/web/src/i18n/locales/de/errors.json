@@ -45,6 +45,7 @@
     "invalidCountry": "Verwenden Sie einen zweistelligen Ländercode.",
     "terminationBeforeHire": "Das Austrittsdatum darf nicht vor dem Eintrittsdatum liegen.",
     "invalidDays": "Verwenden Sie ganze oder halbe Tage.",
+    "adjustDays": "Geben Sie 0,5 bis 60 Tage ein.",
     "duplicate": "Jeder Eintrag darf nur einmal vorkommen.",
     "too_far_in_past": "Der Beginn liegt zu weit in der Vergangenheit.",
     "too_far_ahead": "Das Ende liegt zu weit in der Zukunft.",

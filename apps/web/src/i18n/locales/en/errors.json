@@ -45,6 +45,7 @@
     "invalidCountry": "Use a two-letter country code.",
     "terminationBeforeHire": "The termination date cannot be before the hire date.",
     "invalidDays": "Use whole or half days.",
+    "adjustDays": "Enter between 0.5 and 60 days.",
     "duplicate": "Each entry may appear only once.",
     "too_far_in_past": "The start is too far in the past.",
     "too_far_ahead": "The end is too far in the future.",
