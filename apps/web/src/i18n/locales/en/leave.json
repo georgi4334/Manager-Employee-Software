@@ -178,22 +178,31 @@
     },
     "privacy": {
       "title": "Workspace settings",
-      "hideSick": "Hide the type of sick leave from colleagues (they only see “Absent”)",
+      "hideSick": "Hide the type of sick leave from colleagues",
+      "hideSickHint": "They only see “Absent”.",
       "country": "Default holiday country",
-      "countryHint": "Used for people without a country. Two-letter code, for example BG.",
+      "countryHint": "Used for people without a country.",
+      "noCountry": "No default country",
       "save": "Save",
       "saving": "Saving…",
-      "saved": "Saved."
+      "saved": "Workspace settings saved."
     },
     "adjust": {
       "title": "Adjust a balance",
       "employee": "Employee",
       "year": "Year",
-      "delta": "Days to add (negative to subtract)",
-      "deltaHint": "In steps of half a day.",
-      "submit": "Adjust",
+      "change": "Change",
+      "add": "Add",
+      "remove": "Remove",
+      "days": "Days",
+      "daysHint": "In steps of half a day.",
+      "leftNow": "Left now",
+      "leftAfter": "After the change",
+      "otherYear": "The days left are only shown for the current year.",
+      "belowZero": "The yearly allowance cannot go below zero. Remove fewer days.",
+      "submit": "Adjust balance",
       "working": "Adjusting…",
-      "done": "The balance is now {{value}} days remaining.",
+      "done": "Balance adjusted: {{value}} left.",
       "choose": "Choose an employee"
     }
   },

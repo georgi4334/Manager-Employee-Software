@@ -20,6 +20,7 @@ export function CountrySelect({
   label,
   value,
   onChange,
+  hint,
   everyoneLabel,
   extra,
   error,
@@ -27,7 +28,9 @@ export function CountrySelect({
   label: string;
   value: CountryChoice;
   onChange: (value: CountryChoice) => void;
-  /** Offers "everyone" as the empty choice. */
+  /** What the choice is used for. */
+  hint?: string;
+  /** Offers an empty choice, e.g. everyone. */
   everyoneLabel?: string;
   /** Another country to list, e.g. the workspace default. */
   extra?: string | null;
@@ -41,10 +44,11 @@ export function CountrySelect({
 
   return (
     <>
-      <Field label={label}>
+      <Field label={label} hint={hint}>
         {(field) => (
           <Select
             id={field.id}
+            aria-describedby={field['aria-describedby']}
             value={value.other ? OTHER : value.code}
             onChange={(event) =>
               onChange(

@@ -112,7 +112,9 @@ form with its live day count in a dialog and a bottom toast confirms it; own req
 **Approvals** (pending requests the user may decide), **Team** (who is off, by date range, inside the scope; ten at
 a time while scrolling or with "Load more requests", `absences=true` leaves out rejected and cancelled ones on the server),
 **Settings** (HR: types and policies as aligned rows with days, carry-over and approval, added and edited in a dialog,
-holidays of a country and year by month with company days added in a dialog and deleted after a question, holidays, privacy switch, balance adjustments). Strings en/de/bg.
+holidays of a country and year by month with company days added in a dialog and deleted after a question, the sick-type switch and default
+country, and balance adjustments: person, year, add or remove days, with the days left now and after the change. The page reads that
+balance for the current year only, because reading creates and freezes it). Strings en/de/bg.
 
 ## Consequences
 

@@ -1171,7 +1171,8 @@ describe('settings (HR)', () => {
       const q = queries.at(-1)!.searchParams;
       return [q.get('country'), q.get('year')];
     };
-    const stepper = screen.getByRole('group', { name: 'Year' });
+    // the first of the page: "Adjust a balance" has a year of its own
+    const stepper = screen.getAllByRole('group', { name: 'Year' })[0]!;
     await user.click(within(stepper).getByRole('button', { name: 'Next year' }));
     await waitFor(() => expect(asked()).toEqual(['BG', String(year + 1)]));
     const country = screen.getByLabelText('Country');
@@ -1324,68 +1325,150 @@ describe('settings (HR)', () => {
     expect(await holidayGroup()).toBeInTheDocument();
   });
 
-  it('saves the workspace settings', async () => {
+  const cardOf = async (title: string) =>
+    (await screen.findByRole('heading', { name: title })).closest<HTMLElement>('.glass')!;
+
+  it('saves the workspace settings and confirms at the bottom of the screen', async () => {
     as('hr');
     serveSettings();
     const bodies: unknown[] = [];
     server.use(
       http.put(`${API}/leave/settings`, async ({ request: r }) => {
-        bodies.push(await r.json());
-        return HttpResponse.json({ hideSickTypeFromTeam: true, defaultCountry: null });
+        const body = (await r.json()) as object;
+        bodies.push(body);
+        return HttpResponse.json(body);
       }),
     );
     await renderApp('/leave?tab=settings');
     const user = userEvent.setup();
-    const country = await screen.findByLabelText('Default holiday country');
+    const card = within(await cardOf('Workspace settings'));
+    const country = await card.findByLabelText('Default holiday country');
     expect(country).toHaveValue('BG');
-    await user.click(screen.getByLabelText(/Hide the type of sick leave/));
-    await user.clear(country);
-    await user.click(
-      within(country.closest('form') as HTMLElement).getByRole('button', { name: 'Save' }),
-    );
-    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    await user.click(card.getByRole('switch', { name: /Hide the type of sick leave/ }));
+    await user.selectOptions(country, 'No default country');
+    await user.click(card.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Workspace settings saved.')).toBeInTheDocument();
     expect(bodies).toEqual([{ hideSickTypeFromTeam: true, defaultCountry: null }]);
-    await user.type(country, 'D1');
-    await user.click(
-      within(country.closest('form') as HTMLElement).getByRole('button', { name: 'Save' }),
-    );
-    expect(await screen.findByText('Use a two-letter country code.')).toBeInTheDocument();
+
+    // "Other country" without a code is unfinished, never "no default"
+    await user.selectOptions(country, 'Other country');
+    await user.click(card.getByRole('button', { name: 'Save' }));
+    expect(await card.findByText('This field is required.')).toBeInTheDocument();
+    await user.type(card.getByLabelText('Country code'), 'D1');
+    await user.click(card.getByRole('button', { name: 'Save' }));
+    expect(await card.findByText('Use a two-letter country code.')).toBeInTheDocument();
+    expect(bodies).toHaveLength(1);
+    await user.clear(card.getByLabelText('Country code'));
+    await user.type(card.getByLabelText('Country code'), 'fr');
+    await user.click(card.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(country).toHaveValue('FR'));
+    expect(bodies[1]).toEqual({ hideSickTypeFromTeam: true, defaultCountry: 'FR' });
   });
 
-  it('adjusts a balance and reports the new figure', async () => {
+  it('says when the workspace settings cannot be read and tries again', async () => {
     as('hr');
     serveSettings();
-    const bodies: unknown[] = [];
+    let broken = true;
     server.use(
+      http.get(`${API}/leave/settings`, () =>
+        broken
+          ? errorResponse('INTERNAL', 500)
+          : HttpResponse.json({ hideSickTypeFromTeam: true, defaultCountry: null }),
+      ),
+    );
+    await renderApp('/leave?tab=settings');
+    const card = within(await cardOf('Workspace settings'));
+    const retry = await card.findByRole('button', { name: 'Try again' });
+    broken = false;
+    await userEvent.setup().click(retry);
+    expect(await card.findByRole('switch')).toBeChecked();
+    expect(card.getByLabelText('Default holiday country')).toHaveDisplayValue('No default country');
+  });
+
+  it('adjusts a balance, showing the days left before and after', async () => {
+    as('hr');
+    serveSettings();
+    const asked: URL[] = [];
+    const bodies: { delta: number }[] = [];
+    let remaining = 14.5;
+    server.use(
+      http.get(`${API}/leave/balances`, ({ request: r }) => {
+        const url = new URL(r.url);
+        if (url.searchParams.has('employeeId')) asked.push(url);
+        return HttpResponse.json(balances({ remaining }));
+      }),
       http.post(`${API}/leave/balances/adjustments`, async ({ request: r }) => {
-        bodies.push(await r.json());
-        return HttpResponse.json(
-          {
-            leaveTypeId: ANNUAL,
-            year: 2026,
-            entitled: 20,
-            carriedOver: 0,
-            adjustment: 2,
-            used: 0,
-            pending: 0,
-            remaining: 22,
-          },
-          { status: 201 },
-        );
+        const body = (await r.json()) as { delta: number };
+        bodies.push(body);
+        remaining += body.delta;
+        return HttpResponse.json(balances({ remaining }).balances[0], { status: 201 });
       }),
     );
     await renderApp('/leave?tab=settings');
     const user = userEvent.setup();
-    const form = (await screen.findByText('Adjust a balance')).closest('div')!.parentElement!;
-    await user.click(within(form).getByRole('button', { name: 'Adjust' }));
-    expect(await within(form).findAllByText('This field is required.')).not.toHaveLength(0);
-    await user.selectOptions(within(form).getByLabelText('Employee'), 'Dan Test');
-    await user.type(within(form).getByLabelText(/Days to add/), '2');
-    await user.click(within(form).getByRole('button', { name: 'Adjust' }));
-    expect(
-      await within(form).findByText('The balance is now 22 days remaining.'),
-    ).toBeInTheDocument();
-    expect(bodies[0]).toMatchObject({ employeeId: uuid(70), leaveTypeId: ANNUAL, delta: 2 });
+    const card = within(await cardOf('Adjust a balance'));
+    const submit = card.getByRole('button', { name: 'Adjust balance' });
+    await user.click(submit);
+    expect(await card.findAllByText('This field is required.')).toHaveLength(2);
+    expect(asked).toHaveLength(0);
+
+    await user.selectOptions(card.getByLabelText('Employee'), 'Dan Test');
+    expect((await card.findByText('Left now')).nextElementSibling).toHaveTextContent('14.5 days');
+    expect(card.queryByText('After the change')).not.toBeInTheDocument();
+    await user.click(card.getByRole('radio', { name: 'Remove' }));
+    await user.type(card.getByLabelText('Days'), '2');
+    expect(card.getByText('After the change').nextElementSibling).toHaveTextContent('12.5 days');
+    await user.click(submit);
+    expect(await screen.findByText('Balance adjusted: 12.5 days left.')).toBeInTheDocument();
+    expect(bodies[0]).toMatchObject({ employeeId: uuid(70), leaveTypeId: ANNUAL, delta: -2 });
+    expect(card.getByLabelText('Days')).toHaveValue('');
+    await waitFor(() =>
+      expect(card.getByText('Left now').nextElementSibling).toHaveTextContent('12.5 days'),
+    );
+  });
+
+  it('never reads the balance of another year, which would create it', async () => {
+    as('hr');
+    serveSettings();
+    const years: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/leave/balances`, ({ request: r }) => {
+        const query = new URL(r.url).searchParams;
+        if (query.has('employeeId')) years.push(query.get('year'));
+        return HttpResponse.json(balances());
+      }),
+    );
+    await renderApp('/leave?tab=settings');
+    const user = userEvent.setup();
+    const card = within(await cardOf('Adjust a balance'));
+    await user.click(card.getByRole('button', { name: 'Next year' }));
+    await user.selectOptions(card.getByLabelText('Employee'), 'Dan Test');
+    expect(await card.findByText(/only shown for the current year/)).toBeInTheDocument();
+    expect(card.queryByText('Left now')).not.toBeInTheDocument();
+    expect(years).toEqual([]);
+  });
+
+  it('keeps the input and says why when an adjustment is refused', async () => {
+    as('hr');
+    serveSettings();
+    server.use(
+      http.post(`${API}/leave/balances/adjustments`, () =>
+        errorResponse('VALIDATION_FAILED', 400, {
+          details: [{ path: 'delta', code: 'below_zero', message: 'x' }],
+        }),
+      ),
+    );
+    await renderApp('/leave?tab=settings');
+    const user = userEvent.setup();
+    const card = within(await cardOf('Adjust a balance'));
+    await user.selectOptions(card.getByLabelText('Employee'), 'Dan Test');
+    await user.click(card.getByRole('radio', { name: 'Remove' }));
+    await user.type(card.getByLabelText('Days'), '60');
+    await user.click(card.getByRole('button', { name: 'Adjust balance' }));
+    expect(await card.findByText(/cannot go below zero/)).toBeInTheDocument();
+    expect(card.getByLabelText('Days')).toHaveValue('60');
+    await user.type(card.getByLabelText('Days'), '{Backspace}');
+    expect(card.queryByText(/cannot go below zero/)).not.toBeInTheDocument();
   });
 });
 

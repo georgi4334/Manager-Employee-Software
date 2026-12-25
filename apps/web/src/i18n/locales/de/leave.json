@@ -178,22 +178,31 @@
     },
     "privacy": {
       "title": "Einstellungen",
-      "hideSick": "Art der Krankmeldung vor Kolleginnen und Kollegen verbergen (sie sehen nur „Abwesend“)",
+      "hideSick": "Art der Krankmeldung vor Kolleginnen und Kollegen verbergen",
+      "hideSickHint": "Sie sehen nur „Abwesend“.",
       "country": "Standardland für Feiertage",
-      "countryHint": "Gilt für Personen ohne Land. Zwei Buchstaben, zum Beispiel BG.",
+      "countryHint": "Gilt für Personen ohne Land.",
+      "noCountry": "Kein Standardland",
       "save": "Speichern",
       "saving": "Wird gespeichert…",
-      "saved": "Gespeichert."
+      "saved": "Einstellungen gespeichert."
     },
     "adjust": {
       "title": "Urlaubskonto korrigieren",
       "employee": "Mitarbeiter:in",
       "year": "Jahr",
-      "delta": "Zu addierende Tage (negativ zum Abziehen)",
-      "deltaHint": "In Schritten von einem halben Tag.",
-      "submit": "Korrigieren",
+      "change": "Änderung",
+      "add": "Hinzufügen",
+      "remove": "Abziehen",
+      "days": "Tage",
+      "daysHint": "In Schritten von einem halben Tag.",
+      "leftNow": "Jetzt übrig",
+      "leftAfter": "Nach der Änderung",
+      "otherYear": "Die verbleibenden Tage werden nur für das laufende Jahr angezeigt.",
+      "belowZero": "Der Jahresanspruch kann nicht unter null fallen. Ziehen Sie weniger Tage ab.",
+      "submit": "Konto korrigieren",
       "working": "Wird korrigiert…",
-      "done": "Verbleibend: {{value}} Tage.",
+      "done": "Urlaubskonto korrigiert: {{value}} übrig.",
       "choose": "Mitarbeiter:in auswählen"
     }
   },
