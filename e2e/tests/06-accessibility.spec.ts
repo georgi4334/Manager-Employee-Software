@@ -226,6 +226,9 @@ for (const variant of variants) {
       await page.locator('main a[href^="/reviews/"]').first().click();
       await page.waitForLoadState('networkidle');
       found.push(...(await scan(page, '/reviews/:id (own review, editor open)')));
+      await settle(page, '/leave?tab=settings');
+      await page.getByRole('button', { name: 'Edit Annual leave' }).click();
+      found.push(...(await scan(page, '/leave settings (leave type dialog)')));
       await settle(page, '/leave?tab=approvals');
       await page
         .getByRole('button', { name: /^Check the project impact/ })

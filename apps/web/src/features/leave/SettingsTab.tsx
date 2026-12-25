@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LEAVE_COLORS, type LeaveType } from '@intime/contracts';
 import { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useMessages } from '@/features/auth/messages';
 import { useChart } from '@/features/organization/hooks';
@@ -12,32 +11,27 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { Select } from '@/shared/ui/select';
 import {
   adjustFormSchema,
   holidayFormSchema,
   settingsFormSchema,
   toAdjustRequest,
   toHolidayRequest,
-  toTypeRequest,
-  typeFormSchema,
   type AdjustFormValues,
   type HolidayFormValues,
   type SettingsFormValues,
-  type TypeFormValues,
 } from './forms';
 import {
   useAdjustBalance,
   useCreateHoliday,
-  useCreateType,
   useDeleteHoliday,
   useHolidays,
   useLeaveSettings,
   useLeaveTypes,
   useUpdateSettings,
-  useUpdateType,
 } from './hooks';
-import { useHolidayName, useTypeName } from './names';
+import { useHolidayName } from './names';
+import { TypesSection } from './TypesSection';
 import { useLeaveErrors } from './use-leave-errors';
 
 /** HR/Admin: leave types and policies, holidays, privacy and balance corrections. */
@@ -49,178 +43,6 @@ export function SettingsTab({ currentYear }: { currentYear: number }) {
       <WorkspaceSection />
       <AdjustSection currentYear={currentYear} />
     </div>
-  );
-}
-
-// ----- types ---------------------------------------------------------------------------------------
-
-function TypesSection() {
-  const { t } = useTranslation('leave');
-  const types = useLeaveTypes();
-  const typeName = useTypeName();
-  const [editing, setEditing] = useState<string | 'new' | null>(null);
-
-  return (
-    <Card className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{t('settings.types.title')}</CardTitle>
-        {editing !== 'new' && (
-          <Button onClick={() => setEditing('new')}>{t('settings.types.add')}</Button>
-        )}
-      </div>
-      {editing === 'new' && <TypeForm onDone={() => setEditing(null)} />}
-      <ul className="space-y-2" aria-label={t('settings.types.title')}>
-        {(types.data ?? []).map((type) => (
-          <li key={type.id} className="space-y-2 rounded-lg border border-border p-3">
-            {editing === type.id ? (
-              <TypeForm type={type} onDone={() => setEditing(null)} />
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-medium">
-                    {typeName(type)}{' '}
-                    {type.key && (
-                      <span className="text-xs text-muted-foreground">
-                        ({t('settings.types.system')})
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {[
-                      type.isActive ? t('settings.types.active') : t('settings.types.inactive'),
-                      type.requiresApproval ? t('settings.types.requiresApproval') : null,
-                      type.allowanceDays !== null
-                        ? `${t('settings.types.allowance')}: ${type.allowanceDays}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-                <Button variant="secondary" onClick={() => setEditing(type.id)}>
-                  {t('settings.types.edit')}
-                </Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-function TypeForm({ type, onDone }: { type?: LeaveType; onDone: () => void }) {
-  const { t } = useTranslation('leave');
-  const messages = useMessages();
-  const errors = useLeaveErrors();
-  const create = useCreateType();
-  const update = useUpdateType(type?.id ?? '');
-  const mutation = type ? update : create;
-  const form = useForm<TypeFormValues>({
-    resolver: zodResolver(typeFormSchema),
-    defaultValues: {
-      // System types have no name; the field is not shown for them, so keep the schema satisfied.
-      name: type?.name ?? type?.key ?? '',
-      tracksBalance: type?.tracksBalance ?? false,
-      requiresApproval: type?.requiresApproval ?? true,
-      isSick: type?.isSick ?? false,
-      color: type?.color ?? 'primary',
-      isActive: type?.isActive ?? true,
-      allowanceDays: String(type?.allowanceDays ?? 0),
-      carryOverMaxDays: String(type?.carryOverMaxDays ?? 0),
-    },
-  });
-  const tracks = useWatch({ control: form.control, name: 'tracksBalance' });
-  const system = Boolean(type?.key);
-  const fieldErrors = form.formState.errors;
-
-  const submit = (values: TypeFormValues) => {
-    const request = toTypeRequest(values);
-    if (type) {
-      // System types cannot change what they mean; custom types send everything.
-      const { name, tracksBalance, isSick, ...rest } = request;
-      void name;
-      update.mutate(
-        system
-          ? { ...rest, isActive: values.isActive }
-          : { name, tracksBalance, isSick, ...rest, isActive: values.isActive },
-        { onSuccess: onDone },
-      );
-    } else {
-      create.mutate(request, { onSuccess: onDone });
-    }
-  };
-
-  return (
-    <form noValidate className="space-y-3" onSubmit={form.handleSubmit(submit)}>
-      {!system && (
-        <Field label={t('settings.types.name')} error={messages.validation(fieldErrors.name)}>
-          {(field) => <Input {...field} autoComplete="off" {...form.register('name')} />}
-        </Field>
-      )}
-      <Field label={t('settings.types.color')}>
-        {(field) => (
-          <Select {...field} {...form.register('color')}>
-            {LEAVE_COLORS.map((color) => (
-              <option key={color} value={color}>
-                {t(`settings.colors.${color}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" className="size-5" {...form.register('requiresApproval')} />
-        {t('settings.types.requiresApproval')}
-      </label>
-      {!system && (
-        <>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" className="size-5" {...form.register('tracksBalance')} />
-            {t('settings.types.tracksBalance')}
-          </label>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" className="size-5" {...form.register('isSick')} />
-            {t('settings.types.isSick')}
-          </label>
-        </>
-      )}
-      {(tracks || type?.tracksBalance) && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field
-            label={t('settings.types.allowance')}
-            error={messages.validation(fieldErrors.allowanceDays)}
-          >
-            {(field) => (
-              <Input {...field} inputMode="decimal" {...form.register('allowanceDays')} />
-            )}
-          </Field>
-          <Field
-            label={t('settings.types.carryOver')}
-            error={messages.validation(fieldErrors.carryOverMaxDays)}
-          >
-            {(field) => (
-              <Input {...field} inputMode="decimal" {...form.register('carryOverMaxDays')} />
-            )}
-          </Field>
-        </div>
-      )}
-      {type && (
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="size-5" {...form.register('isActive')} />
-          {t('settings.types.active')}
-        </label>
-      )}
-      {mutation.isError && <Alert tone="danger">{errors.apiError(mutation.error)}</Alert>}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={mutation.isPending}>
-          {mutation.isPending ? t('settings.types.saving') : t('settings.types.save')}
-        </Button>
-        <Button variant="ghost" onClick={onDone}>
-          {t('settings.types.cancel')}
-        </Button>
-      </div>
-    </form>
   );
 }
 

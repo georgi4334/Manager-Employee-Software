@@ -1,5 +1,11 @@
 import type { LeaveRequest } from '@intime/contracts';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   adjustBalance,
   createHoliday,
@@ -39,6 +45,22 @@ export const useLeaveRequests = (params: RequestParams, enabled = true) =>
     queryKey: leaveKeys.requests(params),
     queryFn: () => fetchRequests(params),
     placeholderData: keepPreviousData,
+    enabled,
+    retry: false,
+  });
+
+export const ABSENCE_PAGE_SIZE = 10;
+
+/** Who is off in a period, ten requests at a time. */
+export const useAbsences = (from: string, to: string, enabled: boolean) =>
+  useInfiniteQuery({
+    queryKey: leaveKeys.absences(from, to),
+    queryFn: ({ pageParam }) =>
+      fetchRequests({ from, to, absences: true, page: pageParam, pageSize: ABSENCE_PAGE_SIZE }),
+    initialPageParam: 1,
+    placeholderData: keepPreviousData,
+    getNextPageParam: (last) =>
+      last.page * last.pageSize < last.total ? last.page + 1 : undefined,
     enabled,
     retry: false,
   });

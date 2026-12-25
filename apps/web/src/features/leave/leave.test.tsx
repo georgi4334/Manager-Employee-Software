@@ -532,7 +532,8 @@ describe('approvals', () => {
     const list = await screen.findByRole('list', { name: 'Waiting for your decision' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).getByText('Dan Test')).toBeInTheDocument();
-    expect(within(list).getAllByText('Note: Trip')).toHaveLength(2);
+    expect(within(list).getAllByText('Note')).toHaveLength(2);
+    expect(within(list).getAllByText('Trip')).toHaveLength(2);
     expect(calls.requests.at(-1)?.searchParams.get('approvable')).toBe('true');
   });
 
@@ -574,14 +575,16 @@ describe('approvals', () => {
     });
     expect(asked).toBe(0);
     await user.click(button);
-    expect(await screen.findByText('WEB-1 · Website (40% of their time)')).toBeInTheDocument();
+    const projects = await screen.findByRole('region', { name: 'On projects during this time' });
+    expect(projects).toHaveTextContent('WEB-1 · Website');
+    expect(projects).toHaveTextContent('40% of their time');
     expect(screen.getByText(/WEB-1 · Beta/)).toBeInTheDocument();
     expect(screen.getByText(/WEB-1-3/)).toBeInTheDocument();
     expect(asked).toBe(1);
     await user.click(
       screen.getByRole('button', { name: 'Hide the project impact of the request of Dan Test' }),
     );
-    expect(screen.queryByText('WEB-1 · Website (40% of their time)')).not.toBeInTheDocument();
+    expect(screen.queryByText('WEB-1 · Website')).not.toBeInTheDocument();
   });
 
   it('says so when nothing is affected, and shows an error when the check fails', async () => {
@@ -685,6 +688,7 @@ describe('approvals', () => {
     await renderApp('/leave?tab=approvals');
     await screen.findByText('Dan Test');
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
 
   it('says so when nothing is waiting', async () => {
@@ -704,20 +708,93 @@ describe('approvals', () => {
 
 // ---------------------------------------------------------------------------------------------------
 describe('team', () => {
-  it('lists absences in a period without rejected or cancelled requests, hiding masked types', async () => {
+  /** A server with `count` absences that really pages. */
+  function servePaged(count: number, fail: () => boolean = () => false) {
+    const all = Array.from({ length: count }, (_, i) =>
+      request(i + 1, {
+        status: 'approved',
+        employee: { id: uuid(300 + i), firstName: `P${i + 1}`, lastName: 'Test' },
+      }),
+    );
+    const pagesAsked: number[] = [];
+    serve();
+    server.use(
+      http.get(`${API}/leave/requests`, ({ request: r }) => {
+        const q = new URL(r.url).searchParams;
+        if (!q.has('absences')) {
+          return HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 100 });
+        }
+        const page = Number(q.get('page'));
+        const pageSize = Number(q.get('pageSize'));
+        pagesAsked.push(page);
+        if (page > 1 && fail()) return errorResponse('INTERNAL', 500);
+        const items = all.slice((page - 1) * pageSize, page * pageSize);
+        return HttpResponse.json({ items, total: count, page, pageSize });
+      }),
+    );
+    return pagesAsked;
+  }
+
+  it('loads ten requests at a time and says how many are shown', async () => {
+    as('manager');
+    const pagesAsked = servePaged(23);
+    await renderApp('/leave?tab=team');
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Who is off' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    expect(screen.getByText('10 of 23 requests shown')).toBeInTheDocument();
+    expect(pagesAsked).toEqual([1]);
+    await user.click(screen.getByRole('button', { name: 'Load more requests' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(20));
+    await user.click(screen.getByRole('button', { name: 'Load more requests' }));
+    expect(await screen.findByText('All 23 requests shown')).toBeInTheDocument();
+    expect(within(list).getAllByRole('listitem')).toHaveLength(23);
+    expect(screen.queryByRole('button', { name: 'Load more requests' })).not.toBeInTheDocument();
+    expect(pagesAsked).toEqual([1, 2, 3]);
+  });
+
+  it('asks for no second page when there are exactly ten', async () => {
+    as('manager');
+    const pagesAsked = servePaged(10);
+    await renderApp('/leave?tab=team');
+    expect(await screen.findByText('All 10 requests shown')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more requests' })).not.toBeInTheDocument();
+    expect(pagesAsked).toEqual([1]);
+  });
+
+  it('keeps the loaded cards when the next page fails, and can try again', async () => {
+    as('manager');
+    let broken = true;
+    servePaged(12, () => broken);
+    await renderApp('/leave?tab=team');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Load more requests' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Who is off' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    broken = false;
+    await user.click(screen.getByRole('button', { name: 'Load more requests' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(12));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('lists absences in a period, hiding masked types, with note and comment', async () => {
     as('manager');
     const dan = { id: uuid(61), firstName: 'Dan', lastName: 'Test' };
     const calls = serve({
       requests: [
-        request(1, { employee: dan, status: 'approved' }),
+        request(1, {
+          employee: dan,
+          status: 'approved',
+          reason: 'Trip',
+          decisionComment: 'Enjoy!',
+        }),
         request(2, {
           employee: { ...dan, firstName: 'Eve' },
           status: 'approved',
           leaveType: null,
           masked: true,
         }),
-        request(3, { employee: { ...dan, firstName: 'Gus' }, status: 'rejected' }),
-        request(4, { employee: { ...dan, firstName: 'Hal' }, status: 'cancelled' }),
       ],
     });
     await renderApp('/leave?tab=team');
@@ -728,6 +805,11 @@ describe('team', () => {
     expect(within(list).getByText('Dan Test').closest('li')).toHaveTextContent('Annual leave');
     // The menu badge also asks for approvable requests; the team list is the request with a period.
     const q = calls.requests.filter((u) => u.searchParams.has('from')).at(-1)!.searchParams;
+    // Rejected and cancelled requests are left out by the server, so that pages stay full.
+    expect(q.get('absences')).toBe('true');
+    expect(q.get('pageSize')).toBe('10');
+    expect(within(list).getByText('Trip')).toBeInTheDocument();
+    expect(within(list).getByText('Enjoy!')).toBeInTheDocument();
     expect(q.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(q.get('to')).toBe(addDays(q.get('from')!, 30));
   });
@@ -836,9 +918,15 @@ describe('settings (HR)', () => {
     await renderApp('/leave?tab=settings');
     const list = await screen.findByRole('list', { name: 'Leave types' });
     expect(within(list).getByText('Annual leave').closest('li')).toHaveTextContent('Built in');
-    expect(within(list).getByText('Annual leave').closest('li')).toHaveTextContent(
-      'Days per year: 20',
-    );
+    const fact = (name: string, term: string) =>
+      within(within(list).getByText(name).closest('li')!).getByText(term).nextElementSibling;
+    expect(fact('Annual leave', 'Per year')).toHaveTextContent('20 days');
+    expect(fact('Annual leave', 'Carry-over')).toHaveTextContent('5 days');
+    expect(fact('Annual leave', 'Approval')).toHaveTextContent('Needed');
+    expect(fact('Sick leave', 'Per year')).toHaveTextContent('No limit');
+    expect(fact('Sick leave', 'Carry-over')).toHaveTextContent('None');
+    expect(fact('Sick leave', 'Approval')).toHaveTextContent('Automatic');
+    expect(screen.queryByRole('heading', { name: 'Inactive' })).not.toBeInTheDocument();
     expect(within(list).getByText('Study leave').closest('li')).not.toHaveTextContent('Built in');
   });
 
@@ -858,18 +946,16 @@ describe('settings (HR)', () => {
     await renderApp('/leave?tab=settings');
     const user = userEvent.setup();
     await screen.findByText('Leave types');
-    const section = () =>
-      screen.getByText('Leave types').closest('div')!.parentElement as HTMLElement;
     await user.click(await screen.findByRole('button', { name: 'Add type' }));
-    let form = within(section())
-      .getByRole('button', { name: 'Save' })
-      .closest('form') as HTMLElement;
+    let form = await screen.findByRole('dialog', { name: 'Add leave type' });
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     expect(await within(form).findByText('This field is required.')).toBeInTheDocument();
     expect(bodies).toEqual([]);
     await user.type(within(form).getByLabelText('Name'), 'Sabbatical');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(await screen.findByText('Leave type saved.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(bodies[0]).toEqual({
       name: 'Sabbatical',
       tracksBalance: false,
@@ -879,8 +965,11 @@ describe('settings (HR)', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Add type' }));
-    form = within(section()).getByRole('button', { name: 'Save' }).closest('form') as HTMLElement;
+    form = await screen.findByRole('dialog', { name: 'Add leave type' });
     await user.type(within(form).getByLabelText('Name'), 'Extra days');
+    expect(within(form).getByRole('radio', { name: 'Orange' })).toBeChecked();
+    await user.click(within(form).getByRole('radio', { name: 'Blue' }));
+    expect(within(form).queryByLabelText('Days per year')).not.toBeInTheDocument();
     await user.click(within(form).getByLabelText('Counts against a yearly allowance'));
     await user.clear(within(form).getByLabelText('Days per year'));
     await user.type(within(form).getByLabelText('Days per year'), '1.25');
@@ -892,6 +981,7 @@ describe('settings (HR)', () => {
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1]).toMatchObject({
       name: 'Extra days',
+      color: 'info',
       tracksBalance: true,
       allowanceDays: 3.5,
       carryOverMaxDays: 0,
@@ -911,10 +1001,8 @@ describe('settings (HR)', () => {
     await renderApp('/leave?tab=settings');
     const user = userEvent.setup();
     const row = (await screen.findByText('Annual leave')).closest('li')!;
-    await user.click(within(row).getByRole('button', { name: 'Edit' }));
-    const edit = (await screen.findAllByRole('button', { name: 'Save' }))[0]!.closest(
-      'form',
-    ) as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Edit Annual leave' }));
+    const edit = await screen.findByRole('dialog', { name: 'Edit Annual leave' });
     expect(within(edit).queryByLabelText('Name')).not.toBeInTheDocument();
     expect(
       within(edit).queryByLabelText('Sick leave (no reason is stored)'),
@@ -927,6 +1015,7 @@ describe('settings (HR)', () => {
     await user.type(within(edit).getByLabelText('Days per year'), '25');
     await user.click(within(edit).getByRole('button', { name: 'Save' }));
     expect(await within(edit).findByText(/already has requests/)).toBeInTheDocument();
+    expect(within(edit).getByLabelText('Days per year')).toHaveValue('25'); // nothing is lost
     expect(bodies[0]).toEqual({
       requiresApproval: true,
       color: 'success',
@@ -934,6 +1023,77 @@ describe('settings (HR)', () => {
       carryOverMaxDays: 5,
       isActive: true,
     });
+  });
+
+  it('sends nothing when the dialog is cancelled or closed with Escape', async () => {
+    as('hr');
+    serveSettings();
+    let sent = 0;
+    server.use(
+      http.patch(`${API}/leave/types/:id`, () => {
+        sent += 1;
+        return HttpResponse.json(TYPES[0]);
+      }),
+    );
+    await renderApp('/leave?tab=settings');
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Edit Study leave' });
+    await user.click(button);
+    let dialog = await screen.findByRole('dialog', { name: 'Edit Study leave' });
+    await user.type(within(dialog).getByLabelText('Name'), ' changed');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(button);
+    dialog = await screen.findByRole('dialog', { name: 'Edit Study leave' });
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Study leave'); // starts afresh
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toBe(0);
+  });
+
+  it('lists inactive types apart and can switch one on again', async () => {
+    as('hr');
+    serveSettings();
+    const old = type(uuid(5), { name: 'Old type', isActive: false });
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(`${API}/leave/types`, () => HttpResponse.json([...TYPES, old])),
+      http.patch(`${API}/leave/types/${uuid(5)}`, async ({ request: r }) => {
+        bodies.push(await r.json());
+        return HttpResponse.json({ ...old, isActive: true });
+      }),
+    );
+    await renderApp('/leave?tab=settings');
+    const user = userEvent.setup();
+    const inactive = await screen.findByRole('list', { name: 'Inactive' });
+    expect(within(inactive).getAllByRole('listitem')).toHaveLength(1);
+    const active = screen.getByRole('list', { name: 'Leave types' });
+    expect(within(active).queryByText('Old type')).not.toBeInTheDocument();
+    await user.click(within(inactive).getByRole('button', { name: 'Edit Old type' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Old type' });
+    const toggle = within(dialog).getByRole('switch', { name: 'Active' });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ name: 'Old type', isActive: true });
+  });
+
+  it('says so when the types cannot be loaded, and tries again', async () => {
+    as('hr');
+    serveSettings();
+    let broken = true;
+    server.use(
+      http.get(`${API}/leave/types`, () =>
+        broken ? errorResponse('INTERNAL', 500) : HttpResponse.json(TYPES),
+      ),
+    );
+    await renderApp('/leave?tab=settings');
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.queryByRole('list', { name: 'Leave types' })).not.toBeInTheDocument();
+    broken = false;
+    await userEvent.setup().click(retry);
+    expect(await screen.findByRole('list', { name: 'Leave types' })).toBeInTheDocument();
   });
 
   it('shows holidays with translated built-in names, in the chosen country and year', async () => {

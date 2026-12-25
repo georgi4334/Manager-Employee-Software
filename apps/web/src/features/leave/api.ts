@@ -28,6 +28,7 @@ export const leaveKeys = {
     ['leave', 'balances', employeeId ?? 'me', year] as const,
   conflicts: (requestId: string) => ['leave', 'conflicts', requestId] as const,
   requests: (params: RequestParams) => ['leave', 'requests', params] as const,
+  absences: (from: string, to: string) => ['leave', 'absences', from, to] as const,
   holidays: (year: number, country: string) => ['leave', 'holidays', year, country] as const,
 };
 
@@ -37,6 +38,8 @@ export interface RequestParams {
   from?: string;
   to?: string;
   approvable?: boolean;
+  /** Leave out rejected and cancelled requests. */
+  absences?: boolean;
   page: number;
   pageSize: number;
 }
@@ -69,6 +72,7 @@ export const fetchRequests = (params: RequestParams) => {
   if (params.from) query.set('from', params.from);
   if (params.to) query.set('to', params.to);
   if (params.approvable) query.set('approvable', 'true');
+  if (params.absences) query.set('absences', 'true');
   return apiRequest<LeaveRequestList>(`/leave/requests?${query}`);
 };
 export const previewRequest = (body: PreviewLeaveRequest) =>

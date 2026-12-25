@@ -69,7 +69,9 @@
     "cancel": "Cancel request",
     "cancelling": "Cancelling…",
     "reason": "Note: {{text}}",
+    "note": "Note",
     "comment": "Comment: {{text}}",
+    "commentLabel": "Comment",
     "list": "Leave requests"
   },
   "approvals": {
@@ -85,6 +87,11 @@
     "requester": "{{name}}"
   },
   "team": {
+    "loadingMore": "Loading more requests…",
+    "loadMore": "Load more requests",
+    "shown": "{{shown}} of {{total}} requests shown",
+    "allShown_one": "All {{count}} request shown",
+    "allShown_other": "All {{count}} requests shown",
     "title": "Who is off",
     "from": "From",
     "to": "To",
@@ -94,6 +101,23 @@
   },
   "settings": {
     "types": {
+      "addTitle": "Add leave type",
+      "editNamed": "Edit {{name}}",
+      "saved": "Leave type saved.",
+      "perYear": "Per year",
+      "carryOverShort": "Carry-over",
+      "approval": "Approval",
+      "noLimit": "No limit",
+      "none": "None",
+      "needed": "Needed",
+      "automatic": "Automatic",
+      "systemSick": "Built in, no reason stored",
+      "sickNote": "No reason stored",
+      "locked": "This type is built in, so its name and what it counts against cannot be changed.",
+      "approvalHint": "When off, requests are approved automatically.",
+      "tracksHint": "Days are taken from a yearly number you set.",
+      "sickHint": "For illness. People cannot enter a reason.",
+      "activeHint": "People can choose this type for new requests.",
       "title": "Leave types",
       "add": "Add type",
       "name": "Name",
@@ -112,12 +136,12 @@
       "system": "Built in"
     },
     "colors": {
-      "primary": "Blue",
+      "primary": "Orange",
       "success": "Green",
-      "warning": "Orange",
+      "warning": "Amber",
       "danger": "Red",
-      "info": "Cyan",
-      "accent": "Purple"
+      "info": "Blue",
+      "accent": "Rust"
     },
     "holidays": {
       "title": "Public holidays",
