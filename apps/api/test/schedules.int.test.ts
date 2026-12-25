@@ -155,8 +155,9 @@ describe.skipIf(!urls)('working hours over HTTP (real database)', () => {
         where: { tenantId: acme.tenantId, action: 'employee.schedule_set' },
       });
       expect(entries).toHaveLength(1);
+      // Exact values: searching the whole entry for the minutes would also search its random ids.
       expect(entries[0]?.after).toEqual({ employeeId: dan.employeeId, validFrom: day(0) });
-      expect(JSON.stringify(entries)).not.toContain('240');
+      expect(entries[0]?.before).toBeNull();
 
       // the person and their manager see it too
       expect((await get(dan, dan)).effective).toEqual(PART_TIME);
