@@ -35,7 +35,8 @@
     "used": "Genommen",
     "pending": "Beantragt",
     "empty": "Keine Urlaubsart mit Jahresanspruch.",
-    "usedOf": "{{used}} von {{total}} Tagen genommen",
+    "usedOf_one": "{{used}} von {{total}} Tag genommen",
+    "usedOf_other": "{{used}} von {{total}} Tagen genommen",
     "daysLeft_one": "Tag übrig",
     "daysLeft_other": "Tage übrig"
   },

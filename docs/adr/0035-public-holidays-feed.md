@@ -43,11 +43,10 @@ maintained as open data (`GET /PublicHolidays?countryIsoCode&languageIsoCode&val
 
 ### 4. Web
 
-- The "Public holidays" checkbox stays. Beside it, one toggle per country (Bulgaria, Germany, England); all on by default. Each
-  entry says its country. The workspace's **custom** holidays (HR-defined) still come from the leave endpoint; the person's
+- The filter menu (`FilterMenu`, ADR 0010) has the "Public holidays" layer and under it one toggle per country (Bulgaria,
+  Germany, England); all on by default, and its button says how many are hidden. Each entry says its country. The workspace's **custom** holidays (HR-defined) still come from the leave endpoint; the person's
   own built-in ones are no longer fetched there, so nothing shows twice.
-- Header: the previous/next arrows and "Today" are outlined 44px buttons with chevron icons, the title is larger, and the layer
-  toggles are pills with their colour dot, so a checked layer is obvious.
+- Header: shared by all views (`CalendarHeader`, ADR 0010, "Update: month view").
 
 ## Checking the live feed
 

@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import {
   emptyEvent,
   endAfter,
-  endFor,
   eventFormSchema,
+  eventLength,
   suggestedTimes,
   toCreateRequest,
   toUpdateRequest,
@@ -271,11 +271,18 @@ describe('times of a new event', () => {
     expect(at(14 * 60 + 20)).toEqual({ startTime: '15:00', endTime: '16:00' });
     expect(at(23 * 60 + 30)).toEqual({ startTime: '23:00', endTime: '23:59' });
   });
-  it('keeps the length when the start moves, within the day', () => {
-    expect(endFor('09:00', '10:30', '14:00')).toBe('15:30');
-    expect(endFor('09:00', '10:30', '23:00')).toBe('23:59');
-    expect(endFor('', '', '08:00')).toBe('09:00');
-    expect(endFor('10:00', '09:00', '08:00')).toBe('09:00');
+  it('works out the length, an hour when the times do not say', () => {
+    expect(eventLength('09:00', '10:30')).toBe(90);
+    expect(eventLength('', '')).toBe(60);
+    expect(eventLength('10:00', '09:00')).toBe(60);
+  });
+  it('uses the intended length only for an end cut off at the last minute of the day', () => {
+    expect(eventLength('23:00', '23:59', 120)).toBe(120);
+    expect(eventLength('23:00', '23:59')).toBe(59);
+    expect(eventLength('09:00', '10:30', 120)).toBe(90);
+  });
+  it('ends an event on the same day at the latest', () => {
     expect(endAfter('09:50', 15)).toBe('10:05');
+    expect(endAfter('23:00', 90)).toBe('23:59');
   });
 });

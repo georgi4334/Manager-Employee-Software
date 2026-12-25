@@ -77,7 +77,7 @@ export function TeamTab({ today }: { today: string }) {
           <Button
             variant="secondary"
             onClick={() => void list.fetchNextPage()}
-            disabled={list.isFetchingNextPage}
+            disabled={list.isFetching}
           >
             {t('team.loadMore')}
           </Button>

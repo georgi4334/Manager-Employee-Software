@@ -105,6 +105,13 @@ describe('type form', () => {
   ])('rejects %s', (_label, patch, expected) => {
     expect(issues(typeFormSchema.safeParse({ ...type, ...patch }))).toContain(expected);
   });
+
+  it('ignores the hidden day fields without a yearly allowance, but nothing else', () => {
+    const free = { ...type, tracksBalance: false, allowanceDays: '', carryOverMaxDays: 'lots' };
+    expect(typeFormSchema.safeParse(free).success).toBe(true);
+    expect(createLeaveTypeRequestSchema.safeParse(toTypeRequest(free)).success).toBe(true);
+    expect(issues(typeFormSchema.safeParse({ ...free, name: '' }))).toEqual(['name:required']);
+  });
 });
 
 describe('holiday, settings and adjustment forms', () => {

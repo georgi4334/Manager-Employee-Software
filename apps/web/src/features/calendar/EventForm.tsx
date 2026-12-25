@@ -26,8 +26,8 @@ import { cn } from '@/shared/lib/cn';
 import {
   emptyEvent,
   endAfter,
-  endFor,
   eventFormSchema,
+  eventLength,
   toCreateRequest,
   toUpdateRequest,
   valuesOf,
@@ -112,10 +112,12 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
     if (field) field.scrollIntoView?.({ block: 'center' });
   }, [asked]);
   const [otherDay, setOtherDay] = useState(false);
-  // The last complete start, so that moving it moves the end along.
-  const [start, setStart] = useState(() => ({
+  // The last complete start, so that moving it moves the end along. `length` is what the form gave
+  // the event, unknown once the person sets the end.
+  const [start, setStart] = useState<{ date: string; time: string; length?: number }>(() => ({
     date: form.getValues('startDate'),
     time: form.getValues('startTime'),
+    length: event ? undefined : 60,
   }));
   const fieldErrors = form.formState.errors;
 
@@ -151,10 +153,13 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
   const onStartTime = () => {
     const time = form.getValues('startTime');
     if (!time) return;
-    if (form.getValues('startDate') === form.getValues('endDate')) {
-      set({ endTime: endFor(start.time, form.getValues('endTime'), time) });
+    if (form.getValues('startDate') !== form.getValues('endDate')) {
+      setStart({ ...start, time });
+      return;
     }
-    setStart({ ...start, time });
+    const length = eventLength(start.time, form.getValues('endTime'), start.length);
+    set({ endTime: endAfter(time, length) });
+    setStart({ ...start, time, length });
   };
   const onAllDay = () => {
     // An event that was a whole day has no times yet.
@@ -163,6 +168,8 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
     setStart({ ...start, time: '09:00' });
   };
   const onScope = () => {
+    // A field that comes back with the scope must not take the focus again.
+    setAsked(null);
     const next = form.getValues('scope');
     // A team left behind in the hidden field would be refused; an only team needs no choice.
     set({ teamId: next === 'team' && myTeams.length === 1 ? (myTeams[0]?.id ?? '') : '' });
@@ -284,7 +291,15 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
                 )}
               </Field>
               <Field label={t('form.endTime')} error={messages.validation(fieldErrors.endTime)}>
-                {(field) => <Input {...field} type="time" {...form.register('endTime')} />}
+                {(field) => (
+                  <Input
+                    {...field}
+                    type="time"
+                    {...form.register('endTime', {
+                      onChange: () => setStart({ ...start, length: undefined }),
+                    })}
+                  />
+                )}
               </Field>
             </>
           )}
@@ -298,7 +313,10 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
                   type="button"
                   aria-pressed={length === minutes}
                   disabled={!startTime}
-                  onClick={() => set({ endTime: endAfter(startTime, minutes) })}
+                  onClick={() => {
+                    set({ endTime: endAfter(startTime, minutes) });
+                    setStart({ ...start, length: minutes });
+                  }}
                   className="min-h-11 rounded-full border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
                 >
                   {lengthText({ hours: Math.floor(minutes / 60), minutes: minutes % 60 })}

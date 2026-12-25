@@ -155,7 +155,7 @@ function BalanceRow({ balance, type }: { balance: LeaveBalance; type: LeaveType 
         <div className="min-w-0">
           <h3 className="break-words font-semibold">{type ? typeName(type) : ''}</h3>
           <p className="text-sm text-muted-foreground">
-            {t('balance.usedOf', { used: n(balance.used), total: n(total) })}
+            {t('balance.usedOf', { count: total, used: n(balance.used), total: n(total) })}
           </p>
         </div>
         <p className="flex shrink-0 items-baseline gap-1.5">

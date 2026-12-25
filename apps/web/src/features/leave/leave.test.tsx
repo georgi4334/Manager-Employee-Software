@@ -218,6 +218,12 @@ describe('balances', () => {
     expect(screen.getByText('5 of 22.5 days used')).toBeInTheDocument();
   });
 
+  it('writes a one-day allowance in the singular', async () => {
+    serve({ balances: balances({ entitled: 1, carriedOver: 0, adjustment: 0, used: 0 }) });
+    await renderApp('/leave');
+    expect(await screen.findByText('0 of 1 day used')).toBeInTheDocument();
+  });
+
   it('switches the year', async () => {
     const calls = serve();
     await renderApp('/leave');
@@ -753,6 +759,26 @@ describe('team', () => {
     expect(pagesAsked).toEqual([1, 2, 3]);
   });
 
+  it('waits with more pages while the list refreshes, so the refresh is not dropped', async () => {
+    as('manager');
+    servePaged(12);
+    const { client } = await renderApp('/leave?tab=team');
+    const more = await screen.findByRole('button', { name: 'Load more requests' });
+    await waitFor(() => expect(more).toBeEnabled());
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    server.use(
+      http.get(`${API}/leave/requests`, async () => {
+        await held;
+        return undefined; // the paged handler answers
+      }),
+    );
+    void client.invalidateQueries({ queryKey: ['leave'] });
+    await waitFor(() => expect(more).toBeDisabled());
+    release();
+    await waitFor(() => expect(more).toBeEnabled());
+  });
+
   it('asks for no second page when there are exactly ten', async () => {
     as('manager');
     const pagesAsked = servePaged(10);
@@ -1023,6 +1049,31 @@ describe('settings (HR)', () => {
       carryOverMaxDays: 5,
       isActive: true,
     });
+  });
+
+  it('saves a type whose emptied allowance is hidden by the switch', async () => {
+    as('hr');
+    serveSettings();
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${API}/leave/types`, async ({ request: r }) => {
+        bodies.push(await r.json());
+        return HttpResponse.json(TYPES[3], { status: 201 });
+      }),
+    );
+    await renderApp('/leave?tab=settings');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add type' }));
+    const form = within(await screen.findByRole('dialog', { name: 'Add leave type' }));
+    await user.type(form.getByLabelText('Name'), 'Extra days');
+    const tracks = form.getByLabelText('Counts against a yearly allowance');
+    await user.click(tracks);
+    await user.clear(form.getByLabelText('Days per year'));
+    await user.click(tracks);
+    await user.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ name: 'Extra days', tracksBalance: false });
+    expect(bodies[0]).not.toHaveProperty('allowanceDays');
   });
 
   it('sends nothing when the dialog is cancelled or closed with Escape', async () => {

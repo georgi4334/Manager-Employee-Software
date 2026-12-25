@@ -62,7 +62,7 @@ export function PagedDays({
           <Button
             variant="secondary"
             onClick={() => void list.fetchNextPage()}
-            disabled={loadingMore}
+            disabled={list.isFetching}
           >
             {t('history.loadMore')}
           </Button>

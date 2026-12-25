@@ -890,6 +890,24 @@ describe('creating events', () => {
     expect(form.getByLabelText('End time')).toHaveValue('15:30');
   });
 
+  it('keeps the intended length when a late start cut the end off at midnight', async () => {
+    serve();
+    await renderApp(AGENDA);
+    const { user, form } = await open();
+    const start = form.getByLabelText('Start time');
+    const end = form.getByLabelText('End time');
+    await user.click(form.getByRole('button', { name: '2 h' }));
+    await setTime(user, start, '23:00');
+    expect(end).toHaveValue('23:59');
+    await setTime(user, start, '10:00');
+    expect(end).toHaveValue('12:00');
+    // an end the person set to the last minute is meant as it is
+    await setTime(user, start, '22:30');
+    await setTime(user, end, '23:59');
+    await setTime(user, start, '10:00');
+    expect(end).toHaveValue('11:29');
+  });
+
   it('asks for the last day only when it is another one, and moves it with the first', async () => {
     serve();
     const bodies: unknown[] = [];
@@ -1525,6 +1543,21 @@ describe('repeating events, guests and answers', () => {
       await user.click(form.getByRole('button', { name: 'Add event' }));
       await waitFor(() => expect(bodies).toHaveLength(1));
       expect(bodies[0]).toMatchObject({ reminderMinutes: 1440 });
+    });
+
+    it('leaves the focus on the scope when the reminder comes back with it', async () => {
+      serveWithPeople({ teams: [] });
+      as('hr');
+      await renderApp(AGENDA);
+      const { user, form } = await openNew();
+      await user.click(form.getByRole('button', { name: 'Reminder' }));
+      expect(form.getByLabelText('Reminder')).toHaveFocus();
+      const scopes = form.getAllByRole('radio');
+      await user.click(form.getByRole('radio', { name: 'Everybody' }));
+      expect(form.queryByLabelText('Reminder')).not.toBeInTheDocument();
+      await user.click(scopes[0]!);
+      expect(form.getByLabelText('Reminder')).toBeInTheDocument();
+      expect(scopes[0]).toHaveFocus();
     });
 
     it('sends no reminder by default, and offers none for company events', async () => {

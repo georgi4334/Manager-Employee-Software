@@ -59,7 +59,7 @@ Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissio
   that span midnight are cut per day. Below the grid the list of the selected day keeps the full
   details and actions (edit, delete, answer), which are also the accessible representation; the
   blocks in the grid are visual only (`aria-hidden`). Phones keep the day list.
-- Today is a filled orange pill in the headers; a red line (`--danger`) marks the current time in
+- Today is marked in the headers as in the month (see "Update: month view" below); a red line (`--danger`) marks the current time in
   today's column, with the time in the gutter, in the workspace time zone, updated every 30 s.
 - The month grid: see "Update: month view" below. Layout of overlapping blocks is the pure `layoutDay` (`features/calendar/time-grid.ts`).
 
@@ -115,7 +115,7 @@ Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissio
   entries) with a row per item (`ItemRow`: an icon or initials in the colour of its kind, details, the time at the right).
 - New event opens in the shared `Modal` in every view, on the picked day; a bottom toast confirms it. The focus starts in
   the title and the times are filled in (`suggestedTimes`: the next full hour today, else 09:00, for an hour). Moving
-  the start moves the end along (`endFor`), buttons set the usual lengths, and the last day shows only for whole days or
+  the start moves the end along (`eventLength`, `endAfter`; an end cut off at 23:59 keeps the intended length), buttons set the usual lengths, and the last day shows only for whole days or
   on "Ends on another day". Who can see it is a choice of up to three (hidden when there is only one); an only team is
   picked by itself. Repeat, reminder, location and description open with a button; editing shows those in use. The
   buttons stay docked at the bottom.

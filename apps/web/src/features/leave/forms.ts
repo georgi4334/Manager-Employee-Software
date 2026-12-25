@@ -76,17 +76,27 @@ export const decisionFormSchema = z.object({
 });
 export type DecisionFormValues = z.input<typeof decisionFormSchema>;
 
-export const typeFormSchema = z.object({
+const typeFields = z.object({
   name,
   tracksBalance: z.boolean(),
   requiresApproval: z.boolean(),
   isSick: z.boolean(),
   color: z.enum(LEAVE_COLORS),
   isActive: z.boolean(),
-  allowanceDays: halfDays,
-  carryOverMaxDays: halfDays,
+  allowanceDays: z.string(),
+  carryOverMaxDays: z.string(),
 });
-export type TypeFormValues = z.input<typeof typeFormSchema>;
+export type TypeFormValues = z.input<typeof typeFields>;
+
+/** The day fields count only with a yearly allowance; without one they are hidden and not sent. */
+export const typeFormSchema = z.discriminatedUnion('tracksBalance', [
+  typeFields.extend({
+    tracksBalance: z.literal(true),
+    allowanceDays: halfDays,
+    carryOverMaxDays: halfDays,
+  }),
+  typeFields.extend({ tracksBalance: z.literal(false) }),
+]);
 
 export const toTypeRequest = (v: TypeFormValues): CreateLeaveTypeRequest => ({
   name: v.name.trim(),

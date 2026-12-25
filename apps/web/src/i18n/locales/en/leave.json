@@ -35,7 +35,8 @@
     "used": "Used",
     "pending": "Pending",
     "empty": "No leave type with a yearly allowance.",
-    "usedOf": "{{used}} of {{total}} days used",
+    "usedOf_one": "{{used}} of {{total}} day used",
+    "usedOf_other": "{{used}} of {{total}} days used",
     "daysLeft_one": "day left",
     "daysLeft_other": "days left"
   },

@@ -35,7 +35,8 @@
     "used": "Използвани",
     "pending": "Заявени",
     "empty": "Няма вид отпуск с годишен лимит.",
-    "usedOf": "Използвани {{used}} от {{total}} дни",
+    "usedOf_one": "Използвани {{used}} от {{total}} ден",
+    "usedOf_other": "Използвани {{used}} от {{total}} дни",
     "daysLeft_one": "оставащ ден",
     "daysLeft_other": "оставащи дни"
   },

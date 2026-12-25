@@ -173,10 +173,14 @@ const clock = (minutes: number): string => {
 export const endAfter = (start: string, minutes: number): string =>
   clock(minutesOf(start) + minutes);
 
-/** Moves the end along when the start moves, so the event keeps its length (an hour when it had none). */
-export function endFor(before: string, end: string, start: string): string {
-  const length = TIME.test(before) && TIME.test(end) ? minutesOf(end) - minutesOf(before) : 0;
-  return endAfter(start, length > 0 ? length : 60);
+/**
+ * How long the event is meant to last (an hour when the times do not say). An end cut off at the
+ * last minute of the day hides that, so the length it was cut from can be passed as `intended`.
+ */
+export function eventLength(start: string, end: string, intended?: number): number {
+  if (intended && end === clock(LAST_MINUTE)) return intended;
+  const length = TIME.test(start) && TIME.test(end) ? minutesOf(end) - minutesOf(start) : 0;
+  return length > 0 ? length : 60;
 }
 
 /** The times a new event starts with: the next full hour today, the start of the working day otherwise. */
