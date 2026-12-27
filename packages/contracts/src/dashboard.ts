@@ -350,8 +350,6 @@ export function dropWidget<T>(
     if (target.kind === 'row') return reorder(rowStart(target.row));
     return reorder(target.index + (target.side === 'after' ? 1 : 0));
   }
-  if (target.kind === 'beside' && places[target.index]!.row === here.row)
-    return reorder(target.index + (target.side === 'after' ? 1 : 0));
 
   const cells: Cell<T>[] = list.map((item, i) => ({ item, span: spans[i]! }));
   const rows: Cell<T>[][] = [];
@@ -360,7 +358,12 @@ export function dropWidget<T>(
   const source = rows[here.row]!;
 
   const swap = dropSwapsWith(spans, from, target, columns);
-  if (swap !== null) {
+  if (target.kind === 'beside' && places[target.index]!.row === here.row) {
+    // inside its own row only the order changes
+    source.splice(source.indexOf(dragged), 1);
+    const at = source.indexOf(cells[target.index]!) + (target.side === 'after' ? 1 : 0);
+    source.splice(at, 0, dragged);
+  } else if (swap !== null) {
     const other = cells[swap]!;
     const row = rows[places[swap]!.row]!;
     row[row.indexOf(other)] = dragged;

@@ -159,6 +159,8 @@ export function DashboardPage() {
     maxWidth: COPY_WIDTH,
     place: cardOf,
     onStart: () => {
+      // saved meanwhile: there is nothing to arrange any more
+      if (!editing) return;
       drag.current = { origin: { widgets: [...ids], spans: [...spans] }, target: null };
     },
     locate: (point, id) => {
@@ -177,7 +179,7 @@ export function DashboardPage() {
       });
     },
     preview: (target, id) => {
-      if (!drag.current) return;
+      if (!drag.current || !editing) return;
       const { origin } = drag.current;
       drag.current.target = target;
       if (target.kind === 'home') return showDraft(origin, id);
@@ -188,13 +190,17 @@ export function DashboardPage() {
     onDrop: (id) => {
       const origin = drag.current?.origin;
       drag.current = null;
-      if (!origin || (origin.widgets.join() === ids.join() && origin.spans.join() === spans.join()))
+      if (
+        !editing ||
+        !origin ||
+        (origin.widgets.join() === ids.join() && origin.spans.join() === spans.join())
+      )
         return;
       const at = ids.findIndex((widget) => widget === id);
       setAnnouncement(t('moved', { name: title(ids[at]!), position: at + 1, count: ids.length }));
     },
     onCancel: (id) => {
-      if (drag.current) showDraft(drag.current.origin, id);
+      if (drag.current && editing) showDraft(drag.current.origin, id);
       drag.current = null;
     },
   });
@@ -309,7 +315,10 @@ export function DashboardPage() {
                     onMove={(direction) => move(index, direction)}
                     onResize={(option) => resize(index, option)}
                     onRemove={() => removeAt(index)}
-                    onPress={(event) => press(event, id, cardOf(id))}
+                    onPress={(event) => {
+                      // what is being saved is not changed any more
+                      if (!save.isPending && !reset.isPending) press(event, id, cardOf(id));
+                    }}
                   />
                 )}
                 {/* While arranging, the widgets are a preview: their links must not navigate away. */}

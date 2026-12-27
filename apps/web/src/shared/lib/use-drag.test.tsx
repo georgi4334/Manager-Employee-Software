@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { edgeScroll, useDrag } from './use-drag';
 
-const mouse = { pointerId: 1, button: 0, pointerType: 'mouse', clientX: 0, clientY: 0 };
+const mouse = { pointerId: 1, button: 0, buttons: 1, pointerType: 'mouse', clientX: 0, clientY: 0 };
 
 function setup() {
   // jsdom cannot scroll
@@ -117,7 +117,34 @@ describe('useDrag', () => {
     expect(t.card).not.toHaveAttribute('data-dragging');
   });
 
-  it('does not start on a control, by touch, with another button or for another pointer', () => {
+  it('a missed release cancels instead of sticking to the pointer', () => {
+    const t = setup();
+    fireEvent.pointerDown(t.card, mouse);
+    move(250);
+    move(260, 0, { buttons: 0 });
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+    expect(copy()).toBeNull();
+    // the same before it became a drag
+    fireEvent.pointerDown(t.card, mouse);
+    move(250, 0, { buttons: 0 });
+    move(260);
+    expect(t.onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new press takes a running drag back before it starts its own', () => {
+    const t = setup();
+    fireEvent.pointerDown(t.card, mouse);
+    move(250);
+    fireEvent.pointerDown(t.card, mouse);
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+    expect(copy()).toBeNull();
+    move(250);
+    up(250);
+    expect(t.onStart).toHaveBeenCalledTimes(2);
+    expect(t.onDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start on a control, by touch or pen, with another button or for another pointer', () => {
     const t = setup();
     const press = (el: Element, more = {}) => {
       fireEvent.pointerDown(el, { ...mouse, ...more });
@@ -127,7 +154,9 @@ describe('useDrag', () => {
     press(screen.getByRole('button', { name: 'Edit' }));
     press(screen.getByLabelText('Status'));
     press(t.card, { pointerType: 'touch' });
+    press(t.card, { pointerType: 'pen' });
     press(t.card, { button: 2 });
+    press(t.card, { ctrlKey: true });
     press(t.card, { pointerId: 7 });
     expect(t.onStart).not.toHaveBeenCalled();
   });
@@ -140,6 +169,7 @@ describe('useDrag', () => {
     expect(copy()).toBeNull();
     expect(document.documentElement).not.toHaveClass('is-dragging');
     up(250);
+    expect(t.onCancel).not.toHaveBeenCalled();
     expect(t.onDrop).not.toHaveBeenCalled();
   });
 });

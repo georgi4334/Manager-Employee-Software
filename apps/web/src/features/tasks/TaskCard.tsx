@@ -98,9 +98,11 @@ function Dates({ task }: { task: Task }) {
   );
 }
 
-/** Drag on the board (mouse and pen; the status select stays the way for keyboard, touch and screen readers). */
+/** Drag on the board (mouse; the status select stays the way for keyboard, touch and screen readers). */
 export interface CardDrag {
   dragging: boolean;
+  /** A move is on its way: the status list waits, another drag is sent after it. */
+  saving: boolean;
   onPress: (event: PointerEvent<HTMLElement>) => void;
 }
 
@@ -164,7 +166,7 @@ export function TaskCard({
       className={board ? 'w-full' : 'w-auto'}
       aria-label={t('card.status', { key: task.key })}
       value={task.status}
-      disabled={update.isPending}
+      disabled={update.isPending || drag?.saving}
       onChange={(e) => update.mutate({ status: e.target.value as TaskStatus })}
     >
       {TASK_STATUSES.map((s) => (

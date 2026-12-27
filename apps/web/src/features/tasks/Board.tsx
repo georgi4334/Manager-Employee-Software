@@ -21,7 +21,7 @@ const COLUMN_DOT: Record<TaskStatus, string> = {
  * The board: one column per status. With a mouse a card the user may move (`canMove`) can be dragged to another column,
  * where it takes the place the automatic order gives it while the others make room; dropping sends the same request as
  * the card's status select, which stays for keyboard, touch and screen readers (docs/adr/0014-tasks.md). While saving,
- * the card already sits in its new column; on an error it slides back.
+ * the card already sits in its new column; on an error it slides back. Let go outside the board, it stays where it was.
  */
 export function Board({ items }: { items: readonly Task[] }) {
   const { t } = useTranslation('tasks');
@@ -32,6 +32,9 @@ export function Board({ items }: { items: readonly Task[] }) {
   const [held, setHeld] = useState<{ id: string; status: TaskStatus } | null>(null);
   /** Cards whose move is being saved. */
   const [moving, setMoving] = useState<Readonly<Record<string, TaskStatus>>>({});
+  /** The same for `save`: where each of them should end up, also when it is moved again meanwhile. */
+  const wanted = useRef(new Map<string, TaskStatus>());
+  const [error, setError] = useState<unknown>(null);
   const [said, setSaid] = useState('');
 
   const savedStatus = (task: Task) => moving[task.id] ?? task.status;
@@ -47,29 +50,53 @@ export function Board({ items }: { items: readonly Task[] }) {
 
   const save = async (task: Task, status: TaskStatus) => {
     setMoving((all) => ({ ...all, [task.id]: status }));
+    setError(null);
+    const saving = wanted.current.has(task.id);
+    wanted.current.set(task.id, status);
+    // one request at a time per card, so the last move is also the last one the server gets
+    if (saving) return;
     const settled = () =>
       setMoving((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== task.id)));
-    try {
-      await move.mutateAsync({ id: task.id, status });
-      setSaid(t('board.moved', { key: task.key, status: t(`status.${status}`) }));
-      settled();
-    } catch {
-      // refused: measured in its new column, it slides back; the error shows above the board
-      capture(null);
-      flushSync(settled);
+    for (;;) {
+      const next = wanted.current.get(task.id)!;
+      let refused: unknown = null;
+      try {
+        await move.mutateAsync({ id: task.id, status: next });
+      } catch (reason) {
+        refused = reason;
+      }
+      if (wanted.current.get(task.id) !== next) continue;
+      wanted.current.delete(task.id);
+      if (refused === null) {
+        setSaid(t('board.moved', { key: task.key, status: t(`status.${next}`) }));
+        settled();
+      } else {
+        // measured in its new column, it slides back
+        capture(null);
+        flushSync(() => {
+          setError(refused);
+          settled();
+        });
+      }
+      return;
     }
   };
 
   const { dragging, press } = useDrag<TaskStatus>({
     place: (id) => frame.current?.querySelector(`[data-flip="${id}"]`) ?? null,
     onStart: () => undefined,
-    locate: ({ x, y }) => {
+    locate: ({ x, y }, id) => {
       for (const el of frame.current?.querySelectorAll<HTMLElement>('[data-column]') ?? []) {
         const box = el.getBoundingClientRect();
         if (x >= box.left && x < box.right && y >= box.top && y < box.bottom)
           return el.dataset.column as TaskStatus;
       }
-      return null;
+      // between two columns the card stays where it is held; outside the board it goes home
+      const board = frame.current?.getBoundingClientRect();
+      const inside =
+        board && x >= board.left && x < board.right && y >= board.top && y < board.bottom;
+      const task = items.find((item) => item.id === id);
+      return inside || !task ? null : savedStatus(task);
     },
     preview: (status, id) => {
       const task = items.find((item) => item.id === id);
@@ -91,7 +118,7 @@ export function Board({ items }: { items: readonly Task[] }) {
   return (
     <div className="space-y-3">
       <p className="hidden text-sm text-muted-foreground md:block">{t('board.hint')}</p>
-      {move.isError && <Alert tone="danger">{errors.apiError(move.error)}</Alert>}
+      {error !== null && <Alert tone="danger">{errors.apiError(error)}</Alert>}
       <p className="sr-only" role="status" aria-live="polite">
         {said}
       </p>
@@ -120,6 +147,7 @@ export function Board({ items }: { items: readonly Task[] }) {
                   variant="board"
                   drag={{
                     dragging: dragging === task.id,
+                    saving: task.id in moving,
                     onPress: (event) => press(event, task.id, event.currentTarget),
                   }}
                 />

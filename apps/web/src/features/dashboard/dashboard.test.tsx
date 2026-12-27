@@ -579,7 +579,7 @@ describe('dragging widgets (docs/adr/0044-dashboard-grid.md, "Drag and drop")', 
     restore?.();
     vi.restoreAllMocks();
   });
-  const mouse = { pointerId: 1, button: 0, pointerType: 'mouse' };
+  const mouse = { pointerId: 1, button: 0, buttons: 1, pointerType: 'mouse' };
   const item = (id: string) => document.querySelector<HTMLElement>(`li[data-widget="${id}"]`)!;
   const handle = (id: string) => item(id).querySelector('[data-drag-handle]')!;
   const cards = () => [...document.querySelectorAll<HTMLElement>('li[data-widget]')];
@@ -659,6 +659,52 @@ describe('dragging widgets (docs/adr/0044-dashboard-grid.md, "Drag and drop")', 
     await user.click(screen.getByRole('button', { name: 'Customize' }));
     expect(layout()).toEqual(BEFORE);
     expect(state.puts).toEqual([]);
+  });
+
+  it('a widget cannot be dragged while the layout is saved, so edit mode stays closed', async () => {
+    const { user } = await start();
+    let answer = () => {};
+    server.use(
+      http.put(`${API}/dashboard/layout`, async ({ request }) => {
+        const body = (await request.json()) as object;
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json({ ...body, isDefault: false, canEdit: true });
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save layout' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save layout' })).toBeDisabled());
+    fireEvent.pointerDown(handle('notifications'), { ...mouse, clientX: 50, clientY: 140 });
+    fireEvent.pointerMove(window, { ...mouse, clientX: 220, clientY: 50 });
+    expect(document.querySelector('[data-drag-copy]')).toBeNull();
+    answer();
+    expect(await screen.findByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    fireEvent.pointerUp(window, { ...mouse, clientX: 220, clientY: 50 });
+    expect(screen.queryByRole('button', { name: 'Save layout' })).not.toBeInTheDocument();
+    expect(layout()).toEqual(BEFORE);
+  });
+
+  it('a drag that is still running when the save ends does not reopen edit mode', async () => {
+    await start();
+    let answer = () => {};
+    server.use(
+      http.put(`${API}/dashboard/layout`, async ({ request }) => {
+        const body = (await request.json()) as object;
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json({ ...body, isDefault: false, canEdit: true });
+      }),
+    );
+    fireEvent.pointerDown(handle('notifications'), { ...mouse, clientX: 50, clientY: 140 });
+    fireEvent.pointerMove(window, { ...mouse, clientX: 60, clientY: 150 });
+    // saved with the keyboard while the mouse still holds the widget
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save layout' })).toBeDisabled());
+    await new Promise((r) => setTimeout(r, 50));
+    answer();
+    expect(await screen.findByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    fireEvent.pointerMove(window, { ...mouse, clientX: 220, clientY: 50 });
+    fireEvent.pointerUp(window, { ...mouse, clientX: 220, clientY: 50 });
+    expect(screen.queryByRole('button', { name: 'Save layout' })).not.toBeInTheDocument();
+    expect(layout()).toEqual(BEFORE);
   });
 
   it('Escape puts everything back, and says nothing', async () => {

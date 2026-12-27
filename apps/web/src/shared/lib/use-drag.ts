@@ -10,9 +10,9 @@ import { flushSync } from 'react-dom';
 import { canAnimate, token } from './flip-motion';
 
 /**
- * Drag and drop with a mouse or pen (docs/adr/0032-motion.md, "Dragging"). The element stays in the page as an empty
+ * Drag and drop with a mouse (docs/adr/0032-motion.md, "Dragging"). The element stays in the page as an empty
  * place that the page moves to where it would land; a copy follows the pointer and glides into that place at the end.
- * Touch, keyboard and screen readers keep the buttons and lists every draggable thing also has.
+ * Touch, pen, keyboard and screen readers keep the buttons and lists every draggable thing also has.
  */
 
 export interface Point {
@@ -106,16 +106,17 @@ export function useDrag<T>(options: DragOptions<T>) {
     latest.current = options;
   });
   const [dragging, setDragging] = useState<string | null>(null);
-  /** Ends whatever runs at once (a new drag, or the page closes). */
-  const abort = useRef<(() => void) | null>(null);
-  useEffect(() => () => abort.current?.(), []);
+  /** Ends whatever runs at once: a new press takes a running drag back, a closing page only cleans up. */
+  const abort = useRef<((closing: boolean) => void) | null>(null);
+  useEffect(() => () => abort.current?.(true), []);
 
   /** `onPointerDown` of the handle; `source` is the element that is lifted. */
   const press = useCallback((event: PointerEvent, id: string, source: HTMLElement | null) => {
-    if (!source || event.button !== 0 || event.pointerType === 'touch') return;
+    // Ctrl+click opens the context menu on a Mac; a pen scrolls the page instead of dragging
+    if (!source || event.button !== 0 || event.ctrlKey || event.pointerType !== 'mouse') return;
     const control = (event.target as Element).closest(CONTROLS);
     if (control && event.currentTarget.contains(control)) return;
-    abort.current?.();
+    abort.current?.(false);
 
     const pointer = event.pointerId;
     const from: Point = { x: event.clientX, y: event.clientY };
@@ -202,12 +203,14 @@ export function useDrag<T>(options: DragOptions<T>) {
         [{ transform: inner.style.transform }, { transform: `scale(${scale})` }],
         timing,
       );
-      abort.current = finish;
+      abort.current = () => finish();
       glide.finished.then(finish, finish);
     };
 
     const onMove = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== pointer) return;
+      // the release was missed (a context menu, another window): nothing may stick to the pointer
+      if ((e.buttons & 1) === 0) return onLost();
       point = { x: e.clientX, y: e.clientY };
       if (!copy) {
         if (Math.hypot(point.x - from.x, point.y - from.y) < THRESHOLD) return;
@@ -264,8 +267,9 @@ export function useDrag<T>(options: DragOptions<T>) {
     window.addEventListener('pointercancel', onLost);
     window.addEventListener('blur', onLost);
     window.addEventListener('keydown', onKey, true);
-    abort.current = () => {
+    abort.current = (closing) => {
       release();
+      if (copy && !closing) flushSync(() => latest.current.onCancel(id));
       finish();
     };
   }, []);

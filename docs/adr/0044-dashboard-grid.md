@@ -90,8 +90,8 @@ one. Widgets should be able to show more when they have more room.
 
 ## Amendment (2026-12-27): drag and drop
 
-- With a mouse or pen a widget is dragged by the name side of its toolbar (`useDrag`, ADR 0032). The arrows, the width menu
-  and remove stay: they are the way for touch, keyboard and screen readers. The drop is announced like an arrow move, and
+- With a mouse a widget is dragged by the name side of its toolbar (`useDrag`, ADR 0032). The arrows, the width menu
+  and remove stay: they are the way for touch, pen, keyboard and screen readers. The drop is announced like an arrow move, and
   nothing is stored before Save.
 - `dropWidget(list, spans, from, target, columns)` (contracts, pure) decides the result. A target is `beside` a widget (before
   or after it) or a `row` of its own. On the **four-column grid rows fill up**:

@@ -79,6 +79,20 @@ describe('dashboardTarget', () => {
     expect(at(350, 170, traded)).toEqual({ kind: 'home' });
     expect(at(250, 50, traded)).toEqual({ kind: 'beside', index: 2, side: 'after' });
   });
+  it('on a narrow grid the gap between two rows is right before the card below it', () => {
+    // two columns, [a b] [c d] [e f]; a is held after d: [b c] [d a] [e f]
+    const widgets = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const spans: DashboardSpan[] = [1, 1, 1, 1, 1, 1];
+    const held = {
+      origin: { widgets, spans },
+      boxes: boxesOf(['b', 'c', 'd', 'a', 'e', 'f'], spans, 2),
+      dragged: 'a',
+      current: { kind: 'beside', index: 3, side: 'after' } as const,
+      columns: 2,
+    };
+    expect(at(50, 110, held)).toEqual({ kind: 'beside', index: 3, side: 'before' });
+    expect(at(50, 350, held)).toEqual({ kind: 'row', row: 3 });
+  });
   it('on one column a card has only above and below', () => {
     const phone = { columns: 1, boxes: boxesOf(origin.widgets, origin.spans, 1) };
     expect(at(90, 20, phone)).toEqual({ kind: 'beside', index: 0, side: 'before' });

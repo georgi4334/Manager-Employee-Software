@@ -325,7 +325,7 @@ export function WidgetToolbar({
   onMove: (direction: GridDirection) => void;
   onResize: (span: DashboardSpan) => void;
   onRemove: () => void;
-  /** Pressing the name side starts a drag (mouse and pen). */
+  /** Pressing the name side starts a drag (mouse). */
   onPress?: (event: ReactPointerEvent) => void;
 }) {
   const { t } = useTranslation('dashboard');

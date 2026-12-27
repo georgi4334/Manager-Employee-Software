@@ -86,6 +86,8 @@ export function dashboardTarget({
     // beside its own row a widget is where it is
     if (own(gap - 1) || own(gap)) return null;
     const next = below?.cards.find((card) => card.id !== dragged);
+    // a narrow grid only reorders, and the preview has moved cards between rows: the next card says where, not its row
+    if (next && columns < 4) return { kind: 'beside', index: indexOf(next.id), side: 'before' };
     return { kind: 'row', row: next ? rowOf(next.id) : places.at(-1)!.row + 1 };
   }
 

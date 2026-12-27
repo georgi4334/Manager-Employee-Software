@@ -277,6 +277,17 @@ describe('dropping a widget', () => {
     expect(drop(two, 'D', before(2))).toBe('A2 B2 D3 C1');
     expect(drop(two, 'A', after(1))).toBe('B2 A2 C1 D3');
   });
+  it('reordering a row never lets its new first widget slip into a gap above', () => {
+    // [A A . .] [B B B C]: C in front of B would fit behind A
+    const gap: Layout = [
+      ['A', 2],
+      ['B', 3],
+      ['C', 1],
+    ];
+    expect(drop(gap, 'C', before(1))).toBe('A4 C1 B3');
+    // the order did not change, so neither does the gap
+    expect(drop(gap, 'C', after(1))).toBe('A2 B3 C1');
+  });
   it('trades place and width with a widget of a row that has four', () => {
     const four: Layout = [
       ['A', 1],
@@ -348,7 +359,7 @@ describe('dropping a widget', () => {
     expect(drop(two, 'A', after(3), 2)).toBe('B2 C1 D3 A2');
   });
   it('never loses a widget, and fills every touched row, whatever is dropped where', () => {
-    const spans = [1, 1, 1, 1, 2, 2, 3, 3, 1, 4, 2] as DashboardSpan[];
+    const spans = [1, 1, 1, 1, 2, 2, 2, 3, 1, 4, 2] as DashboardSpan[];
     const list = spans.map((_, i) => i);
     const rowsOf = (all: readonly number[]) => placeWidgets(all, 4).at(-1)!.row + 1;
     const targets: DropTarget[] = [
@@ -368,8 +379,15 @@ describe('dropping a widget', () => {
           const places = placeWidgets(next.spans, 4);
           const home = placeWidgets(spans, 4);
           const changed = next.list.some((id, i) => id !== i || next.spans[i] !== spans[i]);
-          if (!changed || (target.kind === 'beside' && home[target.index]!.row === home[from]!.row))
+          if (!changed) continue;
+          if (target.kind === 'beside' && home[target.index]!.row === home[from]!.row) {
+            // the same widgets still share the row
+            const rowIds = (of: typeof home, ids: readonly number[], r: number) =>
+              ids.filter((_, i) => of[i]!.row === r).sort((a, b) => a - b);
+            const r = home[from]!.row;
+            expect(rowIds(places, next.list, r)).toEqual(rowIds(home, list, r));
             continue;
+          }
           const total = (r: number) =>
             places.filter((p) => p.row === r).reduce((sum, p) => sum + p.width, 0);
           // the row it landed in

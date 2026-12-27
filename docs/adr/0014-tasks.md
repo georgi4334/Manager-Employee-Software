@@ -79,4 +79,5 @@ region says "<key> moved to <status>". No new data, no reordering inside a colum
 The browser's own drag is replaced by the shared `useDrag` (ADR 0032, "Dragging"): a copy of the card follows the mouse, an
 empty place opens in the column it is held over, exactly where the automatic order (project, number) puts the card, and the
 other cards slide to make room. Escape puts it back. Dropping sends the same `PATCH`; a refused move slides back. Several
-moves can be saved at the same time. Still mouse and pen only, still no order inside a column.
+moves can be saved at the same time. Letting go
+outside the board changes nothing, and a card moved again while it is saved sends its requests one after another. Still mouse only, still no order inside a column.
