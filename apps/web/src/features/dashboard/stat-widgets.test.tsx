@@ -214,7 +214,7 @@ describe('figure cards', () => {
     const future = days.filter((d) => d > today()).length;
     expect(card.querySelectorAll('[data-state="future"]')).toHaveLength(future);
     expect(card.querySelectorAll('[data-today]')).toHaveLength(1);
-    expect(within(values).getAllByText(/not yet/)).toHaveLength(future);
+    expect(within(values).queryAllByText(/not yet/)).toHaveLength(future);
   });
 
   it('team workload: who is over-booked, workday columns against 100 % and planned of available', async () => {
