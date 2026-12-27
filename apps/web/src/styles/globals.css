@@ -196,6 +196,37 @@
     animation: motion-enter var(--dur-base) var(--ease-ios) both;
   }
 
+  /*
+   * Dragging (ADR 0032): the copy under the pointer. Solid, because a blur that moves is slow, and still, because a
+   * copied element would play its entrance again.
+   */
+  .drag-copy {
+    border-radius: var(--radius-xl);
+    background-color: var(--glass-solid);
+    box-shadow: var(--menu-shadow);
+  }
+  .drag-copy > * {
+    outline: none;
+  }
+  .drag-copy *,
+  .drag-copy .glass {
+    animation: none;
+    transition: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .is-dragging,
+  .is-dragging * {
+    cursor: grabbing !important;
+    user-select: none;
+  }
+  /* Every card's blur would be drawn again for each step; over the smooth canvas nobody sees it missing. */
+  .is-dragging [data-flip] .glass,
+  .is-dragging [data-flip].glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   /* Filled buttons: a thin light line just inside the edge (set --btn-bg to the fill). */
   .btn-ring {
     box-shadow:

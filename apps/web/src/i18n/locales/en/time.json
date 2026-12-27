@@ -35,7 +35,8 @@
     "submitting": "Submitting…",
     "lockedSubmitted": "This week is submitted. It cannot be changed until it is decided.",
     "lockedApproved": "This week is approved and locked.",
-    "sentBack": "This week was sent back. Change it and submit it again."
+    "sentBack": "This week was sent back. Change it and submit it again.",
+    "range": "{{from}} – {{to}}"
   },
   "entry": {
     "add": "Add time",
@@ -78,7 +79,17 @@
     "reopen": "Reopen",
     "approveFor": "Approve the week of {{name}}",
     "rejectFor": "Send back the week of {{name}}",
-    "reopenFor": "Reopen the week of {{name}}"
+    "reopenFor": "Reopen the week of {{name}}",
+    "submittedOn": "submitted {{date}}",
+    "loadingMore": "Loading more weeks…",
+    "loadMore": "Load more weeks",
+    "shown": "{{shown}} of {{total}} weeks shown",
+    "done": {
+      "approve": "Week approved.",
+      "reject": "Week sent back.",
+      "reopen": "Week reopened."
+    },
+    "dismiss": "Dismiss"
   },
   "conflict": {
     "running": "A timer is already running. Stop it first.",
@@ -159,5 +170,17 @@
     "dayEmpty": "Nothing logged on this day.",
     "addForDay": "Add an entry for this day",
     "billableShort": "{{value}} h billable"
+  },
+  "sheet": {
+    "presentFor": "present {{value}} h",
+    "onLeave": "On leave",
+    "nothing": "Nothing logged",
+    "openRecord": "Check-out missing",
+    "flag": {
+      "more_logged": "More time logged than presence",
+      "less_logged": "More presence than time logged"
+    },
+    "openAll": "Open all days",
+    "closeAll": "Close all days"
   }
 }

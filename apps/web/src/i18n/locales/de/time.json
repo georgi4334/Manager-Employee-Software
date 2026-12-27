@@ -35,7 +35,8 @@
     "submitting": "Wird eingereicht…",
     "lockedSubmitted": "Diese Woche ist eingereicht. Sie kann bis zur Entscheidung nicht geändert werden.",
     "lockedApproved": "Diese Woche ist genehmigt und gesperrt.",
-    "sentBack": "Diese Woche wurde zurückgegeben. Ändern Sie sie und reichen Sie sie erneut ein."
+    "sentBack": "Diese Woche wurde zurückgegeben. Ändern Sie sie und reichen Sie sie erneut ein.",
+    "range": "{{from}} – {{to}}"
   },
   "entry": {
     "add": "Zeit erfassen",
@@ -78,7 +79,17 @@
     "reopen": "Wieder öffnen",
     "approveFor": "Woche von {{name}} genehmigen",
     "rejectFor": "Woche von {{name}} zurückgeben",
-    "reopenFor": "Woche von {{name}} wieder öffnen"
+    "reopenFor": "Woche von {{name}} wieder öffnen",
+    "submittedOn": "eingereicht am {{date}}",
+    "loadingMore": "Weitere Wochen werden geladen…",
+    "loadMore": "Weitere Wochen laden",
+    "shown": "{{shown}} von {{total}} Wochen angezeigt",
+    "done": {
+      "approve": "Woche genehmigt.",
+      "reject": "Woche zurückgegeben.",
+      "reopen": "Woche wieder geöffnet."
+    },
+    "dismiss": "Schließen"
   },
   "conflict": {
     "running": "Es läuft bereits ein Timer. Stoppen Sie ihn zuerst.",
@@ -159,5 +170,17 @@
     "dayEmpty": "An diesem Tag ist nichts erfasst.",
     "addForDay": "Eintrag für diesen Tag hinzufügen",
     "billableShort": "{{value}} Std. abrechenbar"
+  },
+  "sheet": {
+    "presentFor": "anwesend {{value}} Std.",
+    "onLeave": "Abwesend",
+    "nothing": "Nichts erfasst",
+    "openRecord": "Abmeldung fehlt",
+    "flag": {
+      "more_logged": "Mehr Zeit erfasst als anwesend",
+      "less_logged": "Mehr anwesend als Zeit erfasst"
+    },
+    "openAll": "Alle Tage öffnen",
+    "closeAll": "Alle Tage schließen"
   }
 }

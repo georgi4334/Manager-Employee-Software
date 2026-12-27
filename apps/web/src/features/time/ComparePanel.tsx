@@ -7,21 +7,17 @@ import { useCompare } from './hooks';
 
 interface ComparePanelProps {
   weekStart: string;
-  /** Another person's week (approvals); omitted = your own. */
-  employeeId?: string;
-  /** Show right away instead of behind a button. */
-  openByDefault?: boolean;
 }
 
 /**
  * Presence next to logged time. A mirror, not a verdict: it only points at days where the two differ by more than
  * half an hour. When the server does not offer the comparison (no permission) nothing is shown at all.
  */
-export function ComparePanel({ weekStart, employeeId, openByDefault = false }: ComparePanelProps) {
+export function ComparePanel({ weekStart }: ComparePanelProps) {
   const { t, i18n } = useTranslation('time');
   const language = i18n.resolvedLanguage ?? 'en';
-  const [open, setOpen] = useState(openByDefault);
-  const query = useCompare(weekStart, employeeId, open);
+  const [open, setOpen] = useState(false);
+  const query = useCompare(weekStart, undefined, open);
   if (query.isError) return null;
   const days = (query.data?.days ?? []).filter(
     (d) => d.attendanceMinutes > 0 || d.loggedMinutes > 0 || d.onLeave || d.openRecord,
@@ -29,11 +25,9 @@ export function ComparePanel({ weekStart, employeeId, openByDefault = false }: C
 
   return (
     <div className="space-y-2">
-      {!openByDefault && (
-        <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t(open ? 'compare.hide' : 'compare.show')}
-        </Button>
-      )}
+      <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t(open ? 'compare.hide' : 'compare.show')}
+      </Button>
       {open && query.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
           {t('loading')}

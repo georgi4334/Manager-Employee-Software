@@ -1,25 +1,32 @@
-import { formatDuration, type Timesheet } from '@intime/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLoadMore } from '@/shared/lib/use-load-more';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Select } from '@/shared/ui/select';
-import { formatDay } from '@/shared/lib/format';
-import { useDecideTimesheet, useTimesheetDetail, useTimesheets } from './hooks';
-import { ComparePanel } from './ComparePanel';
-import { StatusBadge } from './StatusBadge';
+import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
+import { BottomToast } from '@/shared/ui/toast';
+import { useSheetPages } from './hooks';
+import { SheetCard, type SheetAction } from './SheetCard';
 import { useTimeErrors } from './use-time-errors';
-import { WeekDays } from './WeekDays';
 
 type Filter = 'submitted' | 'approved' | 'rejected' | 'all';
 
+/** Weeks of the people the caller decides for, ten at a time. */
 export function ApprovalsTab() {
   const { t } = useTranslation('time');
   const errors = useTimeErrors();
   const [status, setStatus] = useState<Filter>('submitted');
-  const query = useTimesheets(status);
-  const data = query.data;
+  const [toast, setToast] = useState<{ action: SheetAction; stamp: number } | null>(null);
+  const list = useSheetPages(status);
+  const pages = list.data?.pages ?? [];
+  const sheets = pages.flatMap((page) => page.items);
+  const total = pages[0]?.total ?? 0;
+  const canLoad = Boolean(list.hasNextPage) && !list.isFetching && !list.isFetchNextPageError;
+  const sentinel = useLoadMore<HTMLDivElement>(() => {
+    if (canLoad) void list.fetchNextPage();
+  }, canLoad);
 
   return (
     <div className="space-y-4">
@@ -35,107 +42,61 @@ export function ApprovalsTab() {
           </option>
         ))}
       </Select>
-      {query.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('loading')}
-        </p>
+      {list.isPending && (
+        <SkeletonGroup label={t('loading')} className="space-y-2">
+          <SkeletonCard rows={2} className="min-h-0" />
+          <SkeletonCard rows={2} className="min-h-0" />
+        </SkeletonGroup>
       )}
-      {query.isError && (
+      {list.isError && !list.isFetchNextPageError && (
         <Card className="space-y-3 text-center">
-          <Alert tone="danger">{errors.apiError(query.error)}</Alert>
-          <Button onClick={() => void query.refetch()}>{t('retry')}</Button>
+          <Alert tone="danger">{errors.apiError(list.error)}</Alert>
+          <Button onClick={() => void list.refetch()}>{t('retry')}</Button>
         </Card>
       )}
-      {data &&
-        (data.items.length === 0 ? (
-          <Card>
-            <p className="text-center text-sm text-muted-foreground">{t('approvals.empty')}</p>
-          </Card>
-        ) : (
-          <ul className="space-y-2" aria-label={t('tabs.approvals')}>
-            {data.items.map((sheet) => (
-              <SheetRow key={sheet.id} sheet={sheet} />
-            ))}
-          </ul>
-        ))}
-    </div>
-  );
-}
-
-function SheetRow({ sheet }: { sheet: Timesheet }) {
-  const { t, i18n } = useTranslation('time');
-  const language = i18n.resolvedLanguage ?? 'en';
-  const errors = useTimeErrors();
-  const [open, setOpen] = useState(false);
-  const detail = useTimesheetDetail(sheet.id, open);
-  const decide = useDecideTimesheet();
-  const name = `${sheet.employee.firstName} ${sheet.employee.lastName}`;
-
-  return (
-    <li className="space-y-3 rounded-xl glass p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-medium">{name}</p>
-          <p className="text-sm text-muted-foreground">
-            {t('week.of', { date: formatDay(sheet.weekStart, language) })}
-            {' · '}
-            {t('hours', { value: formatDuration(sheet.totalMinutes) })}
+      {list.data && sheets.length === 0 && (
+        <Card>
+          <p className="text-center text-sm text-muted-foreground">{t('approvals.empty')}</p>
+        </Card>
+      )}
+      {sheets.length > 0 && (
+        <ul className="space-y-2" aria-label={t('tabs.approvals')}>
+          {sheets.map((sheet) => (
+            <SheetCard
+              key={sheet.id}
+              sheet={sheet}
+              onDecided={(action) => setToast({ action, stamp: Date.now() })}
+            />
+          ))}
+        </ul>
+      )}
+      <div ref={sentinel} aria-hidden="true" />
+      {list.isFetchingNextPage && (
+        <SkeletonGroup label={t('approvals.loadingMore')} className="space-y-2">
+          <SkeletonCard rows={2} className="min-h-0" />
+        </SkeletonGroup>
+      )}
+      {list.isFetchNextPageError && <Alert tone="danger">{errors.apiError(list.error)}</Alert>}
+      {list.hasNextPage && (
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button
+            variant="secondary"
+            onClick={() => void list.fetchNextPage()}
+            disabled={list.isFetching}
+          >
+            {t('approvals.loadMore')}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            {t('approvals.shown', { shown: sheets.length, total })}
           </p>
         </div>
-        <StatusBadge status={sheet.status} />
-      </div>
-      {decide.isError && <Alert tone="danger">{errors.apiError(decide.error)}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          aria-expanded={open}
-          aria-label={t(open ? 'approvals.hideFor' : 'approvals.showFor', { name })}
-          onClick={() => setOpen(!open)}
-        >
-          {t(open ? 'approvals.hide' : 'approvals.show')}
-        </Button>
-        {sheet.canDecide && (
-          <>
-            <Button
-              disabled={decide.isPending}
-              aria-label={t('approvals.approveFor', { name })}
-              onClick={() => decide.mutate({ id: sheet.id, action: 'approve' })}
-            >
-              {t('approvals.approve')}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={decide.isPending}
-              aria-label={t('approvals.rejectFor', { name })}
-              onClick={() => decide.mutate({ id: sheet.id, action: 'reject' })}
-            >
-              {t('approvals.reject')}
-            </Button>
-          </>
-        )}
-        {sheet.canReopen && (
-          <Button
-            variant="ghost"
-            disabled={decide.isPending}
-            aria-label={t('approvals.reopenFor', { name })}
-            onClick={() => decide.mutate({ id: sheet.id, action: 'reopen' })}
-          >
-            {t('approvals.reopen')}
-          </Button>
-        )}
-      </div>
-      {open && detail.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('loading')}
-        </p>
       )}
-      {open && detail.isError && <Alert tone="danger">{errors.apiError(detail.error)}</Alert>}
-      {open && detail.data && (
-        <>
-          <ComparePanel weekStart={sheet.weekStart} employeeId={sheet.employee.id} openByDefault />
-          <WeekDays week={detail.data} />
-        </>
-      )}
-    </li>
+      <BottomToast
+        message={toast && t(`approvals.done.${toast.action}`)}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('approvals.dismiss')}
+        onDismiss={() => setToast(null)}
+      />
+    </div>
   );
 }

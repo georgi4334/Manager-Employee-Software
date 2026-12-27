@@ -32,7 +32,8 @@ add, remove and reorder the building blocks. Every feature in the menu should be
   graphic is `aria-hidden`.
 - **Editing** happens on the page: "Customise" turns on edit mode with move up / move down /
   remove on each widget, an "Add widget" list and Save / Cancel / Reset. Buttons rather than drag
-  and drop, so it works with the keyboard and on phones.
+  and drop, so it works with the keyboard and on phones. (Dragging with a mouse was added beside the
+  buttons on 2026-12-27, ADR 0044.)
 
 ## Consequences
 

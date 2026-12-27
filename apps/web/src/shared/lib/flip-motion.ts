@@ -2,11 +2,12 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { motionEnabled } from '@/shared/lib/motion';
 
 /**
- * Motion while the dashboard is arranged (docs/adr/0044-dashboard-grid.md, "Motion"): FLIP. Before a change the cards
- * are measured, after it every card that moved slides from its old place to the new one. A card that changed width shows
- * a tinted box growing or shrinking from the old size to the new one while the card fades in; a removed card fades and
- * shrinks where it was; an added one fades in. The widget that was acted on gets a short ring. Transform and opacity
- * only (ADR 0032); nothing runs with reduced motion, in tests or without `element.animate`.
+ * Motion while something is arranged: the dashboard (docs/adr/0044-dashboard-grid.md, "Motion") and the task board.
+ * FLIP: before a change the cards (`data-flip="<id>"`) are measured, after it every card that moved slides from its old
+ * place to the new one. A card that changed width shows a tinted box growing or shrinking from the old size to the new
+ * one while the card fades in; a removed card fades and shrinks where it was; an added one fades in. The card that was
+ * acted on gets a short ring. A change in the middle of the motion continues from where the cards are. Transform and
+ * opacity only (ADR 0032); nothing runs with reduced motion, in tests or without `element.animate`.
  */
 
 export interface Box {
@@ -33,7 +34,7 @@ export function flipDelta(
 }
 
 /** A duration token from `tokens.css` in ms (the fallback when it cannot be read). */
-function token(name: string, fallback: number): number {
+export function token(name: string, fallback: number): number {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const ms = raw.endsWith('ms')
     ? parseFloat(raw)
@@ -52,8 +53,8 @@ const relative = (rect: DOMRect, frame: DOMRect): Box => ({
   height: rect.height,
 });
 
-function cards(list: HTMLElement): HTMLElement[] {
-  return [...list.querySelectorAll<HTMLElement>(':scope > li[data-widget]')];
+function cards(frame: HTMLElement): HTMLElement[] {
+  return [...frame.querySelectorAll<HTMLElement>('[data-flip]')];
 }
 
 /** An overlay placed over the grid at a box (decoration only, never in the way). */
@@ -75,40 +76,45 @@ function overlay(frame: HTMLElement, box: Box, className: string): HTMLElement {
 const nextFrame = (run: () => void) =>
   typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 16);
 
-const canAnimate = () =>
+export const canAnimate = () =>
   motionEnabled() && typeof HTMLElement !== 'undefined' && 'animate' in HTMLElement.prototype;
 
 interface Snapshot {
   boxes: Map<string, Box>;
+  parents: Map<string, Element | null>;
+  /** A card that only takes its new place (the empty place of the dragged one). */
+  skip: string | null;
   focus: string | null;
   ghost: { box: Box; node: HTMLElement } | null;
 }
 
 /**
- * `capture(focus, removing)` before changing the layout; the change plays when `layoutKey` changes. `frame` is a
- * `relative` element around the list (overlays go there), `list` the grid itself.
+ * `capture(focus, { removing, skip })` before changing the layout; the change plays when `layoutKey` changes. `frame` is
+ * a `relative` element around the cards (overlays go there).
  */
-export function useGridMotion(
-  frame: RefObject<HTMLElement | null>,
-  list: RefObject<HTMLElement | null>,
-  layoutKey: string,
-) {
+export function useFlipMotion(frame: RefObject<HTMLElement | null>, layoutKey: string) {
   const snapshot = useRef<Snapshot | null>(null);
+  /** What the last change still plays, so the next one can take over. */
+  const running = useRef<Animation[]>([]);
 
-  const capture = (focus: string | null, removing?: string) => {
-    const grid = list.current;
+  const capture = (
+    focus: string | null,
+    { removing, skip = null }: { removing?: string; skip?: string | null } = {},
+  ) => {
     const outer = frame.current;
-    if (!grid || !outer || !canAnimate()) return;
+    if (!outer || !canAnimate()) return;
     const frameRect = outer.getBoundingClientRect();
     const boxes = new Map<string, Box>();
+    const parents = new Map<string, Element | null>();
     let ghost: Snapshot['ghost'] = null;
 
-    for (const el of cards(grid)) {
+    for (const el of cards(outer)) {
       const box = relative(el.getBoundingClientRect(), frameRect);
-      boxes.set(el.dataset.widget!, box);
-      if (el.dataset.widget === removing) ghost = { box, node: el.cloneNode(true) as HTMLElement };
+      boxes.set(el.dataset.flip!, box);
+      parents.set(el.dataset.flip!, el.parentElement);
+      if (el.dataset.flip === removing) ghost = { box, node: el.cloneNode(true) as HTMLElement };
     }
-    const shot = { boxes, focus, ghost };
+    const shot = { boxes, parents, skip, focus, ghost };
     snapshot.current = shot;
     // A change that did not alter the layout never plays: the measurement is only good for the next commit.
     nextFrame(() => {
@@ -119,9 +125,15 @@ export function useGridMotion(
   useLayoutEffect(() => {
     const shot = snapshot.current;
     snapshot.current = null;
-    const grid = list.current;
     const outer = frame.current;
-    if (!shot || !grid || !outer) return;
+    if (!shot || !outer) return;
+    // measured where they are now; from here on the new motion replaces the old
+    for (const animation of running.current) animation.cancel?.();
+    running.current = [];
+    const play = (animation: Animation) => {
+      running.current.push(animation);
+      return animation;
+    };
     // slow enough to follow, never sluggish: about 400 ms for a move, 300 ms for a removal
     const move = token('--dur-base', 300) * 1.3;
     const quick = token('--dur-base', 300);
@@ -129,7 +141,7 @@ export function useGridMotion(
 
     if (shot.ghost) {
       const ghost = overlay(outer, shot.ghost.box, '');
-      shot.ghost.node.removeAttribute('data-widget');
+      shot.ghost.node.removeAttribute('data-flip');
       shot.ghost.node.style.margin = '0';
       shot.ghost.node.style.height = '100%';
       ghost.appendChild(shot.ghost.node);
@@ -164,33 +176,45 @@ export function useGridMotion(
       );
     };
 
-    for (const el of cards(grid)) {
-      const id = el.dataset.widget!;
+    for (const el of cards(outer)) {
+      const id = el.dataset.flip!;
+      if (id === shot.skip) continue;
       const after = relative(el.getBoundingClientRect(), frameRect);
       const before = shot.boxes.get(id);
       if (!before) {
-        el.animate(
-          [
-            { opacity: 0, transform: 'scale(0.96)' },
-            { opacity: 1, transform: 'none' },
-          ],
-          { duration: move, easing: EASE },
+        play(
+          el.animate(
+            [
+              { opacity: 0, transform: 'scale(0.96)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            { duration: move, easing: EASE },
+          ),
         );
         if (id === shot.focus) ring(after, move * 0.5);
         continue;
       }
       const d = flipDelta(before, after);
       if (d.kind === 'move') {
-        el.animate([{ transform: `translate(${d.dx}px, ${d.dy}px)` }, { transform: 'none' }], {
-          duration: move,
-          easing: EASE,
-        });
+        const slide = play(
+          el.animate([{ transform: `translate(${d.dx}px, ${d.dy}px)` }, { transform: 'none' }], {
+            duration: move,
+            easing: EASE,
+          }),
+        );
+        // from one column to another: its new column passes over the ones in between
+        const layer = el.closest<HTMLElement>('[data-flip-layer]');
+        if (layer && shot.parents.get(id) !== el.parentElement) {
+          layer.style.zIndex = '1';
+          const lower = () => void (layer.style.zIndex = '');
+          slide.finished.then(lower, lower);
+        }
       } else if (d.kind === 'resize') {
         // the card itself only fades in at its new size, so its text never stretches
-        el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: move, easing: EASE });
+        play(el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: move, easing: EASE }));
         const box = overlay(outer, after, 'origin-top-left rounded-xl bg-primary/15');
-        box
-          .animate(
+        play(
+          box.animate(
             [
               {
                 opacity: 1,
@@ -200,11 +224,11 @@ export function useGridMotion(
               { opacity: 0, transform: 'none' },
             ],
             { duration: move * 1.3, easing: EASE, fill: 'forwards' },
-          )
-          .finished.then(
-            () => box.remove(),
-            () => box.remove(),
-          );
+          ),
+        ).finished.then(
+          () => box.remove(),
+          () => box.remove(),
+        );
       }
       if (id === shot.focus) ring(after, d.kind === 'none' ? 0 : move * 0.6);
     }

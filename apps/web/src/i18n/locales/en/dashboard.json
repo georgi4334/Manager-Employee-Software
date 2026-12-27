@@ -3,7 +3,7 @@
   "intro": "Your work at a glance.",
   "customize": "Customize",
   "editing": "Arrange the dashboard",
-  "editHint": "Move, resize, remove or add widgets. Everybody in the workspace sees this layout; each person only sees the widgets they have access to. Widths apply on wider screens; phones show one widget per row.",
+  "editHint": "With a mouse, drag a widget by its name; its arrows move it too. Resize, remove or add widgets. Everybody in the workspace sees this layout; each person only sees the widgets they have access to. Widths apply on wider screens; phones show one widget per row.",
   "save": "Save layout",
   "cancel": "Cancel",
   "reset": "Reset to default",

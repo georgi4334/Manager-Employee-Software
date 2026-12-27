@@ -1,7 +1,10 @@
 import { TASK_STATUSES, type Task, type TaskStatus } from '@intime/contracts';
-import { useState, type DragEvent } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/cn';
+import { useFlipMotion } from '@/shared/lib/flip-motion';
+import { useDrag } from '@/shared/lib/use-drag';
 import { Alert } from '@/shared/ui/alert';
 import { useMoveTask } from './hooks';
 import { TaskCard } from './TaskCard';
@@ -15,115 +18,148 @@ const COLUMN_DOT: Record<TaskStatus, string> = {
 };
 
 /**
- * The board: one column per status. With a mouse a card the user may move (`canMove`) can be dragged to another column;
- * that sends the same request as the card's status select, which stays for keyboard, touch and screen readers
- * (docs/adr/0014-tasks.md). While saving, the card already sits in its new column; on an error it goes back.
+ * The board: one column per status. With a mouse a card the user may move (`canMove`) can be dragged to another column,
+ * where it takes the place the automatic order gives it while the others make room; dropping sends the same request as
+ * the card's status select, which stays for keyboard, touch and screen readers (docs/adr/0014-tasks.md). While saving,
+ * the card already sits in its new column; on an error it slides back. Let go outside the board, it stays where it was.
  */
 export function Board({ items }: { items: readonly Task[] }) {
   const { t } = useTranslation('tasks');
   const errors = useTaskErrors();
   const move = useMoveTask();
-  const [dragging, setDragging] = useState<Task | null>(null);
-  const [over, setOver] = useState<TaskStatus | null>(null);
-  const [moving, setMoving] = useState<{ id: string; status: TaskStatus } | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  /** The column a dragged card is held over. */
+  const [held, setHeld] = useState<{ id: string; status: TaskStatus } | null>(null);
+  /** Cards whose move is being saved. */
+  const [moving, setMoving] = useState<Readonly<Record<string, TaskStatus>>>({});
+  /** The same for `save`: where each of them should end up, also when it is moved again meanwhile. */
+  const wanted = useRef(new Map<string, TaskStatus>());
+  const [error, setError] = useState<unknown>(null);
   const [said, setSaid] = useState('');
 
-  const statusOf = (task: Task) => (moving?.id === task.id ? moving.status : task.status);
-  const accepts = (column: TaskStatus) => dragging !== null && statusOf(dragging) !== column;
+  const savedStatus = (task: Task) => moving[task.id] ?? task.status;
+  const statusOf = (task: Task) => (held?.id === task.id ? held.status : savedStatus(task));
+  const columns = TASK_STATUSES.map((status) => ({
+    status,
+    tasks: items.filter((task) => statusOf(task) === status),
+  }));
+  const capture = useFlipMotion(
+    frame,
+    columns.map((column) => column.tasks.map((task) => task.id).join()).join('|'),
+  );
 
-  const drop = (column: TaskStatus) => {
-    const task = dragging;
-    setDragging(null);
-    setOver(null);
-    if (!task || statusOf(task) === column) return;
-    setMoving({ id: task.id, status: column });
-    move.mutate(
-      { id: task.id, status: column },
-      {
-        onSuccess: () =>
-          setSaid(t('board.moved', { key: task.key, status: t(`status.${column}`) })),
-        onSettled: () => setMoving(null),
-      },
-    );
+  const save = async (task: Task, status: TaskStatus) => {
+    setMoving((all) => ({ ...all, [task.id]: status }));
+    setError(null);
+    const saving = wanted.current.has(task.id);
+    wanted.current.set(task.id, status);
+    // one request at a time per card, so the last move is also the last one the server gets
+    if (saving) return;
+    const settled = () =>
+      setMoving((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== task.id)));
+    for (;;) {
+      const next = wanted.current.get(task.id)!;
+      let refused: unknown = null;
+      try {
+        await move.mutateAsync({ id: task.id, status: next });
+      } catch (reason) {
+        refused = reason;
+      }
+      if (wanted.current.get(task.id) !== next) continue;
+      wanted.current.delete(task.id);
+      if (refused === null) {
+        setSaid(t('board.moved', { key: task.key, status: t(`status.${next}`) }));
+        settled();
+      } else {
+        // measured in its new column, it slides back
+        capture(null);
+        flushSync(() => {
+          setError(refused);
+          settled();
+        });
+      }
+      return;
+    }
   };
 
-  const columnEvents = (column: TaskStatus) => ({
-    onDragOver: (e: DragEvent) => {
-      if (!accepts(column)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      if (over !== column) setOver(column);
+  const { dragging, press } = useDrag<TaskStatus>({
+    place: (id) => frame.current?.querySelector(`[data-flip="${id}"]`) ?? null,
+    onStart: () => undefined,
+    locate: ({ x, y }, id) => {
+      for (const el of frame.current?.querySelectorAll<HTMLElement>('[data-column]') ?? []) {
+        const box = el.getBoundingClientRect();
+        if (x >= box.left && x < box.right && y >= box.top && y < box.bottom)
+          return el.dataset.column as TaskStatus;
+      }
+      // between two columns the card stays where it is held; outside the board it goes home
+      const board = frame.current?.getBoundingClientRect();
+      const inside =
+        board && x >= board.left && x < board.right && y >= board.top && y < board.bottom;
+      const task = items.find((item) => item.id === id);
+      return inside || !task ? null : savedStatus(task);
     },
-    onDragLeave: (e: DragEvent) => {
-      // Leaving for a child of the same column is not leaving the column.
-      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-      if (over === column) setOver(null);
+    preview: (status, id) => {
+      const task = items.find((item) => item.id === id);
+      if (!task || statusOf(task) === status) return;
+      capture(null, { skip: id });
+      setHeld({ id, status });
     },
-    onDrop: (e: DragEvent) => {
-      e.preventDefault();
-      drop(column);
+    onDrop: (id) => {
+      const task = items.find((item) => item.id === id);
+      setHeld(null);
+      if (task && held && savedStatus(task) !== held.status) void save(task, held.status);
+    },
+    onCancel: (id) => {
+      capture(null, { skip: id });
+      setHeld(null);
     },
   });
 
   return (
     <div className="space-y-3">
       <p className="hidden text-sm text-muted-foreground md:block">{t('board.hint')}</p>
-      {move.isError && <Alert tone="danger">{errors.apiError(move.error)}</Alert>}
+      {error !== null && <Alert tone="danger">{errors.apiError(error)}</Alert>}
       <p className="sr-only" role="status" aria-live="polite">
         {said}
       </p>
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {TASK_STATUSES.map((s) => {
-          const column = items.filter((task) => statusOf(task) === s);
-          const target = over === s;
-          return (
-            <section
-              key={s}
-              aria-labelledby={`board-${s}`}
-              data-drop-target={target ? 'true' : undefined}
-              {...columnEvents(s)}
-              className={cn(
-                'space-y-3 rounded-2xl glass p-3 transition-[outline-color] duration-200',
-                'outline-2 outline-offset-2 outline-dashed',
-                target ? 'outline-primary' : 'outline-transparent',
-              )}
-            >
-              <h2 id={`board-${s}`} className="flex items-center gap-2 px-1 text-sm font-semibold">
-                <span aria-hidden="true" className={`size-2.5 rounded-full ${COLUMN_DOT[s]}`} />
-                {t(`status.${s}`)} ({column.length})
-              </h2>
-              <ul className="space-y-3" aria-labelledby={`board-${s}`}>
-                {column.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={{ ...task, status: statusOf(task) }}
-                    variant="board"
-                    drag={{
-                      dragging: dragging?.id === task.id,
-                      onStart: setDragging,
-                      onEnd: () => {
-                        setDragging(null);
-                        setOver(null);
-                      },
-                    }}
-                  />
-                ))}
-              </ul>
-              {column.length === 0 && (
-                <p
-                  className={cn(
-                    'rounded-xl border border-dashed p-4 text-center text-sm',
-                    target
-                      ? 'border-primary text-foreground'
-                      : 'border-border text-muted-foreground',
-                  )}
-                >
-                  {target ? t('board.dropHere') : t('board.empty')}
-                </p>
-              )}
-            </section>
-          );
-        })}
+      <div ref={frame} className="relative grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {columns.map(({ status: s, tasks }) => (
+          <section
+            key={s}
+            aria-labelledby={`board-${s}`}
+            data-column={s}
+            data-flip-layer
+            className={cn(
+              'relative space-y-3 rounded-2xl glass p-3 transition-[outline-color] duration-200',
+              'outline-2 outline-offset-2 outline-dashed',
+              dragging && held?.status === s ? 'outline-primary/60' : 'outline-transparent',
+            )}
+          >
+            <h2 id={`board-${s}`} className="flex items-center gap-2 px-1 text-sm font-semibold">
+              <span aria-hidden="true" className={`size-2.5 rounded-full ${COLUMN_DOT[s]}`} />
+              {t(`status.${s}`)} ({tasks.length})
+            </h2>
+            <ul className="space-y-3" aria-labelledby={`board-${s}`}>
+              {tasks.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={{ ...task, status: s }}
+                  variant="board"
+                  drag={{
+                    dragging: dragging === task.id,
+                    saving: task.id in moving,
+                    onPress: (event) => press(event, task.id, event.currentTarget),
+                  }}
+                />
+              ))}
+            </ul>
+            {tasks.length === 0 && (
+              <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+                {t('board.empty')}
+              </p>
+            )}
+          </section>
+        ))}
       </div>
     </div>
   );

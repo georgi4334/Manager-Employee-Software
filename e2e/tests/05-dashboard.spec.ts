@@ -42,6 +42,39 @@ test('the administrator can go back to the default', async ({ page }) => {
   await expect(widgets(page).getByRole('heading', { name: 'People', exact: true })).toHaveCount(0);
 });
 
+test.describe('with a mouse on a wide screen', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 1000 } });
+
+  test('a widget dragged into a row of four trades places, and the layout is stored', async ({
+    page,
+  }) => {
+    await signIn(page, ADMIN_EMAIL);
+    await page.getByRole('button', { name: 'Customize' }).click();
+    // the first row has four figures: the one under the mouse takes the dragged card's place
+    const item = (id: string) => page.locator(`li[data-widget="${id}"]`);
+    await item('attendance').locator('[data-drag-handle]').dragTo(item('stat_hours'));
+    await page.getByRole('button', { name: 'Save layout' }).click();
+    await expect(page.getByRole('button', { name: 'Customize' })).toBeVisible();
+
+    await page.reload();
+    await expect(item('attendance')).toBeVisible();
+    const order = await page
+      .locator('li[data-widget]')
+      .evaluateAll((all) => all.map((li) => (li as HTMLElement).dataset.widget));
+    expect(order.slice(0, 5)).toEqual([
+      'stat_presence',
+      'stat_approvals',
+      'attendance',
+      'stat_workload',
+      'stat_hours',
+    ]);
+
+    await page.getByRole('button', { name: 'Customize' }).click();
+    await page.getByRole('button', { name: 'Reset to default' }).click();
+    await expect(page.getByRole('button', { name: 'Customize' })).toBeVisible();
+  });
+});
+
 test('the default layout carries the chart widgets, their figures in text', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   await expect(widgets(page).getByRole('heading', { name: 'Hours trend' })).toBeVisible();

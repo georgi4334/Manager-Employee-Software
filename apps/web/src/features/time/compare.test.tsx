@@ -188,13 +188,26 @@ describe('approvals', () => {
   it("shows the person's comparison right away next to their time, for that person", async () => {
     server.use(...signedInHandlers(userWithRole('manager')));
     const calls = serve(
-      compare([day(0, { attendanceMinutes: 480, loggedMinutes: 100, flag: 'less_logged' })]),
+      compare([
+        day(0, { attendanceMinutes: 480, loggedMinutes: 100, flag: 'less_logged' }),
+        day(1, { openRecord: true }),
+        day(2, { onLeave: true }),
+      ]),
     );
     await renderApp('/time?tab=approvals');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Show the time of Person Test' }));
-    const panel = await screen.findByRole('region', { name: 'Presence and logged time' });
-    expect(within(panel).getByText(/more presence than time logged/)).toBeInTheDocument();
+    const rows = within(await screen.findByRole('list', { name: 'Days of the week' })).getAllByRole(
+      'listitem',
+    );
+    expect(rows).toHaveLength(5); // nothing on the weekend
+    expect(rows[0]).toHaveTextContent('present 8:00 h');
+    expect(rows[0]).toHaveTextContent('More presence than time logged');
+    expect(rows[1]).toHaveTextContent('Check-out missing');
+    expect(rows[1]).not.toHaveTextContent('present 0:00 h');
+    expect(rows[2]).toHaveTextContent('On leave');
+    expect(rows[3]).toHaveTextContent('Nothing logged');
+    expect(screen.getByText(/Only a mirror/)).toBeInTheDocument();
     expect(calls.compare[0]!.searchParams.get('employeeId')).toBe(uuid(80));
     expect(calls.compare[0]!.searchParams.get('weekStart')).toBe(WEEK);
     expect(

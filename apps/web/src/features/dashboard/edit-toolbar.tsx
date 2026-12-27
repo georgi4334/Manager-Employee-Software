@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  GripVertical,
   Move,
   Trash2,
   Undo2,
@@ -20,6 +21,7 @@ import {
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/cn';
@@ -27,8 +29,8 @@ import { motionEnabled, usePresence } from '@/shared/lib/motion';
 import { Button } from '@/shared/ui/button';
 
 /**
- * The toolbar of one widget while the dashboard is arranged (docs/adr/0044-dashboard-grid.md, "Edit toolbar"): its name,
- * a width menu, a move pad and remove, on one row at every width.
+ * The toolbar of one widget while the dashboard is arranged (docs/adr/0044-dashboard-grid.md, "Edit toolbar"): its name
+ * (also the handle to drag it by), a width menu, a move pad and remove, on one row at every width.
  */
 
 /** Four cells, the first `span` filled: a picture of the width (decoration only). */
@@ -128,7 +130,10 @@ function WidthMenu({
         className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium tabular-nums hover:bg-surface-muted aria-expanded:bg-surface-muted"
       >
         <SpanGlyph span={span} />
-        <span aria-hidden="true">{t(`spanShort.${span}`)}</span>
+        {/* the four cells say it too: on a narrow widget the name needs the room */}
+        <span aria-hidden="true" className="hidden @xs:inline">
+          {t(`spanShort.${span}`)}
+        </span>
         <ChevronDown
           className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')}
           aria-hidden="true"
@@ -309,6 +314,7 @@ export function WidgetToolbar({
   onMove,
   onResize,
   onRemove,
+  onPress,
 }: {
   id: string;
   name: string;
@@ -319,16 +325,31 @@ export function WidgetToolbar({
   onMove: (direction: GridDirection) => void;
   onResize: (span: DashboardSpan) => void;
   onRemove: () => void;
+  /** Pressing the name side starts a drag (mouse). */
+  onPress?: (event: ReactPointerEvent) => void;
 }) {
   const { t } = useTranslation('dashboard');
   return (
     <div
       data-toolbar={id}
       // its own layer above the cards (glass makes every card one), and above everything while a menu is open
-      className="glass relative z-[4] flex min-w-0 flex-nowrap items-center gap-0.5 rounded-lg py-0.5 pl-2.5 pr-0.5 has-[[aria-expanded=true]]:z-[7]"
+      className="glass @container relative z-[4] flex min-w-0 flex-nowrap items-center gap-0.5 rounded-lg py-0.5 pl-2.5 pr-0.5 has-[[aria-expanded=true]]:z-[7]"
     >
-      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="ml-1.5 min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
+      <span
+        data-drag-handle
+        onPointerDown={onPress}
+        className="flex min-h-11 min-w-0 flex-1 cursor-grab select-none items-center pointer-coarse:cursor-auto"
+      >
+        <GripVertical
+          className="size-4 shrink-0 text-muted-foreground pointer-coarse:hidden"
+          aria-hidden="true"
+        />
+        <Icon
+          className="hidden size-4 shrink-0 text-muted-foreground pointer-coarse:block"
+          aria-hidden="true"
+        />
+        <span className="ml-1.5 min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
+      </span>
       <WidthMenu name={name} span={span} onResize={onResize} />
       <MovePad name={name} position={position} canMove={canMove} onMove={onMove} />
       <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-border" />

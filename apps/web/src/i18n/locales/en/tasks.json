@@ -82,7 +82,6 @@
   "board": {
     "empty": "Nothing here",
     "hint": "Drag a card to another column to change its status, or use its status list.",
-    "moved": "{{key}} moved to {{status}}",
-    "dropHere": "Drop here"
+    "moved": "{{key}} moved to {{status}}"
   }
 }

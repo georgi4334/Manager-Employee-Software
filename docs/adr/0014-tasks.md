@@ -73,3 +73,11 @@ caller may move (`canMove`) can be picked up, and only another column accepts th
 card: it is the way on phones, with a keyboard and with a screen reader (native HTML drag and drop is mouse-only). While
 the request runs the card is shown in its new column; on an error it goes back and the board shows the error. A polite live
 region says "<key> moved to <status>". No new data, no reordering inside a column (there is no order field).
+
+## Update (2026-12-27): smoother dragging
+
+The browser's own drag is replaced by the shared `useDrag` (ADR 0032, "Dragging"): a copy of the card follows the mouse, an
+empty place opens in the column it is held over, exactly where the automatic order (project, number) puts the card, and the
+other cards slide to make room. Escape puts it back. Dropping sends the same `PATCH`; a refused move slides back. Several
+moves can be saved at the same time. Letting go
+outside the board changes nothing, and a card moved again while it is saved sends its requests one after another. Still mouse only, still no order inside a column.

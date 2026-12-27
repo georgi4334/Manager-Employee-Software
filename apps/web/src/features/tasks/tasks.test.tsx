@@ -1,8 +1,14 @@
-import type { ProjectDetail, ProjectSummary, Task } from '@intime/contracts';
+import {
+  TASK_STATUSES,
+  type ProjectDetail,
+  type ProjectSummary,
+  type Task,
+  type TaskStatus,
+} from '@intime/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initTestI18n } from '@/tests/i18n';
 import {
   API,
@@ -372,25 +378,35 @@ describe('on the project page', () => {
 });
 
 describe('drag and drop on the board', () => {
-  const transfer = () => {
-    const data: Record<string, string> = {};
-    return {
-      effectAllowed: 'none',
-      dropEffect: 'none',
-      setData: (type: string, value: string) => void (data[type] = value),
-      getData: (type: string) => data[type] ?? '',
-    };
-  };
+  /** jsdom has no layout: four columns of 200px side by side. */
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const at = TASK_STATUSES.indexOf(this.getAttribute('data-column') as TaskStatus);
+      if (at >= 0) return new DOMRect(at * 200, 0, 190, 600);
+      // the board itself is the parent of the columns
+      return this.querySelector(':scope > [data-column]')
+        ? new DOMRect(0, 0, 790, 600)
+        : new DOMRect(0, 0, 180, 100);
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
   const column = async (heading: RegExp) =>
     (await screen.findByRole('heading', { name: heading })).closest('section')!;
   const card = (title: string) => screen.getByText(title).closest('li')!;
-  const dragTo = (from: HTMLElement, to: HTMLElement) => {
-    const dataTransfer = transfer();
-    fireEvent.dragStart(from, { dataTransfer });
-    fireEvent.dragEnter(to, { dataTransfer });
-    fireEvent.dragOver(to, { dataTransfer });
-    fireEvent.drop(to, { dataTransfer });
-    fireEvent.dragEnd(from, { dataTransfer });
+  const at = (status: TaskStatus) => ({
+    clientX: TASK_STATUSES.indexOf(status) * 200 + 100,
+    clientY: 300,
+  });
+  const mouse = { pointerId: 1, button: 0, buttons: 1, pointerType: 'mouse' };
+  const pickUp = (el: HTMLElement, from: TaskStatus, over: TaskStatus) => {
+    fireEvent.pointerDown(el, { ...mouse, ...at(from) });
+    fireEvent.pointerMove(window, { ...mouse, ...at(over) });
+  };
+  const dragTo = (el: HTMLElement, from: TaskStatus, to: TaskStatus) => {
+    pickUp(el, from, to);
+    fireEvent.pointerUp(window, { ...mouse, ...at(to) });
   };
 
   it('moves a card to the column it is dropped on, with the same request as the select', async () => {
@@ -398,7 +414,7 @@ describe('drag and drop on the board', () => {
     const calls = serve([task(1), task(2, { status: 'in_progress' })]);
     await renderApp('/tasks?view=board');
     const done = await column(/^Done/);
-    dragTo(card('Task 1'), done);
+    dragTo(card('Task 1'), 'todo', 'done');
     // the card waits in its new column while the request runs
     expect(within(done).getByText('Task 1')).toBeInTheDocument();
     await waitFor(() => expect(calls.patch).toEqual([{ status: 'done' }]));
@@ -411,7 +427,7 @@ describe('drag and drop on the board', () => {
     await renderApp('/tasks?view=board');
     await column(/^To do/);
     expect(screen.getByLabelText('Status of WEB-1')).toBeInTheDocument();
-    expect(card('Task 1')).toHaveAttribute('draggable', 'true');
+    expect(card('Task 1')).toHaveAttribute('data-draggable', 'true');
   });
 
   it('does not let a card be picked up when the person cannot move it', async () => {
@@ -419,8 +435,8 @@ describe('drag and drop on the board', () => {
     const calls = serve([task(1, { canEdit: false, canMove: false })]);
     await renderApp('/tasks?view=board');
     const done = await column(/^Done/);
-    expect(card('Task 1')).toHaveAttribute('draggable', 'false');
-    dragTo(card('Task 1'), done);
+    expect(card('Task 1')).not.toHaveAttribute('data-draggable');
+    dragTo(card('Task 1'), 'todo', 'done');
     expect(within(done).queryByText('Task 1')).not.toBeInTheDocument();
     expect(calls.patch).toEqual([]);
   });
@@ -429,7 +445,8 @@ describe('drag and drop on the board', () => {
     as('manager');
     const calls = serve([task(1)]);
     await renderApp('/tasks?view=board');
-    dragTo(card('Task 1'), await column(/^To do/));
+    await column(/^To do/);
+    dragTo(card('Task 1'), 'todo', 'todo');
     await new Promise((r) => setTimeout(r, 50));
     expect(calls.patch).toEqual([]);
   });
@@ -440,9 +457,114 @@ describe('drag and drop on the board', () => {
     server.use(http.patch(`${API}/tasks/:id`, () => errorResponse('FORBIDDEN', 403)));
     await renderApp('/tasks?view=board');
     const done = await column(/^Done/);
-    dragTo(card('Task 1'), done);
+    dragTo(card('Task 1'), 'todo', 'done');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await waitFor(() => expect(within(done).queryByText('Task 1')).not.toBeInTheDocument());
     expect(within(await column(/^To do/)).getByText('Task 1')).toBeInTheDocument();
+  });
+
+  it('shows where the card would land while it is held over a column; Escape puts it back', async () => {
+    as('manager');
+    // the list comes newest first; the card takes that place in the other column, not the end
+    const calls = serve([task(3, { status: 'done' }), task(2), task(1, { status: 'done' })]);
+    await renderApp('/tasks?view=board');
+    const done = await column(/^Done/);
+    pickUp(card('Task 2'), 'todo', 'done');
+    expect(await screen.findByRole('heading', { name: 'Done (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'To do (0)' })).toBeInTheDocument();
+    const order = [...done.querySelectorAll('li')].map((li) => li.textContent);
+    expect(order.map((text) => /Task \d/.exec(text)![0])).toEqual(['Task 3', 'Task 2', 'Task 1']);
+    expect(done.querySelector('[data-dragging]')).toHaveTextContent('Task 2');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('heading', { name: 'To do (1)' })).toBeInTheDocument();
+    expect(document.querySelector('[data-dragging], [data-drag-copy]')).toBeNull();
+    fireEvent.pointerUp(window, { ...mouse, ...at('done') });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.patch).toEqual([]);
+  });
+
+  it('changes nothing when the card is let go outside the board', async () => {
+    as('manager');
+    const calls = serve([task(1)]);
+    await renderApp('/tasks?view=board');
+    const done = await column(/^Done/);
+    pickUp(card('Task 1'), 'todo', 'done');
+    expect(await within(done).findByText('Task 1')).toBeInTheDocument();
+    // between two columns it stays where it is held
+    fireEvent.pointerMove(window, { ...mouse, clientX: 595, clientY: 300 });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(within(done).getByText('Task 1')).toBeInTheDocument();
+    fireEvent.pointerUp(window, { ...mouse, clientX: 1000, clientY: 300 });
+    expect(within(await column(/^To do/)).getByText('Task 1')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.patch).toEqual([]);
+  });
+
+  /** PATCH requests that wait until the test answers them, in the order they came. */
+  const heldRequests = () => {
+    const waiting: { status: string; answer: (refuse?: boolean) => void }[] = [];
+    server.use(
+      http.patch(`${API}/tasks/:id`, async ({ request }) => {
+        const { status } = (await request.json()) as { status: string };
+        const refuse = await new Promise<boolean>((resolve) =>
+          waiting.push({ status, answer: (no = false) => resolve(no) }),
+        );
+        return refuse ? errorResponse('FORBIDDEN', 403) : HttpResponse.json(task(1));
+      }),
+    );
+    return waiting;
+  };
+
+  it('a card moved again while it is saved ends where it was dropped last', async () => {
+    as('manager');
+    serve([task(1)]);
+    const waiting = heldRequests();
+    await renderApp('/tasks?view=board');
+    const done = await column(/^Done/);
+    dragTo(card('Task 1'), 'todo', 'in_progress');
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    expect(screen.getByLabelText('Status of WEB-1')).toBeDisabled();
+    dragTo(card('Task 1'), 'in_progress', 'done');
+    expect(within(done).getByText('Task 1')).toBeInTheDocument();
+    // the second request waits for the first, and the card does not jump back in between
+    await new Promise((r) => setTimeout(r, 50));
+    expect(waiting).toHaveLength(1);
+    waiting[0]!.answer();
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    expect(waiting.map((w) => w.status)).toEqual(['in_progress', 'done']);
+    expect(within(done).getByText('Task 1')).toBeInTheDocument();
+    waiting[1]!.answer();
+    expect(await screen.findByText('WEB-1 moved to Done')).toBeInTheDocument();
+  });
+
+  it('says so when the first of two moves is refused, also when the second one works', async () => {
+    as('manager');
+    serve([task(1), task(2)]);
+    const waiting = heldRequests();
+    await renderApp('/tasks?view=board');
+    await column(/^Done/);
+    dragTo(card('Task 1'), 'todo', 'done');
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    dragTo(card('Task 2'), 'todo', 'done');
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[0]!.answer(true);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(within(await column(/^To do/)).getByText('Task 1')).toBeInTheDocument();
+    waiting[1]!.answer();
+    expect(await screen.findByText('WEB-2 moved to Done')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('two quick moves both stay in their new column while they are saved', async () => {
+    as('manager');
+    const calls = serve([task(1), task(2)]);
+    await renderApp('/tasks?view=board');
+    const done = await column(/^Done/);
+    dragTo(card('Task 1'), 'todo', 'done');
+    dragTo(card('Task 2'), 'todo', 'done');
+    expect(within(done).getByText('Task 1')).toBeInTheDocument();
+    expect(within(done).getByText('Task 2')).toBeInTheDocument();
+    await waitFor(() => expect(calls.patch).toHaveLength(2));
   });
 });

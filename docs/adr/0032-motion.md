@@ -57,3 +57,16 @@ applied after the animation. A transformed element is the containing block of it
 inbox bulk bar and the dashboard undo toast sat at the bottom of the page instead of the screen. It now uses `backwards`
 (same picture, nothing kept after the end); `app/route-motion.test.ts` checks the rule. Animations on wrappers around page
 content must never keep a transform or filter once they end.
+
+## Amendment (2026-12-27): dragging
+
+- `useDrag` (`shared/lib/use-drag.ts`) is the one way to drag, without a library: mouse only, never touch or pen (both
+  scroll with the same gesture); whatever can be dragged also has buttons or a list that do the same. A press becomes a drag after 6px;
+  links, buttons and fields inside the handle keep working. Escape, a lost pointer, a missed release, a new press or leaving the window cancels.
+- The element stays in the page as an empty place; an inert, `aria-hidden` copy (`.drag-copy`, on `body`) follows the pointer.
+  A new target is previewed after the pointer rested on it for 100 ms, and containers that slide under a resting pointer
+  change nothing, so the layout never flickers. The page scrolls near the top and bottom edge. At the end the copy glides
+  into the place (250 ms).
+- The others move with `useFlipMotion` (`shared/lib/flip-motion.ts`, elements with `data-flip`; it was the dashboard's
+  `useGridMotion`). A change during the motion continues from where the cards are. While something is dragged the glass
+  cards inside do not blur (`.is-dragging`), otherwise every step would draw every blur again.

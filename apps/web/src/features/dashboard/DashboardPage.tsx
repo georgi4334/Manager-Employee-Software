@@ -1,5 +1,6 @@
 import {
   DASHBOARD_WIDGETS,
+  dropWidget,
   gridMoveTarget,
   moveInGrid,
   WIDGET_DEFAULT_SPAN,
@@ -18,9 +19,11 @@ import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { SkeletonCard, SkeletonGroup, SkeletonStatCard } from '@/shared/ui/skeleton';
 import { UndoToast, WidgetToolbar } from './edit-toolbar';
-import { useGridMotion } from './grid-motion';
+import { dashboardTarget, type CardBox, type DashboardTarget } from './drop-target';
 import { WidgetPicker } from './widget-picker';
+import { useFlipMotion } from '@/shared/lib/flip-motion';
 import { motionEnabled } from '@/shared/lib/motion';
+import { useDrag } from '@/shared/lib/use-drag';
 import { useDashboardLayout, useResetLayout, useSaveLayout } from './hooks';
 import { GRID_CLASS, renderedSpan, SPAN_CLASS, useGridColumns, WidgetSpanProvider } from './grid';
 import { canUse, WIDGETS } from './widgets';
@@ -39,6 +42,17 @@ interface Removed {
   stamp: number;
 }
 
+/** A large widget's copy shrinks to this while it is dragged. */
+const COPY_WIDTH = 360;
+
+/** Where an element is laid out inside the frame; motion that is still running does not count. */
+const boxOf = (el: HTMLElement) => ({
+  left: el.offsetLeft,
+  top: el.offsetTop,
+  width: el.offsetWidth,
+  height: el.offsetHeight,
+});
+
 /** The workspace dashboard (docs/adr/0034-dashboard.md): an administrator arranges it for everybody. */
 export function DashboardPage() {
   const { t } = useTranslation('dashboard');
@@ -55,6 +69,8 @@ export function DashboardPage() {
   const [picking, setPicking] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  /** The layout when the running drag began, and what it was last held over. */
+  const drag = useRef<{ origin: Draft; target: DashboardTarget | null } | null>(null);
   const editing = draft !== null;
   const setDraft = (next: Draft | null) => {
     setDraftState(next);
@@ -82,7 +98,7 @@ export function DashboardPage() {
   const ids = draft?.widgets ?? layout.data?.widgets ?? [];
   const spans = draft?.spans ?? layout.data?.spans ?? [];
   // a change of order or width while arranging plays the grid motion (FLIP)
-  const capture = useGridMotion(frame, list, editing ? `${ids.join()}|${spans.join()}` : '');
+  const capture = useFlipMotion(frame, editing ? `${ids.join()}|${spans.join()}` : '');
   const spanOf = (id: DashboardWidget) => spans[ids.indexOf(id)] ?? WIDGET_DEFAULT_SPAN[id];
   // While arranging every widget is placed (moves follow what is on screen); otherwise only the usable ones.
   const shown = editing ? ids : ids.filter((id) => canUse(WIDGETS[id], granted));
@@ -100,7 +116,7 @@ export function DashboardPage() {
     setDraft({ widgets: ids, spans: spans.map((s, i) => (i === index ? span : s)) });
   };
   const removeAt = (index: number) => {
-    capture(null, ids[index]);
+    capture(null, { removing: ids[index] });
     setRemoved({
       id: ids[index]!,
       index,
@@ -132,6 +148,62 @@ export function DashboardPage() {
     capture(id);
     setDraft({ widgets: [...ids, id], spans: [...spans, WIDGET_DEFAULT_SPAN[id]] });
   };
+  const showDraft = (next: Draft, dragged: string) => {
+    if (next.widgets.join() === ids.join() && next.spans.join() === spans.join()) return;
+    capture(null, { skip: dragged });
+    setDraft(next);
+  };
+  const cardOf = (id: string) =>
+    list.current?.querySelector<HTMLElement>(`[data-widget="${id}"]`) ?? null;
+  const { dragging, press } = useDrag<DashboardTarget>({
+    maxWidth: COPY_WIDTH,
+    place: cardOf,
+    onStart: () => {
+      // saved meanwhile: there is nothing to arrange any more
+      if (!editing) return;
+      drag.current = { origin: { widgets: [...ids], spans: [...spans] }, target: null };
+    },
+    locate: (point, id) => {
+      const outer = frame.current?.getBoundingClientRect();
+      if (!outer || !list.current || !drag.current) return null;
+      const cards = [...list.current.querySelectorAll<HTMLElement>('[data-widget]')];
+      const tile = list.current.querySelector<HTMLElement>('[data-add-tile]');
+      return dashboardTarget({
+        point: { x: point.x - outer.left, y: point.y - outer.top },
+        boxes: cards.map((el): CardBox => ({ id: el.dataset.widget!, ...boxOf(el) })),
+        dragged: id,
+        origin: drag.current.origin,
+        current: drag.current.target,
+        columns,
+        tile: tile && boxOf(tile),
+      });
+    },
+    preview: (target, id) => {
+      if (!drag.current || !editing) return;
+      const { origin } = drag.current;
+      drag.current.target = target;
+      if (target.kind === 'home') return showDraft(origin, id);
+      const from = origin.widgets.findIndex((widget) => widget === id);
+      const next = dropWidget(origin.widgets, origin.spans, from, target, columns);
+      showDraft({ widgets: next.list, spans: next.spans }, id);
+    },
+    onDrop: (id) => {
+      const origin = drag.current?.origin;
+      drag.current = null;
+      if (
+        !editing ||
+        !origin ||
+        (origin.widgets.join() === ids.join() && origin.spans.join() === spans.join())
+      )
+        return;
+      const at = ids.findIndex((widget) => widget === id);
+      setAnnouncement(t('moved', { name: title(ids[at]!), position: at + 1, count: ids.length }));
+    },
+    onCancel: (id) => {
+      if (drag.current && editing) showDraft(drag.current.origin, id);
+      drag.current = null;
+    },
+  });
   const missing = DASHBOARD_WIDGETS.filter((id) => !ids.includes(id));
   const title = (id: DashboardWidget) => t(`widgets.${id}.title`);
   const failed = save.error ?? reset.error;
@@ -217,6 +289,8 @@ export function DashboardPage() {
               <li
                 key={id}
                 data-widget={id}
+                data-flip={id}
+                data-dragging={dragging === id || undefined}
                 className={cn(
                   // minmax(0, 1fr): a card's longest unbreakable line must never widen its column
                   'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1',
@@ -224,6 +298,8 @@ export function DashboardPage() {
                   SPAN_CLASS[span],
                   editing &&
                     'rounded-xl outline-2 outline-offset-2 outline-dashed outline-primary/40',
+                  // the empty place of the widget that is being dragged
+                  dragging === id && 'bg-primary/10 outline-primary [&>*]:invisible',
                 )}
               >
                 {editing && (
@@ -239,6 +315,10 @@ export function DashboardPage() {
                     onMove={(direction) => move(index, direction)}
                     onResize={(option) => resize(index, option)}
                     onRemove={() => removeAt(index)}
+                    onPress={(event) => {
+                      // what is being saved is not changed any more
+                      if (!save.isPending && !reset.isPending) press(event, id, cardOf(id));
+                    }}
                   />
                 )}
                 {/* While arranging, the widgets are a preview: their links must not navigate away. */}
@@ -258,7 +338,7 @@ export function DashboardPage() {
             );
           })}
           {editing && missing.length > 0 && (
-            <li>
+            <li data-add-tile>
               <button
                 type="button"
                 onClick={() => setPicking(true)}

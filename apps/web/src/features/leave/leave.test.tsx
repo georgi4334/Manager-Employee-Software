@@ -1463,6 +1463,7 @@ describe('settings (HR)', () => {
     expect(await card.findAllByText('This field is required.')).toHaveLength(2);
     expect(asked).toHaveLength(0);
 
+    await card.findByRole('option', { name: 'Dan Test' }); // the people load after the card
     await user.selectOptions(card.getByLabelText('Employee'), 'Dan Test');
     expect((await card.findByText('Left now')).nextElementSibling).toHaveTextContent('14.5 days');
     expect(card.queryByText('After the change')).not.toBeInTheDocument();
@@ -1493,6 +1494,7 @@ describe('settings (HR)', () => {
     const user = userEvent.setup();
     const card = within(await cardOf('Adjust a balance'));
     await user.click(card.getByRole('button', { name: 'Next year' }));
+    await card.findByRole('option', { name: 'Dan Test' }); // the people load after the card
     await user.selectOptions(card.getByLabelText('Employee'), 'Dan Test');
     expect(await card.findByText(/only shown for the current year/)).toBeInTheDocument();
     expect(card.queryByText('Left now')).not.toBeInTheDocument();
@@ -1512,6 +1514,7 @@ describe('settings (HR)', () => {
     await renderApp('/leave?tab=settings');
     const user = userEvent.setup();
     const card = within(await cardOf('Adjust a balance'));
+    await card.findByRole('option', { name: 'Dan Test' }); // the people load after the card
     await user.selectOptions(card.getByLabelText('Employee'), 'Dan Test');
     await user.click(card.getByRole('radio', { name: 'Remove' }));
     await user.type(card.getByLabelText('Days'), '60');
