@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { timeExportCsv, type TimesheetQuery } from '@intime/contracts';
 import { saveText } from '@/features/privacy/download';
 import {
@@ -36,6 +36,19 @@ export const useTimesheets = (status: TimesheetQuery['status'], enabled = true) 
     queryKey: timeKeys.sheets(status),
     queryFn: () => fetchTimesheets(status),
     enabled,
+    retry: false,
+  });
+
+export const SHEET_PAGE_SIZE = 10;
+
+/** The approvals list, ten weeks at a time. */
+export const useSheetPages = (status: TimesheetQuery['status']) =>
+  useInfiniteQuery({
+    queryKey: timeKeys.sheetPages(status),
+    queryFn: ({ pageParam }) => fetchTimesheets(status, pageParam, SHEET_PAGE_SIZE),
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.page * last.pageSize < last.total ? last.page + 1 : undefined,
     retry: false,
   });
 

@@ -110,6 +110,7 @@ function serve(o: Served = {}) {
     http.get(`${API}/time/timesheets/:id`, () =>
       HttpResponse.json(week({ entries: [entry(1, { canEdit: false })], days: days([90]) })),
     ),
+    http.get(`${API}/time/compare`, () => errorResponse('NOT_FOUND', 404)),
     http.get(`${API}/projects`, () => {
       const items = o.projects ?? [project()];
       return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 25 });
@@ -677,10 +678,124 @@ describe('approvals', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Show the time of Person1 Test' }));
     const days = await screen.findByRole('list', { name: 'Days of the week' });
-    expect(within(days).getByText(/WEB · Website/)).toBeInTheDocument();
+    expect(within(days).getByText('Website')).toBeInTheDocument();
     expect(within(days).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    // presence is not offered for this person: nothing about it is shown
+    expect(screen.queryByText(/present/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Only a mirror/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Hide the time of Person1 Test' }));
     expect(screen.queryByRole('list', { name: 'Days of the week' })).not.toBeInTheDocument();
+  });
+
+  it('opens the first day with time, then one day or all of them', async () => {
+    await approvals();
+    server.use(
+      http.get(`${API}/time/timesheets/:id`, () =>
+        HttpResponse.json(
+          week({
+            entries: [
+              entry(1, { workDate: '2026-10-27', note: 'Tuesday work', canEdit: false }),
+              entry(2, { workDate: '2026-10-29', note: 'Thursday work', canEdit: false }),
+            ],
+          }),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show the time of Person1 Test' }));
+    const days = within(await screen.findByRole('list', { name: 'Days of the week' }));
+    expect(days.getByText('Tuesday work')).toBeInTheDocument();
+    expect(days.queryByText('Thursday work')).not.toBeInTheDocument();
+    expect(days.getAllByText('Nothing logged')).toHaveLength(3);
+    expect(days.getAllByRole('button')).toHaveLength(2); // empty days cannot be opened
+    const tuesday = days.getByRole('button', { name: /27 Oct 1:30 h/ });
+    expect(tuesday).toHaveAttribute('aria-expanded', 'true');
+    await user.click(tuesday);
+    expect(days.queryByText('Tuesday work')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open all days' }));
+    expect(days.getByText('Tuesday work')).toBeInTheDocument();
+    expect(days.getByText('Thursday work')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close all days' }));
+    expect(days.queryByText('Thursday work')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Approve the week of Person1 Test', 'Week approved.'],
+    ['Send back the week of Person1 Test', 'Week sent back.'],
+    ['Reopen the week of Person2 Test', 'Week reopened.'],
+  ])('confirms "%s" even though the card leaves the list', async (button, message) => {
+    await approvals();
+    let decided = false;
+    server.use(
+      http.post(`${API}/time/timesheets/:id/:action`, () => {
+        decided = true;
+        return HttpResponse.json(sheet(1));
+      }),
+      http.get(`${API}/time/timesheets`, () => {
+        const items = decided ? [] : [sheet(1)];
+        return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 10 });
+      }),
+    );
+    await userEvent.setup().click(await screen.findByRole('button', { name: button }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByText('No timesheets to show.')).toBeInTheDocument();
+  });
+
+  describe('a long list', () => {
+    const servePaged = (count: number) => {
+      as('manager');
+      serve();
+      const asked: number[] = [];
+      const all = Array.from({ length: count }, (_, i) => sheet(i + 1));
+      server.use(
+        http.get(`${API}/time/timesheets`, ({ request }) => {
+          const q = new URL(request.url).searchParams;
+          const page = Number(q.get('page'));
+          const pageSize = Number(q.get('pageSize'));
+          if (pageSize === 10) asked.push(page); // the menu count reads its own list
+          const items = all.slice((page - 1) * pageSize, page * pageSize);
+          return HttpResponse.json({ items, total: count, page, pageSize });
+        }),
+      );
+      return asked;
+    };
+
+    it('loads ten weeks at a time and says how many are shown', async () => {
+      const asked = servePaged(13);
+      await open('/time?tab=approvals');
+      const list = within(await screen.findByRole('list', { name: 'Approvals' }));
+      expect(list.getAllByRole('listitem')).toHaveLength(10);
+      expect(screen.getByText('10 of 13 weeks shown')).toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Load more weeks' }));
+      await waitFor(() => expect(list.getAllByRole('listitem')).toHaveLength(13));
+      expect(screen.queryByRole('button', { name: 'Load more weeks' })).not.toBeInTheDocument();
+      expect(asked).toEqual([1, 2]);
+    });
+
+    it('offers no more when there are exactly ten', async () => {
+      servePaged(10);
+      await open('/time?tab=approvals');
+      await screen.findByRole('list', { name: 'Approvals' });
+      expect(screen.queryByRole('button', { name: 'Load more weeks' })).not.toBeInTheDocument();
+    });
+
+    it('waits with more weeks while the list refreshes', async () => {
+      servePaged(13);
+      const { client } = await open('/time?tab=approvals');
+      const more = await screen.findByRole('button', { name: 'Load more weeks' });
+      let release!: () => void;
+      const held = new Promise<void>((done) => (release = done));
+      server.use(
+        http.get(`${API}/time/timesheets`, async () => {
+          await held;
+          return undefined; // the paged handler answers
+        }),
+      );
+      void client.invalidateQueries({ queryKey: ['time'] });
+      await waitFor(() => expect(more).toBeDisabled());
+      release();
+      await waitFor(() => expect(more).toBeEnabled());
+    });
   });
 
   it('filters by status and shows an empty state', async () => {
@@ -705,6 +820,8 @@ describe('approvals', () => {
       await screen.findByRole('button', { name: 'Approve the week of Person1 Test' }),
     );
     expect(await screen.findByText('This timesheet was already decided.')).toBeInTheDocument();
+    expect(screen.getByText('Person1 Test')).toBeInTheDocument();
+    expect(screen.queryByText('Week approved.')).not.toBeInTheDocument();
   });
 
   it('is not offered to people who cannot approve', async () => {

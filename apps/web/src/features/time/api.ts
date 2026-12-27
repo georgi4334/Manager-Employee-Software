@@ -21,6 +21,7 @@ export const timeKeys = {
   timer: ['time', 'timer'] as const,
   week: (weekStart: string) => ['time', 'week', weekStart] as const,
   sheets: (status: TimesheetQuery['status']) => ['time', 'sheets', status] as const,
+  sheetPages: (status: TimesheetQuery['status']) => ['time', 'sheet-pages', status] as const,
   compare: (weekStart: string, employeeId: string) =>
     ['time', 'compare', weekStart, employeeId] as const,
   sheet: (id: string) => ['time', 'sheet', id] as const,
@@ -41,8 +42,10 @@ export const deleteEntry = (id: string) => apiRequest(`/time/entries/${id}`, { m
 
 export const submitWeek = (weekStart: string) =>
   apiRequest<Timesheet>('/time/timesheets/submit', { method: 'POST', body: { weekStart } });
-export const fetchTimesheets = (status: TimesheetQuery['status']) =>
-  apiRequest<TimesheetList>(`/time/timesheets?${new URLSearchParams({ status, pageSize: '50' })}`);
+export const fetchTimesheets = (status: TimesheetQuery['status'], page = 1, pageSize = 50) =>
+  apiRequest<TimesheetList>(
+    `/time/timesheets?${new URLSearchParams({ status, page: String(page), pageSize: String(pageSize) })}`,
+  );
 export const fetchTimesheet = (id: string) => apiRequest<TimeWeek>(`/time/timesheets/${id}`);
 export const decideTimesheet = (id: string, action: 'approve' | 'reject' | 'reopen') =>
   apiRequest<Timesheet>(`/time/timesheets/${id}/${action}`, { method: 'POST' });

@@ -101,6 +101,18 @@ whole hour for a longer day). **Entries hold hours, not clock times**, so a colu
 happened; the card says so. **Every day is a button** (`aria-pressed`, named with its date, hours and billable hours): choosing one lists that day's entries
 under the chart, with Edit and Delete for the entries the person may change and "Add an entry for this day" (the form opens for
 that date) unless the week is submitted or approved. The page opens on today when it is in the week, else on the first day with
-time. This replaces the separate list of seven days on My time (the Approvals tab still lists a sheet's days read only). The
+time. This replaces the separate list of seven days on My time (Approvals: see the next update). The
 columns, labels and axis are decoration; the buttons, totals, per-project lines and the day's list carry the numbers in text.
 Approvals and Reports are unchanged.
+
+## Update: approvals, one row per day
+
+A submitted week is a card in the look of the leave approvals (date tiles, status pill, a full-width "Show time" row,
+Approve and Send back, Reopen at the bottom right); a bottom toast confirms the decision, since the card leaves the list.
+The list pages ten weeks at a time with the existing `page` / `pageSize`, on scrolling or with "Load more weeks".
+"Show time" is deliberately plain: one line per day with the hours logged, the time present and, on the same line, what
+stands out (difference above 30 minutes, missing check-out, leave) in words. No bars, no project split; billable and present
+hours of the week are one line of text above the days, and an entry says only when it is **not** billable. It merges
+`GET /time/timesheets/:id` with `GET /time/compare` (`sheetDays`, pure); when the comparison is refused, everything about
+presence is left out. A day opens to its entries, read only; the first day with time starts open. Empty weekend days are
+not listed.
