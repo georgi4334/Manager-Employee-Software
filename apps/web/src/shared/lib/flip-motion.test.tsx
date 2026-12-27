@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Motion from '@/shared/lib/motion';
-import { flipDelta, useGridMotion } from './grid-motion';
+import { flipDelta, useFlipMotion } from './flip-motion';
 
 vi.mock('@/shared/lib/motion', async (original) => ({
   ...(await original<typeof Motion>()),
@@ -60,27 +60,26 @@ function Grid({
   onReady,
 }: {
   onReady: (api: {
-    change: (next: Item[], focus: string | null, removing?: string) => void;
+    change: (next: Item[], focus: string | null, removing?: string, skip?: string) => void;
     /** A layout change without a measurement first. */
     set?: (next: Item[]) => void;
   }) => void;
 }) {
   const frame = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
   const [items, setItems] = useState<Item[]>(START);
-  const capture = useGridMotion(frame, list, items.map((i) => `${i.id}:${i.span}`).join());
+  const capture = useFlipMotion(frame, items.map((i) => `${i.id}:${i.span}`).join());
   onReady({
-    change: (next, focus, removing) => {
-      capture(focus, removing);
+    change: (next, focus, removing, skip) => {
+      capture(focus, { removing, skip });
       setItems(next);
     },
     set: setItems,
   });
   return (
     <div ref={frame}>
-      <ul ref={list}>
+      <ul>
         {items.map((i) => (
-          <li key={i.id} data-widget={i.id} data-span={i.span}>
+          <li key={i.id} data-flip={i.id} data-span={i.span}>
             {i.id}
           </li>
         ))}
@@ -99,22 +98,24 @@ const START: Item[] = [
   { id: 'c', span: 2 },
 ];
 
-describe('useGridMotion', () => {
+describe('useFlipMotion', () => {
   let calls: { el: Element; frames: Keyframe[] }[];
   let current: Item[];
+  let cancelled: number;
   beforeEach(() => {
     motionOn = true;
     calls = [];
+    cancelled = 0;
     current = START;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      const id = this.getAttribute('data-widget');
+      const id = this.getAttribute('data-flip');
       return (id && place(current).get(id)) || new DOMRect(0, 0, 400, 200);
     });
     HTMLElement.prototype.animate = vi.fn(function (this: Element, frames: Keyframe[]) {
       calls.push({ el: this, frames });
-      return { finished: Promise.resolve() } as unknown as Animation;
+      return { finished: Promise.resolve(), cancel: () => cancelled++ } as unknown as Animation;
     });
   });
   afterEach(() => {
@@ -123,17 +124,19 @@ describe('useGridMotion', () => {
   });
 
   const setup = () => {
-    let api!: { change: (next: Item[], focus: string | null, removing?: string) => void };
+    let api!: {
+      change: (next: Item[], focus: string | null, removing?: string, skip?: string) => void;
+    };
     const view = render(<Grid onReady={(a) => (api = a)} />);
-    const change = (next: Item[], focus: string | null, removing?: string) =>
+    const change = (next: Item[], focus: string | null, removing?: string, skip?: string) =>
       act(() => {
-        api.change(next, focus, removing);
+        api.change(next, focus, removing, skip);
         current = next;
       });
     return { view, change };
   };
-  const on = (id: string) => calls.filter((c) => c.el.getAttribute('data-widget') === id);
-  const overlays = () => calls.filter((c) => !c.el.hasAttribute('data-widget'));
+  const on = (id: string) => calls.filter((c) => c.el.getAttribute('data-flip') === id);
+  const overlays = () => calls.filter((c) => !c.el.hasAttribute('data-flip'));
 
   it('slides moved cards from their old place and rings the one that was moved', () => {
     const { change } = setup();
@@ -151,6 +154,19 @@ describe('useGridMotion', () => {
     expect(on('c')).toHaveLength(0);
     // one ring, nothing else on top
     expect(overlays()).toHaveLength(1);
+  });
+
+  it('leaves the empty place of a dragged card alone, and a second change takes over', () => {
+    const { change } = setup();
+    const swapped = [START[1]!, START[0]!, START[2]!];
+    change(swapped, null, undefined, 'b');
+    expect(on('b')).toHaveLength(0);
+    expect(on('a')).toHaveLength(1);
+    expect(cancelled).toBe(0);
+    change(START, null, undefined, 'b');
+    // the first slide stops, the new one starts from where the card is
+    expect(cancelled).toBe(1);
+    expect(on('a')).toHaveLength(2);
   });
 
   it('a wider card fades in while a tinted box grows from its old size', () => {

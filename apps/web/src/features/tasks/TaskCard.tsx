@@ -11,7 +11,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from '@/shared/lib/cn';
@@ -98,11 +98,10 @@ function Dates({ task }: { task: Task }) {
   );
 }
 
-/** Drag and drop on the board (mouse only; the status select stays the way for keyboard, touch and screen readers). */
+/** Drag on the board (mouse and pen; the status select stays the way for keyboard, touch and screen readers). */
 export interface CardDrag {
   dragging: boolean;
-  onStart: (task: Task) => void;
-  onEnd: () => void;
+  onPress: (event: PointerEvent<HTMLElement>) => void;
 }
 
 /** A task as a row of the list, or (`variant="board"`) as a card in a column. */
@@ -214,22 +213,17 @@ export function TaskCard({
     const draggable = Boolean(drag && task.canMove);
     return (
       <li
-        draggable={draggable}
-        data-dragging={drag?.dragging ? 'true' : undefined}
-        onDragStart={
-          draggable
-            ? (e) => {
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', task.key);
-                drag!.onStart(task);
-              }
-            : undefined
-        }
-        onDragEnd={draggable ? () => drag!.onEnd() : undefined}
+        data-flip={task.id}
+        data-draggable={draggable || undefined}
+        data-dragging={drag?.dragging || undefined}
+        onPointerDown={draggable ? drag!.onPress : undefined}
         className={cn(
-          'flex flex-col gap-3 rounded-xl glass p-3.5 transition-opacity duration-200',
-          draggable && 'cursor-grab active:cursor-grabbing',
-          drag?.dragging && 'opacity-50',
+          'flex flex-col gap-3 rounded-xl p-3.5',
+          draggable && 'cursor-grab pointer-coarse:cursor-auto',
+          // the empty place of the card that is being dragged
+          drag?.dragging
+            ? 'border border-dashed border-primary bg-primary/10 [&>*]:invisible'
+            : 'glass',
         )}
       >
         <div className="flex items-center justify-between gap-2">

@@ -1,5 +1,5 @@
-import type { DashboardLayout, GrantedPermissions } from '@intime/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { placeWidgets, type DashboardLayout, type GrantedPermissions } from '@intime/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -570,5 +570,104 @@ describe('dashboard grid (docs/adr/0044-dashboard-grid.md)', () => {
       expect(screen.getByRole('button', { name: left })).toBeDisabled();
       view.unmount();
     }
+  });
+});
+
+describe('dragging widgets (docs/adr/0044-dashboard-grid.md, "Drag and drop")', () => {
+  let restore: (() => void) | undefined;
+  afterEach(() => {
+    restore?.();
+    vi.restoreAllMocks();
+  });
+  const mouse = { pointerId: 1, button: 0, pointerType: 'mouse' };
+  const item = (id: string) => document.querySelector<HTMLElement>(`li[data-widget="${id}"]`)!;
+  const handle = (id: string) => item(id).querySelector('[data-drag-handle]')!;
+  const cards = () => [...document.querySelectorAll<HTMLElement>('li[data-widget]')];
+  const classAt = (li: HTMLElement) =>
+    ['xl:col-span-4', 'lg:col-span-3', 'sm:col-span-2'].findIndex((name) =>
+      li.classList.contains(name),
+    );
+  const widthOf = (li: HTMLElement) => (classAt(li) < 0 ? 1 : 4 - classAt(li));
+  const layout = () => cards().map((li) => `${li.dataset.widget} ${widthOf(li)}`);
+
+  /** jsdom has no layout: quarters of 100px, rows of 100px with 20px between them. */
+  function fakeLayout() {
+    vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const box = (el: HTMLElement) =>
+      placeWidgets(cards().map(widthOf), 4)[cards().indexOf(el)] ?? { row: 9, col: 0, width: 0 };
+    const define = (name: string, get: (el: HTMLElement) => number) =>
+      vi.spyOn(HTMLElement.prototype, name as 'offsetTop', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return get(this);
+      });
+    define('offsetLeft', (el) => box(el).col * 100);
+    define('offsetTop', (el) => box(el).row * 120);
+    define('offsetWidth', (el) => box(el).width * 100);
+    define('offsetHeight', () => 100);
+  }
+
+  const start = async () => {
+    restore = wideScreen();
+    fakeLayout();
+    const state = dashboard({
+      // [roles organization] [notifications(1) employees(3)]
+      widgets: ['roles', 'organization', 'notifications', 'employees'],
+      spans: [2, 2, 1, 3],
+      canEdit: true,
+    });
+    await renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Customize' }));
+    return { state, user };
+  };
+  const BEFORE = ['roles 2', 'organization 2', 'notifications 1', 'employees 3'];
+  const AFTER = ['roles 2', 'notifications 1', 'organization 1', 'employees 4'];
+
+  it('makes room while the widget is held, fills both rows, and saves the result', async () => {
+    const { state, user } = await start();
+    expect(layout()).toEqual(BEFORE);
+    fireEvent.pointerDown(handle('notifications'), { ...mouse, clientX: 50, clientY: 140 });
+    fireEvent.pointerMove(window, { ...mouse, clientX: 220, clientY: 50 });
+    // passing by changes nothing yet; resting there does
+    expect(layout()).toEqual(BEFORE);
+    await waitFor(() => expect(layout()).toEqual(AFTER));
+    expect(item('notifications')).toHaveAttribute('data-dragging', 'true');
+    expect(document.querySelectorAll('[data-drag-copy]')).toHaveLength(1);
+
+    fireEvent.pointerUp(window, { ...mouse, clientX: 221, clientY: 50 });
+    expect(document.querySelector('[data-dragging], [data-drag-copy]')).toBeNull();
+    expect(screen.getByText('Latest notifications: position 2 of 4')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save layout' }));
+    await waitFor(() =>
+      expect(state.puts).toEqual([
+        {
+          widgets: ['roles', 'notifications', 'organization', 'employees'],
+          spans: [2, 1, 1, 4],
+        },
+      ]),
+    );
+  });
+
+  it('a quick drop lands where it was let go; Cancel brings the old layout back', async () => {
+    const { state, user } = await start();
+    fireEvent.pointerDown(handle('notifications'), { ...mouse, clientX: 50, clientY: 140 });
+    fireEvent.pointerMove(window, { ...mouse, clientX: 220, clientY: 50 });
+    fireEvent.pointerUp(window, { ...mouse, clientX: 220, clientY: 50 });
+    expect(layout()).toEqual(AFTER);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Customize' }));
+    expect(layout()).toEqual(BEFORE);
+    expect(state.puts).toEqual([]);
+  });
+
+  it('Escape puts everything back, and says nothing', async () => {
+    await start();
+    fireEvent.pointerDown(handle('notifications'), { ...mouse, clientX: 50, clientY: 140 });
+    fireEvent.pointerMove(window, { ...mouse, clientX: 220, clientY: 50 });
+    await waitFor(() => expect(layout()).toEqual(AFTER));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(layout()).toEqual(BEFORE);
+    expect(screen.queryByText(/position \d of/)).not.toBeInTheDocument();
   });
 });

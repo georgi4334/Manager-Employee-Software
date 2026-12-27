@@ -46,7 +46,7 @@ one. Widgets should be able to show more when they have more room.
 - The default layout's order was adjusted so its rows fill up at 4 columns: four stat cards, then attendance, tasks and the hours chart (a half), then four list cards.
 - Existing stored layouts keep their order and get default spans.
 - A new widget adds its default span to `WIDGET_DEFAULT_SPAN` (typecheck fails otherwise).
-- Drag and drop, free placement with gaps, per-person layouts and heights stay out of scope.
+- Drag and drop (added 2026-12-27, see below), free placement with gaps, per-person layouts and heights stay out of scope.
 
 ## Amendment (2026-12-22): one-row edit toolbar
 
@@ -62,7 +62,7 @@ one. Widgets should be able to show more when they have more room.
 
 ## Amendment (2026-12-22): motion while arranging
 
-- Every change in edit mode plays a short FLIP (`features/dashboard/grid-motion.ts`, `useGridMotion`): the page
+- Every change in edit mode plays a short FLIP (`shared/lib/flip-motion.ts`, `useFlipMotion`): the page
   calls `capture(focus, removing)` before it changes the draft, the hook measures the cards (relative to a `relative`
   frame around the grid, so scrolling does not count) and plays after React has laid out the new order.
   - Moved cards slide from their old place (`--dur-base` × 0.85, `--ease-ios`).
@@ -87,3 +87,20 @@ one. Widgets should be able to show more when they have more room.
 - **Edit bar** sticks 1rem below the top bar (`top-20`), not against it.
 - **Timings**: a move or fade-in ≈ `--dur-base` × 1.3 (≈ 400 ms), a removal `--dur-base`, the width box ≈ 500 ms, the
   ring about 1 s after the card lands.
+
+## Amendment (2026-12-27): drag and drop
+
+- With a mouse or pen a widget is dragged by the name side of its toolbar (`useDrag`, ADR 0032). The arrows, the width menu
+  and remove stay: they are the way for touch, keyboard and screen readers. The drop is announced like an arrow move, and
+  nothing is stored before Save.
+- `dropWidget(list, spans, from, target, columns)` (contracts, pure) decides the result. A target is `beside` a widget (before
+  or after it) or a `row` of its own. On the **four-column grid rows fill up**:
+  - joining another row: the widest widgets give space until the row is exactly four quarters (the dragged one first on a
+    tie), and a row with room is filled; the row it left is filled too, narrowest first;
+  - a row that already has four widgets trades one: the widget under the pointer takes the dragged one's place and width;
+  - inside its own row only the order changes; a row of its own is full width;
+  - an untouched row keeps its gap, unless a widget of the next row would now jump into it.
+- On fewer columns only the order changes: the stored widths belong to the desktop layout.
+- Every preview starts from the layout at the beginning of the drag, so passing over rows never adds up. What is under the
+  pointer is worked out by the pure `dashboardTarget` (`features/dashboard/drop-target.ts`) from the laid-out boxes
+  (`offsetLeft` etc., which running motion does not change). A large widget's copy shrinks to 360px.

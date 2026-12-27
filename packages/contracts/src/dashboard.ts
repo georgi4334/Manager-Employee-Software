@@ -272,3 +272,128 @@ export function moveInGrid<T>(
   if (to === null || to === index) return { list: [...list], spans: [...spans] };
   return { list: moveTo(list, index, to), spans: moveTo(spans, index, to) };
 }
+
+/** The columns of the widest grid: only there do rows share their width when a widget is dropped. */
+const FULL_COLUMNS = 4;
+
+/**
+ * Where a dragged widget is dropped, always in terms of the layout at the start of the drag: beside a widget, or on a
+ * row of its own before a row (the row count means after the last one).
+ */
+export type DropTarget =
+  { kind: 'beside'; index: number; side: 'before' | 'after' } | { kind: 'row'; row: number };
+
+/** The widget the dragged one trades places with: only when it is dropped on another row that already has four. */
+export function dropSwapsWith(
+  spans: readonly number[],
+  from: number,
+  target: DropTarget,
+  columns: number,
+): number | null {
+  if (target.kind !== 'beside' || columns < FULL_COLUMNS) return null;
+  const places = placeWidgets(spans, columns);
+  const row = places[target.index]?.row;
+  if (row === undefined || places[from]?.row === row) return null;
+  return places.filter((p) => p.row === row).length >= FULL_COLUMNS ? target.index : null;
+}
+
+interface Cell<T> {
+  item: T;
+  span: number;
+}
+
+/** Makes a row exactly full: the widest widget gives space (first the dragged one), the narrowest one gets it. */
+function fillRow<T>(row: Cell<T>[], dragged?: Cell<T>): void {
+  const total = () => row.reduce((sum, cell) => sum + cell.span, 0);
+  if (row.length === 0) return;
+  while (total() > FULL_COLUMNS) {
+    const widest = Math.max(...row.map((cell) => cell.span));
+    const cell =
+      dragged?.span === widest ? dragged : [...row].reverse().find((c) => c.span === widest)!;
+    cell.span -= 1;
+  }
+  while (total() < FULL_COLUMNS) {
+    const narrowest = Math.min(...row.map((cell) => cell.span));
+    row.find((c) => c.span === narrowest)!.span += 1;
+  }
+}
+
+/**
+ * Drops the widget at `from` (docs/adr/0044-dashboard-grid.md, "Drag and drop"). On the four-column grid the row it
+ * leaves and the row it joins are filled again, a row of four trades one widget, and a row of its own is full width;
+ * inside its own row only the order changes. On narrower grids only the order changes: the widths belong to the
+ * desktop layout.
+ */
+export function dropWidget<T>(
+  list: readonly T[],
+  spans: readonly DashboardSpan[],
+  from: number,
+  target: DropTarget,
+  columns: number,
+): { list: T[]; spans: DashboardSpan[] } {
+  const same = { list: [...list], spans: [...spans] };
+  const places = placeWidgets(spans, columns);
+  const here = places[from];
+  if (!here) return same;
+  if (target.kind === 'beside' && (target.index === from || !places[target.index])) return same;
+
+  const reorder = (before: number) => {
+    const to = before > from ? before - 1 : before;
+    return { list: moveTo(list, from, to), spans: moveTo(spans, from, to) };
+  };
+  const rowStart = (row: number) => {
+    const first = places.findIndex((p) => p.row >= row);
+    return first < 0 ? list.length : first;
+  };
+
+  if (columns < FULL_COLUMNS) {
+    if (target.kind === 'row') return reorder(rowStart(target.row));
+    return reorder(target.index + (target.side === 'after' ? 1 : 0));
+  }
+  if (target.kind === 'beside' && places[target.index]!.row === here.row)
+    return reorder(target.index + (target.side === 'after' ? 1 : 0));
+
+  const cells: Cell<T>[] = list.map((item, i) => ({ item, span: spans[i]! }));
+  const rows: Cell<T>[][] = [];
+  places.forEach((p, i) => (rows[p.row] ??= []).push(cells[i]!));
+  const dragged = cells[from]!;
+  const source = rows[here.row]!;
+
+  const swap = dropSwapsWith(spans, from, target, columns);
+  if (swap !== null) {
+    const other = cells[swap]!;
+    const row = rows[places[swap]!.row]!;
+    row[row.indexOf(other)] = dragged;
+    source[source.indexOf(dragged)] = other;
+    [dragged.span, other.span] = [other.span, dragged.span];
+  } else {
+    // alone in its row already: a row of its own right there is where it is
+    if (
+      target.kind === 'row' &&
+      source.length === 1 &&
+      (target.row === here.row || target.row === here.row + 1)
+    )
+      return same;
+    source.splice(source.indexOf(dragged), 1);
+    fillRow(source);
+    if (target.kind === 'row') {
+      dragged.span = FULL_COLUMNS;
+      rows.splice(Math.min(Math.max(0, target.row), rows.length), 0, [dragged]);
+    } else {
+      const row = rows[places[target.index]!.row]!;
+      const at = row.indexOf(cells[target.index]!) + (target.side === 'after' ? 1 : 0);
+      row.splice(at, 0, dragged);
+      fillRow(row, dragged);
+    }
+  }
+
+  // A row with a gap must not pull up a widget of the next row that fits there now.
+  const kept = rows.filter((row) => row.length > 0);
+  kept.forEach((row, i) => {
+    const next = kept[i + 1]?.[0];
+    const taken = row.reduce((sum, cell) => sum + cell.span, 0);
+    if (next && taken + next.span <= FULL_COLUMNS) fillRow(row);
+  });
+  const flat = kept.flat();
+  return { list: flat.map((c) => c.item), spans: flat.map((c) => c.span as DashboardSpan) };
+}

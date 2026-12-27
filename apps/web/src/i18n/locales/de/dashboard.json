@@ -3,7 +3,7 @@
   "intro": "Ihre Arbeit auf einen Blick.",
   "customize": "Anpassen",
   "editing": "Übersicht anordnen",
-  "editHint": "Widgets verschieben, in der Breite ändern, entfernen oder hinzufügen. Alle im Arbeitsbereich sehen diese Anordnung; jede Person sieht nur die Widgets, auf die sie Zugriff hat. Breiten gelten auf größeren Bildschirmen; Telefone zeigen ein Widget pro Zeile.",
+  "editHint": "Ziehen Sie ein Widget mit der Maus an seinem Namen; auch die Pfeile verschieben es. Widgets lassen sich auch in der Breite ändern, entfernen oder hinzufügen. Alle im Arbeitsbereich sehen diese Anordnung; jede Person sieht nur die Widgets, auf die sie Zugriff hat. Breiten gelten auf größeren Bildschirmen; Telefone zeigen ein Widget pro Zeile.",
   "save": "Anordnung speichern",
   "cancel": "Abbrechen",
   "reset": "Auf Standard zurücksetzen",
