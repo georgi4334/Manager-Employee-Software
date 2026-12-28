@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router';
 import { useCurrentUser } from '@/features/auth/use-auth';
 import { usePermission } from '@/features/auth/permissions';
 import { useChart } from '@/features/organization/hooks';
+import { useSectionPage } from '@/shared/lib/use-section-page';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -43,11 +44,7 @@ export function FeedbackPage() {
   const box: FeedbackBox =
     requested && boxes.includes(requested) ? requested : (boxes[0] ?? 'received');
 
-  // The page number belongs to its box: the side menu changes the box too, and starts at page 1.
-  const [paged, setPaged] = useState({ box, page: 1 });
-  const page = paged.box === box ? paged.page : 1;
-  const setPage = (next: number) => setPaged({ box, page: next });
-
+  const [page, setPage] = useSectionPage(box);
   const query = useFeedback({ box, employeeId, page }, boxes.length > 0);
   const data = query.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;

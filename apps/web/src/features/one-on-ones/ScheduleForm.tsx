@@ -6,6 +6,8 @@ import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
+import { useDialogBusy } from '@/shared/ui/modal';
+import { QuickPick } from '@/shared/ui/quick-pick';
 import { Select } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
 import type { OneOnOnePeople } from '@intime/contracts';
@@ -32,6 +34,7 @@ export function ScheduleForm({
   const messages = useMessages();
   const errors = useMeetingErrors();
   const create = useCreateMeeting();
+  useDialogBusy(create.isPending);
   const form = useForm<ScheduleFormValues>({
     resolver: zodResolver(scheduleFormSchema),
     defaultValues: {
@@ -80,20 +83,18 @@ export function ScheduleForm({
         className="flex flex-wrap items-start gap-2 sm:pt-[1.625rem]"
       >
         {LENGTHS.map((minutes) => (
-          <button
+          <QuickPick
             key={minutes}
-            type="button"
-            aria-pressed={length.trim() === String(minutes)}
+            picked={length.trim() === String(minutes)}
             onClick={() =>
               form.setValue('durationMinutes', String(minutes), {
                 shouldDirty: true,
                 shouldValidate: true,
               })
             }
-            className="min-h-11 rounded-full border border-border px-3 text-sm font-medium tabular-nums hover:bg-accent aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
           >
             {t('form.lengthOption', { minutes })}
-          </button>
+          </QuickPick>
         ))}
       </div>
       <div className="sm:col-span-2">

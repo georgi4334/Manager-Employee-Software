@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
-import { Modal } from '@/shared/ui/modal';
+import { Modal, useDialogBusy } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
 import { useMoveRole } from './hooks';
 import { parentOptions } from './tree';
@@ -44,6 +44,7 @@ function MoveForm({
   const { t } = useTranslation('roles');
   const errors = useRoleErrors();
   const move = useMoveRole();
+  useDialogBusy(move.isPending);
   const [parentId, setParentId] = useState(role.parentId ?? '');
   const options = parentOptions(roles, role.id);
 
@@ -74,7 +75,7 @@ function MoveForm({
         <Button type="submit" disabled={move.isPending}>
           {move.isPending ? t('move.saving') : t('move.save')}
         </Button>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" disabled={move.isPending} onClick={onClose}>
           {t('form.cancel')}
         </Button>
       </div>

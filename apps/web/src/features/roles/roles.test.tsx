@@ -17,7 +17,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ADMIN_ROLE = uuid(1);
@@ -256,6 +256,29 @@ describe('role tree (ADR 0036)', () => {
     await waitFor(() =>
       expect(backend.calls).toEqual([{ method: 'MOVE', path: CLERK, body: { parentId: null } }]),
     );
+  });
+
+  it('keeps the dialog open while a role is being moved', async () => {
+    as('admin');
+    serve(tree());
+    const request = holdRequest();
+    server.use(
+      http.put(`${API}/roles/${CLERK}/parent`, async () => {
+        await request.held;
+        return errorResponse('FORBIDDEN', 403);
+      }),
+    );
+    await renderApp('/roles');
+    const user = userEvent.setup();
+    const clerk = await screen.findByRole('article', { name: 'Payroll clerk' });
+    await user.click(within(clerk).getByRole('button', { name: /Move/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await expectDialogLocked(user, 'Cancel');
+    request.release();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('offers no "New role" and no moving to people who may only look', async () => {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useVisibleSections } from '@/app/sections';
+import { useSectionPage } from '@/shared/lib/use-section-page';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -23,10 +24,7 @@ export function MeetingsPage() {
   const [creating, setCreating] = useState(false);
   const tabs = useVisibleSections('/one-on-ones');
   const tab = tabs.find((s) => s === params.get('status')) ?? 'upcoming';
-  // The page number belongs to its section: the side menu changes the section too, and starts at page 1.
-  const [paged, setPaged] = useState({ tab, page: 1 });
-  const page = paged.tab === tab ? paged.page : 1;
-  const setPage = (next: number) => setPaged({ tab, page: next });
+  const [page, setPage] = useSectionPage(tab);
   const people = useMeetingPeople();
   const query = useMeetings({ status: tab, page });
   const data = query.data;

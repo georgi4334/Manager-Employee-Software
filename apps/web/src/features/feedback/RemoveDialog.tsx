@@ -24,11 +24,11 @@ export function RemoveDialog({
     onClose();
   };
   return (
-    <Modal open={id !== null} onClose={close} title={t('remove.title')}>
+    <Modal open={id !== null} onClose={close} title={t('remove.title')} busy={remove.isPending}>
       <p className="text-sm">{t('remove.text')}</p>
       {remove.isError && <Alert tone="danger">{errors.apiError(remove.error)}</Alert>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" onClick={close}>
+        <Button variant="secondary" disabled={remove.isPending} onClick={close}>
           {t('card.cancel')}
         </Button>
         <Button

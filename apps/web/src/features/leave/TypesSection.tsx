@@ -12,7 +12,7 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { Modal } from '@/shared/ui/modal';
+import { Modal, useDialogBusy } from '@/shared/ui/modal';
 import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
 import { SwitchField } from '@/shared/ui/switch-field';
 import { BottomToast } from '@/shared/ui/toast';
@@ -220,6 +220,7 @@ function TypeForm({
   const create = useCreateType();
   const update = useUpdateType(type?.id ?? '');
   const mutation = type ? update : create;
+  useDialogBusy(mutation.isPending);
   const form = useForm<TypeFormValues>({
     resolver: zodResolver(typeFormSchema),
     defaultValues: {
@@ -356,7 +357,7 @@ function TypeForm({
 
       {mutation.isError && <Alert tone="danger">{errors.apiError(mutation.error)}</Alert>}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" disabled={mutation.isPending} onClick={onCancel}>
           {t('settings.types.cancel')}
         </Button>
         {/* still on screen while the dialog closes: it must not send twice */}

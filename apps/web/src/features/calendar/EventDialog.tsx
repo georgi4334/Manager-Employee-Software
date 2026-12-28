@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
-import { Modal } from '@/shared/ui/modal';
+import { Modal, useDialogBusy } from '@/shared/ui/modal';
 import { cn } from '@/shared/lib/cn';
 import { formatDay } from '@/shared/lib/format';
 import { EventForm } from './EventForm';
@@ -103,6 +103,7 @@ function Details({
   const language = i18n.resolvedLanguage ?? 'en';
   const errors = useCalendarErrors();
   const remove = useDeleteEvent();
+  useDialogBusy(remove.isPending);
   const [mode, setMode] = useState<SeriesMode>('all');
   const event = item.event;
   const respond = useRespond(event?.id ?? '');
@@ -253,7 +254,7 @@ function Details({
             >
               {t('event.deleteConfirm')}
             </Button>
-            <Button variant="ghost" onClick={() => onConfirm(false)}>
+            <Button variant="ghost" disabled={remove.isPending} onClick={() => onConfirm(false)}>
               {t('event.keep')}
             </Button>
           </div>

@@ -158,3 +158,17 @@ A list's filters sit in one row (stacked on phones): `SearchField` (`shared/ui/s
 takes the free width, and a filter with one choice is a `ChoiceMenu` (`shared/ui/choice-menu.tsx`: the button reads "Status: Open",
 the list is a `.menu-panel` of radio items with a check). Used by Goals first; other lists move over when they are renovated. Fields
 inside forms stay native selects.
+
+## Update: dialogs that are sending
+
+Closing a dialog never stopped the request behind it: "Cancel" during a removal still removed, without a word, and a form closed
+while sending could be sent twice. The shared `Modal` therefore stays open while something is being sent: Escape, the backdrop and
+the close button do nothing until the answer is there (a request gives up after 65 seconds, so nobody is stuck).
+
+- Content that sends calls `useDialogBusy(mutation.isPending)`; a dialog whose request lives beside it passes `busy`. Its own
+  Cancel button is disabled for the same time.
+- Changes made in place that do not close the dialog (answering an invitation, the check-out switch) do not lock it.
+- The focus stays in the dialog while its buttons are off and returns to the button that was used, so an error can be answered with
+  the keyboard.
+- A hidden (`sr-only`) radio or checkbox sits in a `relative` label; otherwise a scrolling dialog cannot bring the focused choice
+  into view.

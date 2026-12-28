@@ -11,6 +11,7 @@ import { cn } from '@/shared/lib/cn';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
+import { useDialogBusy } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
 import { emptyFeedback, giveFormSchema, toCreateFeedback, type GiveFormValues } from './forms';
@@ -18,9 +19,12 @@ import { useGiveFeedback } from './hooks';
 import { KIND_STYLE, VISIBILITY_ICON } from './kinds';
 import { useFeedbackErrors } from './use-feedback-errors';
 
-/** A choice as a tile: outlined, with the brand edge and a check when picked. */
+/**
+ * A choice as a tile: outlined, with the brand edge and a check when picked. `relative` holds the hidden radio in
+ * its tile, so the dialog scrolls to the tile that takes the focus.
+ */
 const CHOICE =
-  'group flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-sm transition-colors hover:border-primary has-[:checked]:border-primary has-[:checked]:shadow-[inset_0_0_0_1px_var(--primary)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring';
+  'group relative flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-sm transition-colors hover:border-primary has-[:checked]:border-primary has-[:checked]:shadow-[inset_0_0_0_1px_var(--primary)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring';
 const CHOICE_CHECK = 'invisible size-4 shrink-0 text-primary group-has-[:checked]:visible';
 
 /** Who, praise or constructive, the words, and who may read them. */
@@ -29,6 +33,7 @@ export function GiveForm({ onSent }: { onSent: () => void }) {
   const messages = useMessages();
   const errors = useFeedbackErrors();
   const give = useGiveFeedback();
+  useDialogBusy(give.isPending);
   const chart = useChart();
   const own = useOwnEmployee();
   const form = useForm<GiveFormValues>({

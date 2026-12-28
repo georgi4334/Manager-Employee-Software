@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   feedbackKeys,
   fetchFeedback,
@@ -13,7 +13,13 @@ export const useFeedback = (params: ListParams, enabled = true) =>
   useQuery({
     queryKey: feedbackKeys.list(params),
     queryFn: () => fetchFeedback(params),
-    placeholderData: keepPreviousData,
+    // The last page stays while the next one loads, but never under another box or person.
+    placeholderData: (previous, query) => {
+      const last = query?.queryKey[2];
+      return last?.box === params.box && last.employeeId === params.employeeId
+        ? previous
+        : undefined;
+    },
     enabled,
     retry: false,
   });

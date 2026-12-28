@@ -1,7 +1,7 @@
 import type { ReviewBox } from '@intime/contracts';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { useSectionPage } from '@/shared/lib/use-section-page';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -25,7 +25,7 @@ export function ReviewsPage() {
   const requested = tabs.find((x) => x === params.get('tab'));
   const tab: Tab = requested ?? 'mine';
   const cycleId = params.get('cycle') ?? '';
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useSectionPage(`${tab} ${cycleId}`);
   const cycles = useCycles();
   const box: ReviewBox = tab === 'cycles' ? 'mine' : tab;
   const query = useReviews({ box, cycleId, page }, tab !== 'cycles');
@@ -37,7 +37,6 @@ export function ReviewsPage() {
     if (next !== 'mine') p.set('tab', next);
     if (cycle) p.set('cycle', cycle);
     setParams(p, { replace: true });
-    setPage(1);
   };
 
   return (

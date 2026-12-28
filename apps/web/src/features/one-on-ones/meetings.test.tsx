@@ -12,7 +12,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const MIA = { id: uuid(60), firstName: 'Mia', lastName: 'Manager' };
@@ -203,6 +203,23 @@ describe('the list', () => {
     expect(screen.getByRole('button', { name: 'Past' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('forgets the page of a section when it is left', async () => {
+    as('manager');
+    serveList();
+    server.use(
+      http.get(`${API}/one-on-ones`, () =>
+        HttpResponse.json({ items: [summary(1)], total: 60, page: 1, pageSize: 25 }),
+      ),
+    );
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Past' }));
+    await user.click(screen.getByRole('button', { name: 'Upcoming' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+  });
+
   it('says so when there are no meetings, and when loading fails', async () => {
     as('manager');
     serveList([]);
@@ -259,6 +276,29 @@ describe('scheduling', () => {
     // a new one starts empty
     await user.click(button);
     expect(screen.getByLabelText('Agenda (optional)')).toHaveValue('');
+  });
+
+  it('cannot be closed while it is being sent, and can after a refusal', async () => {
+    as('employee');
+    serveList();
+    const request = holdRequest();
+    server.use(
+      http.post(`${API}/one-on-ones`, async () => {
+        await request.held;
+        return errorResponse('INTERNAL_ERROR', 500);
+      }),
+    );
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Schedule a 1:1' }));
+    await user.type(screen.getByLabelText('Date'), '2026-11-02');
+    await user.type(screen.getByLabelText('Time'), '10:00');
+    await user.click(screen.getByRole('button', { name: 'Schedule' }));
+    await expectDialogLocked(user);
+    request.release();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('sets the usual lengths with one tap and marks the one that is typed', async () => {

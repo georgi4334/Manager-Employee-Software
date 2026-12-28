@@ -23,7 +23,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ANNUAL = uuid(1);
@@ -296,6 +296,28 @@ describe('requesting leave', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
     expect(screen.queryByText('Request sent. It waits for approval.')).not.toBeInTheDocument();
+  });
+
+  it('cannot be closed while the request is being sent', async () => {
+    serve();
+    const pending = holdRequest();
+    server.use(
+      http.post(`${API}/leave/requests/preview`, () =>
+        HttpResponse.json({ days: 5, dates: [], remainingAfter: 10, enough: true }),
+      ),
+      http.post(`${API}/leave/requests`, async () => {
+        await pending.held;
+        return HttpResponse.json(request(1), { status: 201 });
+      }),
+    );
+    await renderApp('/leave');
+    const user = userEvent.setup();
+    await fill(user, 'Annual leave');
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    await expectDialogLocked(user);
+    pending.release();
+    expect(await screen.findByText('Request sent. It waits for approval.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('shows the counted days and what is left while typing, then sends the request', async () => {
@@ -1076,6 +1098,26 @@ describe('settings (HR)', () => {
     expect(bodies[0]).not.toHaveProperty('allowanceDays');
   });
 
+  it('keeps the dialog open while a type is being saved', async () => {
+    as('hr');
+    serveSettings();
+    const pending = holdRequest();
+    server.use(
+      http.patch(`${API}/leave/types/:id`, async () => {
+        await pending.held;
+        return HttpResponse.json(TYPES[0]);
+      }),
+    );
+    await renderApp('/leave?tab=settings');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit Study leave' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Study leave' });
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await expectDialogLocked(user, 'Cancel');
+    pending.release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('sends nothing when the dialog is cancelled or closed with Escape', async () => {
     as('hr');
     serveSettings();
@@ -1358,6 +1400,43 @@ describe('settings (HR)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('Company day deleted.')).toBeInTheDocument();
     expect(deleted).toEqual([uuid(300)]);
+  });
+
+  it('keeps its dialogs open while a company day is being added or deleted', async () => {
+    as('hr');
+    serveSettings();
+    const adding = holdRequest();
+    const deleting = holdRequest();
+    server.use(
+      http.post(`${API}/leave/holidays`, async () => {
+        await adding.held;
+        return errorResponse('CONFLICT', 409, { params: { field: 'date' } });
+      }),
+      http.delete(`${API}/leave/holidays/:id`, async () => {
+        await deleting.held;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderApp('/leave?tab=settings');
+    const user = userEvent.setup();
+    const group = await holidayGroup();
+    await user.click(screen.getByRole('button', { name: 'Add company day' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add company day' });
+    await user.type(within(dialog).getByLabelText('Date'), '2030-12-24');
+    await user.type(within(dialog).getByLabelText('Name'), 'Dup');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await expectDialogLocked(user, 'Cancel');
+    adding.release();
+    await within(dialog).findByText('A holiday already exists on this date.');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(within(group).getByRole('button', { name: 'Delete Office party' }));
+    const question = await screen.findByRole('dialog', { name: 'Delete Office party?' });
+    await user.click(within(question).getByRole('button', { name: 'Delete' }));
+    await expectDialogLocked(user, 'Cancel');
+    deleting.release();
+    expect(await screen.findByText('Company day deleted.')).toBeInTheDocument();
   });
 
   it('says so when the holidays cannot be loaded, and tries again', async () => {
