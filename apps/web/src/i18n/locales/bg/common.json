@@ -54,6 +54,8 @@
   "chooseTime": "Отваряне на часовник",
   "today": "Днес",
   "clear": "Изчисти",
+  "clearSearch": "Изчисти търсенето",
+  "choice": "{{label}}: {{value}}",
   "done": "Готово",
   "previousMonth": "Предишен месец",
   "nextMonth": "Следващ месец",

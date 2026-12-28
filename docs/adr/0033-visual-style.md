@@ -101,7 +101,8 @@ All are decoration: the numbers, the target and the state are always written nex
   quarter past the target (`targetScale`); bars that are compared share one `scale`. Used for capacity (planned against available,
   per person and per day), project budgets in time reports and the attendance presence list.
 - **Glass capsule** (`Capsule`): a frosted tube (`.capsule`, tokens `--capsule-*`) with a liquid fill (`.capsule-fill`, highlight on
-  top) and the value inside it when it fits, else right after it. For the one number a card is about: goal and key-result progress.
+  top) and the value inside it when it fits, else right after it. For the one number a card is about: checklist progress. Goals
+  and key results use a slim flat bar with the percentage beside it instead (ADR 0019).
   Solid fill with reduced transparency. Not for long lists.
 - **Milestone track** (`MilestoneTrack` in `shared/ui/milestone-track.tsx`): dated points evenly spaced on a line with a **Today**
   pin that moves with the days between its two neighbours (`milestonePosition`). Points are done (filled green), late (red ring,
@@ -150,3 +151,10 @@ The parts are the menu label (`nav:*`) and the tab label (`<ns>:tabs.<name>`, as
 says what the menu and the tabs say. Used by the inbox group links and the palette's section results (whose `label`
 stays the joined text for matching). Role paths in native selects stay plain text with the same "›". A new path in
 visible UI uses `Crumbs`, a link to a page or section `PathLink`; never a typed "›".
+
+## Update: search field and choice menu
+
+A list's filters sit in one row (stacked on phones): `SearchField` (`shared/ui/search-field.tsx`: icon, clear button, Escape clears)
+takes the free width, and a filter with one choice is a `ChoiceMenu` (`shared/ui/choice-menu.tsx`: the button reads "Status: Open",
+the list is a `.menu-panel` of radio items with a check). Used by Goals first; other lists move over when they are renovated. Fields
+inside forms stay native selects.
