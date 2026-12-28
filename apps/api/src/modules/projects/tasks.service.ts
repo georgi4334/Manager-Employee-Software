@@ -17,7 +17,7 @@ import { OutboxService } from '../notifications/outbox.service.js';
 import { ProjectAccess } from './project-access.service.js';
 import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js';
 import { dateIn, dateOut, escapeLike } from '../../infrastructure/prisma/db-values.js';
-import { forbidden, invalid, notFound } from '../../common/errors/app-errors.js';
+import { forbidden, guardReferenced, invalid, notFound } from '../../common/errors/app-errors.js';
 import { ProjectsService } from './projects.service.js';
 
 const SELECT = {
@@ -232,7 +232,12 @@ export class TasksService {
       if (!(await this.mayEditOnProject(actor, row.project.leadEmployeeId))) {
         throw forbidden('Only the project lead, HR or an administrator can delete tasks');
       }
-      await tx.task.delete({ where: { id } });
+      // only time entries point to a task; logged hours are kept, so the task stays with them
+      await guardReferenced(
+        () => tx.task.delete({ where: { id } }),
+        'time_logged',
+        'Time has been logged on this task',
+      );
       await this.audit.record(tx, {
         actorUserId: actor.userId,
         action: 'task.deleted',
