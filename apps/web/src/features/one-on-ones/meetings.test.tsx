@@ -152,7 +152,8 @@ describe('the list', () => {
     );
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('1:1 with Mia Manager');
-    expect(rows[0]).toHaveTextContent('10:00');
+    expect(rows[0]).toHaveTextContent('Monday, 2 November 2026');
+    expect(rows[0]).toHaveTextContent('10:00–10:30');
     expect(rows[0]).toHaveTextContent('30 minutes');
     expect(rows[0]).toHaveTextContent('Planned');
     expect(rows[0]).toHaveTextContent('2 open action items');
@@ -215,6 +216,40 @@ describe('scheduling', () => {
     expect(
       await screen.findByRole('heading', { name: '1:1 with Mia Manager' }),
     ).toBeInTheDocument();
+  });
+
+  it('opens in a dialog that closes without sending anything', async () => {
+    as('employee');
+    const calls = serveList();
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Schedule a 1:1' });
+    await user.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Schedule a 1:1' });
+    await user.type(within(dialog).getByLabelText('Agenda (optional)'), 'Career');
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
+    expect(calls.post).toEqual([]);
+    // a new one starts empty
+    await user.click(button);
+    expect(screen.getByLabelText('Agenda (optional)')).toHaveValue('');
+  });
+
+  it('sets the usual lengths with one tap and marks the one that is typed', async () => {
+    as('employee');
+    serveList();
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Schedule a 1:1' }));
+    const length = screen.getByLabelText('Length in minutes');
+    expect(screen.getByRole('button', { name: '30 min' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: '45 min' }));
+    expect(length).toHaveValue('45');
+    await user.clear(length);
+    await user.type(length, '60');
+    expect(screen.getByRole('button', { name: '60 min' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '45 min' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('lets a manager pick a report', async () => {

@@ -32,6 +32,7 @@
   },
   "card": {
     "with": "1:1 с {{name}}",
+    "times": "{{from}}–{{to}}",
     "minutes_one": "{{count}} минута",
     "minutes_other": "{{count}} минути",
     "openItems_one": "{{count}} отворена задача",
@@ -44,6 +45,8 @@
     "date": "Дата",
     "time": "Час",
     "minutes": "Продължителност в минути",
+    "lengths": "Обичайна продължителност",
+    "lengthOption": "{{minutes}} мин",
     "agenda": "Дневен ред (по избор)",
     "schedule": "Насрочи",
     "cancel": "Отказ"

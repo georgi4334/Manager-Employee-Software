@@ -1,9 +1,12 @@
+import { CalendarPlus, MessagesSquare } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
+import { Modal } from '@/shared/ui/modal';
+import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
 import { TabList } from '@/shared/ui/tabs';
 import { PAGE_SIZE } from './api';
 import { useMeetingPeople, useMeetings } from './hooks';
@@ -29,26 +32,30 @@ export function MeetingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{t('title')}</h1>
+        {canSchedule && (
+          <Button aria-haspopup="dialog" onClick={() => setCreating(true)}>
+            <CalendarPlus className="size-4" aria-hidden="true" />
+            {t('new')}
+          </Button>
+        )}
+      </div>
       <p className="text-sm text-muted-foreground">{t('intro')}</p>
-      {canSchedule && !creating && <Button onClick={() => setCreating(true)}>{t('new')}</Button>}
       {people.isSuccess && !canSchedule && (
         <Card>
           <p className="text-sm text-muted-foreground">{t('nobody')}</p>
         </Card>
       )}
-      {creating && people.data && (
-        <Card className="space-y-3">
-          <h2 className="text-base font-semibold">{t('form.title')}</h2>
-          <ScheduleForm
-            people={people.data.items}
-            onDone={(id) => {
-              setCreating(false);
-              if (id) void navigate(`/one-on-ones/${id}`);
-            }}
-          />
-        </Card>
-      )}
+      <Modal open={creating} onClose={() => setCreating(false)} title={t('form.title')}>
+        <ScheduleForm
+          people={people.data?.items ?? []}
+          onDone={(id) => {
+            setCreating(false);
+            void navigate(`/one-on-ones/${id}`);
+          }}
+        />
+      </Modal>
 
       <TabList
         mode="toggle"
@@ -65,9 +72,20 @@ export function MeetingsPage() {
       />
 
       {query.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('loading')}
-        </p>
+        <SkeletonGroup label={t('loading')} className="space-y-4">
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="space-y-3 rounded-xl glass p-4">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-14 w-12 shrink-0 rounded-lg" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/5" />
+                  <Skeleton className="h-3.5 w-3/5" />
+                </div>
+              </div>
+              <Skeleton className="h-3.5 w-1/2" />
+            </div>
+          ))}
+        </SkeletonGroup>
       )}
       {query.isError && (
         <Card className="space-y-3 text-center">
@@ -77,12 +95,13 @@ export function MeetingsPage() {
       )}
       {data &&
         (data.items.length === 0 ? (
-          <Card>
-            <p className="text-center text-sm text-muted-foreground">{t('empty')}</p>
+          <Card className="flex flex-col items-center gap-2 py-8 text-center">
+            <MessagesSquare className="size-8 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">{t('empty')}</p>
           </Card>
         ) : (
           <>
-            <ul className="space-y-2" aria-label={t('title')}>
+            <ul className="space-y-4" aria-label={t('title')}>
               {data.items.map((m) => (
                 <MeetingCard key={m.id} meeting={m} />
               ))}

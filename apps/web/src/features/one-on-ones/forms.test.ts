@@ -8,6 +8,7 @@ import {
   actionItemFormSchema,
   emptyActionItem,
   emptySchedule,
+  endTime,
   notesFormSchema,
   scheduleFormSchema,
   toCreateActionItem,
@@ -162,5 +163,16 @@ describe('action item form', () => {
     expect(issues(actionItemFormSchema.safeParse({ ...emptyActionItem(), ...change }))).toEqual(
       expected,
     );
+  });
+});
+
+describe('endTime', () => {
+  it.each([
+    ['10:00', 30, '10:30'],
+    ['09:45', 75, '11:00'],
+    ['23:30', 30, '00:00'],
+    ['23:30', 45, '00:15'],
+  ])('%s plus %i minutes is %s', (start, minutes, end) => {
+    expect(endTime(start, minutes)).toBe(end);
   });
 });

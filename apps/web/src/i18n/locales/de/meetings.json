@@ -32,6 +32,7 @@
   },
   "card": {
     "with": "1:1 mit {{name}}",
+    "times": "{{from}}–{{to}}",
     "minutes_one": "{{count}} Minute",
     "minutes_other": "{{count}} Minuten",
     "openItems_one": "{{count}} offene Aufgabe",
@@ -44,6 +45,8 @@
     "date": "Datum",
     "time": "Uhrzeit",
     "minutes": "Dauer in Minuten",
+    "lengths": "Übliche Dauer",
+    "lengthOption": "{{minutes}} Min.",
     "agenda": "Agenda (optional)",
     "schedule": "Ansetzen",
     "cancel": "Abbrechen"

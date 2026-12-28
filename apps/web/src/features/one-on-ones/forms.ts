@@ -19,6 +19,13 @@ const isMinutes = (v: string) =>
   Number(v) >= MIN_ONE_ON_ONE_MINUTES &&
   Number(v) <= MAX_ONE_ON_ONE_MINUTES;
 
+/** When a meeting ends, on the clock (a late one ends after midnight). */
+export function endTime(start: string, minutes: number): string {
+  const [hour = 0, minute = 0] = start.split(':').map(Number);
+  const end = (hour * 60 + minute + minutes) % (24 * 60);
+  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+}
+
 /** Messages are keys of `errors:validation`; rules mirror @intime/contracts (see forms.test.ts). */
 export const scheduleFormSchema = z.object({
   /** Empty = a meeting with your own manager. */

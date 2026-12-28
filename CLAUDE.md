@@ -212,7 +212,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - An employee schedules with their own manager (`no_manager` if none), a manager with a direct report. Times are `HH:MM` in the workspace time zone (`nonexistent_time`). `one_on_one.changed` (meeting id, date, action only) goes to the other person on schedule, reschedule and cancel; notes and action items notify nobody. **No audit entries**: a 1:1 is a conversation, not an admin action.
 - An action item belongs to one of the two participants (DB trigger plus `not_participant`), at most 20 per meeting under an advisory lock, always looked up through its own meeting.
 - Deactivation and a manager change cancel `scheduled` meetings (`onEmployeeDeactivated`, and inline in `OrganizationService.assign`); held ones stay with the people who held them. Export lists the person's meetings with **their own** private notes; erasure deletes every meeting they took part in.
-- Web: `/one-on-ones` and `/one-on-ones/:id` with their own `one_on_one.manage` guard. Recurring series, calendar events and reminders come later (Phase 5).
+- Web: `/one-on-ones` and `/one-on-ones/:id` with their own `one_on_one.manage` guard. Scheduling is a `Modal`; `MeetingSummary` (date tile, who, weekday/date/from–to, status pill, details under a thin line) heads both the list card and the meeting page. Recurring series, calendar events and reminders come later (Phase 5).
 
 ## Feedback (docs/adr/0021-feedback.md)
 
