@@ -18,11 +18,11 @@ A + C was chosen: nothing is hidden, and the menu grows by a few short lines onl
   Feedback, Skills, Reviews · **Insights** Analytics · **Administration** Roles, Data retention (set apart at the bottom).
   `NAV_GROUPS` and `NavItem.group` in `apps/web/src/app/nav.ts`. A group with no entry the user may open is not shown.
 - **Sections are defined once**: `PAGE_SECTIONS` (`apps/web/src/app/sections.ts`) lists, per page, the query parameter
-  (`tab`, `box` for Feedback, `status` for 1:1 meetings), the sections in order and who sees each (`visibleSections(path, granted)`, pure). The pages
+  (`tab`, `box` for Feedback, `status` for 1:1 meetings, `view` for Tasks), the sections in order and who sees each (`visibleSections(path, granted)`, pure). The pages
   build their tab lists from it, and the menu shows the same list under the **active** entry only, when there is more than one.
-  The first section is the page without a parameter. Pages: Attendance, Leave, Time, Projects, Organization, 1:1 meetings
-  (Upcoming, Past, All), Feedback, Skills, Reviews, Assistant. View switches and filters (calendar views, task board, goal scopes, analytics period) are not
-  sections.
+  The first section is the page without a parameter. Pages: Attendance, Leave, Time, Projects, Tasks (List, Board), Organization, 1:1 meetings
+  (Upcoming, Past, All), Feedback, Skills, Reviews, Assistant. Other view switches and filters (calendar views, goal scopes, analytics period) are not
+  sections. A filter in the address that applies to every section is listed in `keep` (Tasks: `project`), so the menu links do not drop it.
 - Like every menu decision this is cosmetic: routes and the API still decide (ADR 0003).
 - Phones keep the four bottom entries; the "More" sheet shows the remaining entries as tiles under the same group headings and
   scrolls.
@@ -31,6 +31,9 @@ A + C was chosen: nothing is hidden, and the menu grows by a few short lines onl
 
 ## Consequences
 
+- A section with pages of results always opens on page 1, from its tab, the side menu and on returning to it: the page number comes
+  from `useSectionPage(section)` (`apps/web/src/shared/lib/use-section-page.ts`; Feedback, 1:1 meetings, Reviews, Tasks), not from a
+  `useState` that outlives the section.
 - A new page with tabs adds its sections to `PAGE_SECTIONS` (labels stay in the page's own `tabs.*` keys); a new menu entry
   names its group. Group names need en/de/bg texts in `nav.json` (`group*` keys).
 - **Counts** next to sections (`useSectionCounts`, `apps/web/src/app/section-counts.ts`): Leave › Approvals (pending requests

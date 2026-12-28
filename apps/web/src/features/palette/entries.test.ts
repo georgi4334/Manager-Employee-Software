@@ -40,6 +40,13 @@ describe('paletteTargets', () => {
     expect(targets.find((t) => t.id === '/leave#approvals')?.to).toBe('/leave?tab=approvals');
   });
 
+  it('offers the list and the board of the tasks', () => {
+    const targets = paletteTargets({ 'task.view': 'own' });
+    expect(targets.find((t) => t.id === '/tasks#list')?.to).toBe('/tasks');
+    expect(targets.find((t) => t.id === '/tasks#board')?.to).toBe('/tasks?view=board');
+    expect(ids({})).not.toContain('section:/tasks#board');
+  });
+
   it('gives an administrator the admin actions, an employee not', () => {
     expect(ids(grants('admin'))).toContain('action:newRole');
     expect(ids(grants('admin'))).toContain('action:addEmployee');

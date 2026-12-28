@@ -11,6 +11,7 @@ export interface PageSections {
     | 'leave'
     | 'time'
     | 'projects'
+    | 'tasks'
     | 'organization'
     | 'meetings'
     | 'feedback'
@@ -19,7 +20,9 @@ export interface PageSections {
     | 'assistant'
     | 'checklists';
   /** The query parameter that picks a section; the first visible section is the page without it. */
-  param: 'tab' | 'box' | 'status';
+  param: 'tab' | 'box' | 'status' | 'view';
+  /** Parameters of the address that apply to every section: a link to another section keeps them. */
+  keep?: readonly string[];
   sections: readonly { name: string; when?: Rule }[];
 }
 
@@ -73,6 +76,12 @@ export const PAGE_SECTIONS = {
     ns: 'projects',
     param: 'tab',
     sections: [{ name: 'projects' }, { name: 'clients', when: has('client.view') }],
+  },
+  '/tasks': {
+    ns: 'tasks',
+    param: 'view',
+    keep: ['project'],
+    sections: [{ name: 'list' }, { name: 'board' }],
   },
   '/organization': {
     ns: 'organization',
@@ -149,9 +158,22 @@ export function visibleSections<P extends SectionPage>(
   return sections.filter((s) => !s.when || s.when(granted)).map((s) => s.name as SectionName<P>);
 }
 
-/** The link to a section: the first one is the page itself. */
-export function sectionHref(page: SectionPage, name: string, first: string): string {
-  return name === first ? page : `${page}?${PAGE_SECTIONS[page].param}=${name}`;
+/** The link to a section: the first one is the page itself. `address` is the open page's, whose shared filters stay. */
+export function sectionHref(
+  page: SectionPage,
+  name: string,
+  first: string,
+  address?: URLSearchParams,
+): string {
+  const { param, keep = [] }: PageSections = PAGE_SECTIONS[page];
+  const query = new URLSearchParams();
+  for (const key of keep) {
+    const value = address?.get(key);
+    if (value) query.set(key, value);
+  }
+  if (name !== first) query.set(param, name);
+  const search = query.toString();
+  return search ? `${page}?${search}` : page;
 }
 
 /** The sections of a page the signed-in user sees. */

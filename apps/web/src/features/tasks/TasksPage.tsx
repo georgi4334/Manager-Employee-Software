@@ -1,32 +1,46 @@
-import { TASK_STATUSES, TASK_TYPES } from '@intime/contracts';
-import { Search } from 'lucide-react';
+import { TASK_STATUSES, TASK_TYPES, type Task } from '@intime/contracts';
+import { Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { useVisibleSections } from '@/app/sections';
 import { usePermission } from '@/features/auth/permissions';
 import { useProjects } from '@/features/projects/hooks';
+import { useSectionPage } from '@/shared/lib/use-section-page';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
+import { Modal } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
 import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
 import { PAGE_SIZE, type ListParams } from './api';
 import { useTasks } from './hooks';
 import { Board } from './Board';
+import { DeleteTaskDialog } from './DeleteTaskDialog';
 import { TaskCard } from './TaskCard';
 import { TaskForm } from './TaskForm';
 import { useTaskErrors } from './use-task-errors';
 import { TabList, TabContent } from '@/shared/ui/tabs';
-
-type View = 'list' | 'board';
+import { BottomToast } from '@/shared/ui/toast';
 
 export function TasksPage() {
   const { t } = useTranslation('tasks');
   const errors = useTaskErrors();
   const [params, setParams] = useSearchParams();
   const canCreate = usePermission('task.manage');
-  const [creating, setCreating] = useState(false);
+  // The task stays while the dialog closes; the stamp gives every opening a fresh form.
+  const [dialog, setDialog] = useState<{ open: boolean; task?: Task; stamp: number }>({
+    open: false,
+    stamp: 0,
+  });
+  const show = (task?: Task) => setDialog({ open: true, task, stamp: Date.now() });
+  const close = () => setDialog((current) => ({ ...current, open: false }));
+  const [deleting, setDeleting] = useState<{ open: boolean; task?: Task }>({ open: false });
+  const ask = (task: Task) => setDeleting({ open: true, task });
+  const closeQuestion = () => setDeleting((current) => ({ ...current, open: false }));
+  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
+  const say = (text: string) => setToast({ text, stamp: Date.now() });
   // A link may carry a search (the command palette opens a task by its key, docs/adr/0039-command-palette.md).
   const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [q, setQ] = useState(search);
@@ -35,7 +49,10 @@ export function TasksPage() {
     params.get('q') ? 'all' : 'open',
   );
   const [type, setType] = useState<ListParams['type']>('all');
-  const [page, setPage] = useState(1);
+  const projectId = params.get('project') ?? '';
+  const views = useVisibleSections('/tasks');
+  const view = views.find((name) => name === params.get('view')) ?? 'list';
+  const [page, setPage] = useSectionPage(`${view} ${projectId}`);
   // A new search in the address (the palette opening a task while this page is open) replaces the current one.
   const urlQ = params.get('q') ?? '';
   const [seenQ, setSeenQ] = useState(urlQ);
@@ -48,8 +65,6 @@ export function TasksPage() {
       setPage(1);
     }
   }
-  const projectId = params.get('project') ?? '';
-  const view: View = params.get('view') === 'board' ? 'board' : 'list';
   // Only a changed search goes back to page 1: on opening the page nothing was typed, and a quick
   // "Next" must not be undone 300 ms later.
   useEffect(() => {
@@ -59,14 +74,13 @@ export function TasksPage() {
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [search, q]);
+  }, [search, q, setPage]);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
-    setPage(1);
   };
 
   const projects = useProjects({ q: '', status: 'all', clientId: '', page: 1 });
@@ -77,20 +91,57 @@ export function TasksPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
-      {canCreate && editable.length > 0 && !creating && (
-        <Button onClick={() => setCreating(true)}>{t('new')}</Button>
-      )}
-      {creating && (
-        <Card className="space-y-3">
-          <h2 className="text-base font-semibold">{t('form.newTitle')}</h2>
-          <TaskForm
-            projects={editable}
-            defaultProjectId={projectId}
-            onDone={() => setCreating(false)}
-          />
-        </Card>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{t('title')}</h1>
+        {canCreate && editable.length > 0 && (
+          <Button aria-haspopup="dialog" onClick={() => show()}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t('new')}
+          </Button>
+        )}
+      </div>
+      <Modal
+        open={dialog.open}
+        onClose={close}
+        title={t(dialog.task ? 'form.editTitle' : 'form.newTitle')}
+        subtitle={dialog.task?.key}
+      >
+        <TaskForm
+          key={dialog.stamp}
+          task={dialog.task}
+          projects={editable}
+          defaultProjectId={projectId}
+          onCancel={close}
+          onSaved={(saved) => {
+            close();
+            if (!saved) return;
+            say(t(dialog.task ? 'saved' : 'created', { key: saved.key }));
+          }}
+        />
+      </Modal>
+      <DeleteTaskDialog
+        open={deleting.open}
+        task={deleting.task}
+        onClose={closeQuestion}
+        onDeleted={(task) => {
+          closeQuestion();
+          say(t('deleted', { key: task.key }));
+        }}
+      />
+      <BottomToast
+        message={toast?.text ?? null}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('dismiss')}
+        onDismiss={() => setToast(null)}
+      />
+
+      <TabList
+        mode="toggle"
+        label={t('tabs.label')}
+        tabs={views.map((name) => ({ name, label: t(`tabs.${name}`) }))}
+        value={view}
+        onChange={(name) => setParam('view', name === 'list' ? '' : name)}
+      />
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative sm:col-span-2 lg:col-span-4">
@@ -164,32 +215,37 @@ export function TasksPage() {
         </label>
       </div>
 
-      <TabList
-        mode="toggle"
-        label={t('views.label')}
-        tabs={(['list', 'board'] as const).map((name) => ({ name, label: t(`views.${name}`) }))}
-        value={view}
-        onChange={(name) => setParam('view', name === 'list' ? '' : name)}
-      />
-
       <TabContent value={view}>
         {query.isPending && (
           <SkeletonGroup
             label={t('loading')}
             className={view === 'board' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-4' : 'space-y-2'}
           >
-            {Array.from({ length: view === 'board' ? 4 : 3 }, (_, n) => (
-              <div key={n} className="space-y-3 rounded-xl glass p-4">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="size-11 shrink-0 rounded-xl" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-3/5" />
-                    <Skeleton className="h-3 w-2/5" />
+            {view === 'board'
+              ? Array.from({ length: 4 }, (_, n) => (
+                  <div key={n} className="space-y-4 rounded-xl glass p-3.5">
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                    <Skeleton className="h-5 w-4/5" />
+                    <Skeleton className="h-1.5 w-full rounded-full" />
+                    <Skeleton className="h-4 w-24" />
+                    <div className="flex items-center gap-2 border-t border-border pt-3">
+                      <Skeleton className="size-7 shrink-0 rounded-full" />
+                      <Skeleton className="h-4 w-28" />
+                    </div>
                   </div>
-                </div>
-                <Skeleton className="h-6 w-full" />
-              </div>
-            ))}
+                ))
+              : Array.from({ length: 3 }, (_, n) => (
+                  <div key={n} className="space-y-3 rounded-xl glass p-4">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="size-11 shrink-0 rounded-xl" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-4 w-3/5" />
+                        <Skeleton className="h-3 w-2/5" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-6 w-full" />
+                  </div>
+                ))}
           </SkeletonGroup>
         )}
         {query.isError && (
@@ -210,11 +266,16 @@ export function TasksPage() {
             ) : view === 'list' ? (
               <ul className="space-y-2" aria-label={t('title')}>
                 {data.items.map((task) => (
-                  <TaskCard key={task.id} task={task} />
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    onEdit={() => show(task)}
+                    onDelete={() => ask(task)}
+                  />
                 ))}
               </ul>
             ) : (
-              <Board items={data.items} />
+              <Board items={data.items} onEdit={show} onDelete={ask} />
             )}
             {pages > 1 && (
               <nav className="flex items-center justify-between gap-2" aria-label={t('pagination')}>

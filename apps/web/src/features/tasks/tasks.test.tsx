@@ -1,5 +1,7 @@
 import {
+  addDays,
   TASK_STATUSES,
+  todayIn,
   type ProjectDetail,
   type ProjectSummary,
   type Task,
@@ -18,7 +20,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const P1 = uuid(1);
@@ -214,6 +216,58 @@ describe('the list and the board', () => {
     });
   });
 
+  it('has the list and the board in the side menu, which keeps the project', async () => {
+    as('manager');
+    const calls = serve([task(1)]);
+    const { router } = await renderApp(`/tasks?project=${P1}`);
+    const user = userEvent.setup();
+    const menu = await screen.findByRole('list', { name: 'Sections of Tasks' });
+    const links = within(menu).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['List', 'Board']);
+    expect(links[0]).toHaveAttribute('aria-current', 'page');
+    await user.click(links[1]!);
+    expect(await screen.findByRole('heading', { name: 'To do (1)' })).toBeInTheDocument();
+    expect(router.state.location.search).toBe(`?project=${P1}&view=board`);
+    expect(links[1]).toHaveAttribute('aria-current', 'page');
+    expect(links[0]).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
+    expect(calls.tasks.at(-1)?.searchParams.get('projectId')).toBe(P1);
+    // the tabs of the page and the menu say the same
+    await user.click(screen.getByRole('button', { name: 'List' }));
+    expect(links[0]).toHaveAttribute('aria-current', 'page');
+    expect(router.state.location.search).toBe(`?project=${P1}`);
+  });
+
+  it('starts the board on page 1 when it is opened from the side menu', async () => {
+    as('manager');
+    serve();
+    server.use(
+      http.get(`${API}/tasks`, () =>
+        HttpResponse.json({ items: [task(1)], total: 120, page: 1, pageSize: 50 }),
+      ),
+    );
+    await renderApp('/tasks');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
+    const menu = screen.getByRole('list', { name: 'Sections of Tasks' });
+    await user.click(within(menu).getByRole('link', { name: 'Board' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    await user.click(within(menu).getByRole('link', { name: 'List' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+  });
+
+  it('puts the list and the board above the filters', async () => {
+    as('manager');
+    serve([task(1)]);
+    await renderApp('/tasks');
+    const tabs = await screen.findByRole('group', { name: 'View' });
+    expect(
+      tabs.compareDocumentPosition(screen.getByRole('searchbox')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('groups the board by status', async () => {
     as('manager');
     serve([task(1), task(2, { status: 'in_progress' }), task(3, { status: 'done' })]);
@@ -283,38 +337,174 @@ describe('changing tasks', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
-  it('creates a task in a chosen project with its assignee and milestone', async () => {
+  const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'New task' }));
+    return within(screen.getByRole('form', { name: 'New task' }));
+  };
+  const API_PROJECT = summary({ id: uuid(202), code: 'API', name: 'Interface' });
+
+  it('creates a task in a dialog from a title and a project, and says so', async () => {
     as('manager');
-    const calls = serve([task(1)]);
+    const calls = serve([task(1)], [summary(), API_PROJECT]);
     await renderApp('/tasks');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'New task' }));
-    const form = screen.getByRole('form', { name: 'New task' });
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-    expect(await within(form).findAllByText('This field is required.')).toHaveLength(2); // project, title
-    await user.selectOptions(within(form).getByLabelText('Project'), P1);
-    await user.type(within(form).getByLabelText('Title'), 'Write the login');
-    await user.selectOptions(
-      await within(form).findByRole('combobox', { name: 'Assigned to' }),
-      DAN.id,
-    );
-    await waitFor(() =>
-      expect(within(form).getByRole('option', { name: 'Beta' })).toBeInTheDocument(),
-    );
-    await user.selectOptions(within(form).getByLabelText('Milestone'), uuid(301));
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    const form = await openNew(user);
+    expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+    expect(form.getByLabelText('Title')).toHaveFocus();
+    await user.click(form.getByRole('button', { name: 'Create task' }));
+    expect(await form.findAllByText('This field is required.')).toHaveLength(2); // title, project
+    expect(calls.post).toEqual([]);
+    await user.type(form.getByLabelText('Title'), 'Write the login');
+    await user.selectOptions(form.getByLabelText('Project'), P1);
+    await user.click(form.getByRole('button', { name: 'Create task' }));
+    expect(await screen.findByText('WEB-9 created.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.post).toEqual([
+      { title: 'Write the login', type: 'functional', status: 'todo', priority: 'normal' },
+    ]);
+  });
+
+  it('sends who, how urgent, by when and every field that was added', async () => {
+    as('manager');
+    const calls = serve([]);
+    await renderApp('/tasks');
+    const user = userEvent.setup();
+    const form = await openNew(user);
+    // the only project is chosen already
+    expect(form.getByLabelText('Project')).toHaveValue(P1);
+    await user.type(form.getByLabelText('Title'), 'Write the login');
+    await form.findByRole('option', { name: 'Dan Dev' });
+    await user.selectOptions(form.getByLabelText('Assigned to'), DAN.id);
+    expect(form.getByRole('radio', { name: 'Normal' })).toBeChecked();
+    await user.click(form.getByRole('radio', { name: 'High' }));
+    await user.click(form.getByRole('button', { name: 'Tomorrow' }));
+    const tomorrow = addDays(todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), 1);
+    expect(form.getByLabelText('Due date')).toHaveValue(tomorrow);
+
+    // rarely used fields open with their button, take the focus, and the button goes
+    for (const label of ['Milestone', 'Estimate (hours)', 'Type', 'Status', 'Description'])
+      expect(form.queryByLabelText(label)).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Description' }));
+    expect(form.getByLabelText('Description')).toHaveFocus();
+    expect(form.queryByRole('button', { name: 'Description' })).not.toBeInTheDocument();
+    await user.keyboard('With email');
+    await user.click(form.getByRole('button', { name: 'Milestone' }));
+    await user.selectOptions(form.getByLabelText('Milestone'), uuid(301));
+    await user.click(form.getByRole('button', { name: 'Estimate' }));
+    await user.type(form.getByLabelText('Estimate (hours)'), '2.5');
+    await user.click(form.getByRole('button', { name: 'Type' }));
+    await user.selectOptions(form.getByLabelText('Type'), 'non_functional');
+    await user.click(form.getByRole('button', { name: 'Status' }));
+    await user.selectOptions(form.getByLabelText('Status'), 'in_progress');
+    expect(form.queryByRole('group', { name: 'Add to the task' })).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Create task' }));
     await waitFor(() =>
       expect(calls.post).toEqual([
         {
           title: 'Write the login',
-          type: 'functional',
-          status: 'todo',
-          priority: 'normal',
+          description: 'With email',
+          type: 'non_functional',
+          status: 'in_progress',
+          priority: 'high',
           milestoneId: uuid(301),
           assigneeEmployeeId: DAN.id,
+          estimateHours: 2.5,
+          dueDate: tomorrow,
         },
       ]),
     );
+  });
+
+  it('takes a quick due date away with a second tap, and marks one that is typed', async () => {
+    as('manager');
+    serve([]);
+    await renderApp('/tasks');
+    const user = userEvent.setup();
+    const form = await openNew(user);
+    const today = form.getByRole('button', { name: 'Today' });
+    await user.click(today);
+    expect(today).toHaveAttribute('aria-pressed', 'true');
+    await user.click(today);
+    expect(today).toHaveAttribute('aria-pressed', 'false');
+    expect(form.getByLabelText('Due date')).toHaveValue('');
+    const week = addDays(todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), 7);
+    fireEvent.change(form.getByLabelText('Due date'), { target: { value: week } });
+    expect(form.getByRole('button', { name: 'In a week' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('offers people and milestones of the chosen project only, and forgets them with it', async () => {
+    as('manager');
+    const calls = serve([], [summary(), API_PROJECT]);
+    server.use(
+      http.get(`${API}/projects/${API_PROJECT.id}`, () =>
+        HttpResponse.json({
+          ...detail,
+          ...API_PROJECT,
+          lead: null,
+          milestones: [],
+          assignments: [],
+        }),
+      ),
+      http.post(`${API}/projects/:id/tasks`, async ({ request }) => {
+        calls.post.push(await request.json());
+        return HttpResponse.json(task(9), { status: 201 });
+      }),
+    );
+    // the project of the filter is where a new task goes
+    await renderApp(`/tasks?project=${P1}`);
+    const user = userEvent.setup();
+    const form = await openNew(user);
+    expect(form.getByLabelText('Project')).toHaveValue(P1);
+    await form.findByRole('option', { name: 'Dan Dev' });
+    await user.selectOptions(form.getByLabelText('Assigned to'), DAN.id);
+    await user.selectOptions(form.getByLabelText('Project'), API_PROJECT.id);
+    expect(await form.findByText('Nobody is on this project yet.')).toBeInTheDocument();
+    expect(form.getByLabelText('Assigned to')).toHaveValue('');
+    expect(form.queryByRole('button', { name: 'Milestone' })).not.toBeInTheDocument();
+    await user.selectOptions(form.getByLabelText('Project'), '');
+    expect(form.getByLabelText('Assigned to')).toBeDisabled();
+    expect(form.getByLabelText('Assigned to')).toHaveDisplayValue('Choose a project first');
+    await user.selectOptions(form.getByLabelText('Project'), API_PROJECT.id);
+    await user.type(form.getByLabelText('Title'), 'x');
+    await user.click(form.getByRole('button', { name: 'Create task' }));
+    await waitFor(() => expect(calls.post).toHaveLength(1));
+    expect(calls.post[0]).not.toHaveProperty('assigneeEmployeeId');
+  });
+
+  it('starts without a project when the one of the filter is not theirs to change', async () => {
+    as('manager');
+    serve([], [summary({ canEdit: false }), API_PROJECT, summary({ id: uuid(203), code: 'OPS' })]);
+    await renderApp(`/tasks?project=${P1}`);
+    const form = await openNew(userEvent.setup());
+    expect(form.getByLabelText('Project')).toHaveDisplayValue('Choose a project');
+    expect(form.queryByRole('option', { name: 'WEB · Website' })).not.toBeInTheDocument();
+  });
+
+  it('sends nothing when the dialog is cancelled, and cannot be closed while sending', async () => {
+    as('manager');
+    const calls = serve([]);
+    const pending = holdRequest();
+    server.use(
+      http.post(`${API}/projects/${P1}/tasks`, async ({ request }) => {
+        calls.post.push(await request.json());
+        await pending.held;
+        return HttpResponse.json(task(9), { status: 201 });
+      }),
+    );
+    await renderApp('/tasks');
+    const user = userEvent.setup();
+    let form = await openNew(user);
+    await user.type(form.getByLabelText('Title'), 'Half');
+    await user.click(form.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.post).toEqual([]);
+    form = await openNew(user);
+    expect(form.getByLabelText('Title')).toHaveValue(''); // starts afresh
+    await user.type(form.getByLabelText('Title'), 'Whole{Enter}');
+    await expectDialogLocked(user, 'Cancel');
+    pending.release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.post).toHaveLength(1);
   });
 
   it('explains a refused assignee', async () => {
@@ -332,7 +522,7 @@ describe('changing tasks', () => {
     await user.click(await screen.findByRole('button', { name: 'New task' }));
     const form = screen.getByRole('form', { name: 'New task' });
     await user.type(within(form).getByLabelText('Title'), 'x');
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    await user.click(within(form).getByRole('button', { name: 'Create task' }));
     expect(
       await within(form).findByText('Only people on the project can be given its tasks.'),
     ).toBeInTheDocument();
@@ -350,8 +540,244 @@ describe('changing tasks', () => {
     await user.type(title, 'Renamed');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.patch).toEqual([{ title: 'Renamed' }]));
+    expect(await screen.findByText('WEB-1 saved.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, delete it' }));
     await waitFor(() => expect(calls.del).toEqual([uuid(501)]));
+  });
+});
+
+describe('the card on the board', () => {
+  const card = async (title: string) => (await screen.findByText(title)).closest('li')!;
+
+  it('says nothing about type and priority of a usual task', async () => {
+    as('manager');
+    serve([task(1)]);
+    await renderApp('/tasks?view=board');
+    const usual = await card('Task 1');
+    expect(usual).not.toHaveTextContent(/functional|normal|priority/i);
+  });
+
+  it('says what stands out: a high or low priority, a non-functional task', async () => {
+    as('manager');
+    serve([task(1, { priority: 'high', type: 'non_functional' }), task(2, { priority: 'low' })]);
+    await renderApp('/tasks?view=board');
+    const first = await card('Task 1');
+    expect(within(first).getByText('High priority')).toBeInTheDocument();
+    expect(within(first).getByText('Non-functional')).toBeInTheDocument();
+    const second = await card('Task 2');
+    expect(within(second).getByText('Low priority')).toBeInTheDocument();
+    expect(second).not.toHaveTextContent('Non-functional');
+  });
+
+  it('says once that a task is overdue, beside its date, and still reads the date as due', async () => {
+    as('manager');
+    serve([
+      task(1, { dueDate: '2026-01-02', overdue: true, estimateHours: 2.5 }),
+      task(2, { dueDate: '2027-01-02', milestone: { id: uuid(301), title: 'Beta' } }),
+    ]);
+    await renderApp('/tasks?view=board');
+    const late = await card('Task 1');
+    expect(within(late).getAllByText('Overdue')).toHaveLength(1);
+    expect(within(late).getByText('2 Jan 2026')).toBeInTheDocument();
+    expect(within(late).getByText('Due 2 Jan 2026')).toHaveClass('sr-only');
+    expect(late).toHaveTextContent('Dan Dev');
+    expect(late).toHaveTextContent('2.5 h');
+    const early = await card('Task 2');
+    expect(within(early).getByText('Due 2 Jan 2027')).not.toHaveClass('sr-only');
+    expect(early).not.toHaveTextContent('Overdue');
+    expect(early).toHaveTextContent('Beta');
+  });
+
+  it('shows the day a task was done instead of its due date', async () => {
+    as('manager');
+    serve([task(1, { status: 'done', doneOn: '2026-01-03', dueDate: '2026-01-02' })]);
+    await renderApp('/tasks?view=board');
+    const done = await card('Task 1');
+    expect(done).toHaveTextContent('Done 3 Jan 2026');
+    expect(done).not.toHaveTextContent('2 Jan 2026');
+    expect(done).not.toHaveTextContent('Overdue');
+  });
+
+  it('changes the status in the list under the bar', async () => {
+    as('manager');
+    const calls = serve([task(1)]);
+    await renderApp('/tasks?view=board');
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText('Status of WEB-1'), 'review');
+    await waitFor(() => expect(calls.patch).toEqual([{ status: 'review' }]));
+  });
+
+  it('shows the status as text, without actions, to a person who cannot change the task', async () => {
+    serve([task(1, { canEdit: false, canMove: false, status: 'review', assignee: null })]);
+    await renderApp('/tasks?view=board');
+    const fixed = await card('Task 1');
+    expect(within(fixed).getByText('In review')).toBeInTheDocument();
+    expect(within(fixed).getByText('Unassigned')).toBeInTheDocument();
+    expect(within(fixed).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(fixed).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows the error on the card when the change is refused', async () => {
+    as('manager');
+    serve([task(1)]);
+    server.use(http.patch(`${API}/tasks/:id`, () => errorResponse('FORBIDDEN', 403)));
+    await renderApp('/tasks?view=board');
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText('Status of WEB-1'), 'done');
+    expect(await within(await card('Task 1')).findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('deleting a task', () => {
+  const question = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    return within(await screen.findByRole('dialog', { name: /Delete this task/ }));
+  };
+
+  it.each(['/tasks', '/tasks?view=board'])(
+    'asks first and says so afterwards (%s)',
+    async (path) => {
+      as('manager');
+      const items = [task(1)];
+      const calls = serve(items);
+      await renderApp(path);
+      const user = userEvent.setup();
+      const dialog = await question(user);
+      expect(dialog.getByText('WEB-1')).toBeInTheDocument();
+      expect(dialog.getByText(/“Task 1” is deleted for everyone/)).toBeInTheDocument();
+      expect(calls.del).toEqual([]);
+      items.pop();
+      await user.click(dialog.getByRole('button', { name: 'Yes, delete it' }));
+      expect(await screen.findByText('WEB-1 deleted.')).toBeInTheDocument();
+      expect(calls.del).toEqual([uuid(501)]);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+    },
+  );
+
+  it('deletes nothing on Cancel or Escape', async () => {
+    as('manager');
+    const calls = serve([task(1)]);
+    await renderApp('/tasks?view=board');
+    const user = userEvent.setup();
+    await user.click((await question(user)).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await question(user);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.del).toEqual([]);
+    expect(screen.getByText('Task 1')).toBeInTheDocument();
+  });
+
+  it('cannot be closed while the task is being deleted, and is sent once', async () => {
+    as('manager');
+    const calls = serve([task(1)]);
+    const { held, release } = holdRequest();
+    server.use(
+      http.delete(`${API}/tasks/:id`, async ({ params }) => {
+        calls.del.push(String(params.id));
+        await held;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderApp('/tasks?view=board');
+    const user = userEvent.setup();
+    const dialog = await question(user);
+    const confirm = dialog.getByRole('button', { name: 'Yes, delete it' });
+    await user.click(confirm);
+    await expectDialogLocked(user, 'Cancel');
+    expect(confirm).toBeDisabled();
+    release();
+    expect(await screen.findByText('WEB-1 deleted.')).toBeInTheDocument();
+    expect(calls.del).toEqual([uuid(501)]);
+  });
+
+  it('stays open and says why a task with logged time cannot be deleted', async () => {
+    as('manager');
+    serve([task(1)]);
+    server.use(
+      http.delete(`${API}/tasks/:id`, () =>
+        errorResponse('CONFLICT', 409, { params: { field: 'time_logged' } }),
+      ),
+    );
+    await renderApp('/tasks');
+    const user = userEvent.setup();
+    const dialog = await question(user);
+    await user.click(dialog.getByRole('button', { name: 'Yes, delete it' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'This task has logged time, so it cannot be deleted. Set it to Done instead.',
+    );
+    expect(screen.queryByText('WEB-1 deleted.')).not.toBeInTheDocument();
+    // the next question starts without the old error
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect((await question(user)).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows any other refusal in the dialog', async () => {
+    as('manager');
+    serve([task(1)]);
+    server.use(http.delete(`${API}/tasks/:id`, () => errorResponse('FORBIDDEN', 403)));
+    await renderApp('/tasks?view=board');
+    const user = userEvent.setup();
+    const dialog = await question(user);
+    await user.click(dialog.getByRole('button', { name: 'Yes, delete it' }));
+    const alert = await dialog.findByRole('alert');
+    expect(alert).not.toHaveTextContent('logged time');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('editing in the dialog', () => {
+  it('shows what the task has, and closes without a request when nothing changed', async () => {
+    as('manager');
+    const calls = serve([
+      task(1, {
+        description: 'Text',
+        estimateHours: 2,
+        milestone: { id: uuid(301), title: 'Beta' },
+        dueDate: '2030-01-02',
+      }),
+    ]);
+    await renderApp('/tasks?view=board');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit task' }));
+    expect(dialog.getByText('WEB-1')).toBeInTheDocument();
+    expect(dialog.queryByLabelText('Project')).not.toBeInTheDocument();
+    expect(dialog.getByLabelText('Description')).toHaveValue('Text');
+    expect(dialog.getByLabelText('Milestone')).toHaveValue(uuid(301));
+    expect(dialog.getByLabelText('Estimate (hours)')).toHaveValue('2');
+    expect(dialog.getByLabelText('Assigned to')).toHaveValue(DAN.id);
+    expect(dialog.getByLabelText('Status')).toHaveValue('todo');
+    expect(dialog.getByLabelText('Due date')).toHaveValue('2030-01-02');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.patch).toEqual([]);
+    expect(screen.queryByText('WEB-1 saved.')).not.toBeInTheDocument();
+  });
+
+  it('closes and says so when the saved task moves to another column', async () => {
+    as('manager');
+    const items = [task(1)];
+    serve(items);
+    server.use(
+      http.patch(`${API}/tasks/:id`, async ({ request }) => {
+        items[0] = { ...items[0]!, ...((await request.json()) as object) };
+        return HttpResponse.json(items[0]);
+      }),
+    );
+    await renderApp('/tasks?view=board');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit task' }));
+    await user.selectOptions(dialog.getByLabelText('Status'), 'review');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('WEB-1 saved.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'In review (1)' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
 
