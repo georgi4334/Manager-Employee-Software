@@ -37,6 +37,8 @@ describe('sectionHref', () => {
     expect(sectionHref('/leave', 'my', 'my')).toBe('/leave');
     expect(sectionHref('/leave', 'approvals', 'my')).toBe('/leave?tab=approvals');
     expect(sectionHref('/feedback', 'given', 'received')).toBe('/feedback?box=given');
+    expect(sectionHref('/one-on-ones', 'upcoming', 'upcoming')).toBe('/one-on-ones');
+    expect(sectionHref('/one-on-ones', 'past', 'upcoming')).toBe('/one-on-ones?status=past');
   });
 
   it('only lists pages that are menu entries', () => {

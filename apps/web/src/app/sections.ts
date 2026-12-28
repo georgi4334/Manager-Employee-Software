@@ -12,13 +12,14 @@ export interface PageSections {
     | 'time'
     | 'projects'
     | 'organization'
+    | 'meetings'
     | 'feedback'
     | 'skills'
     | 'reviews'
     | 'assistant'
     | 'checklists';
   /** The query parameter that picks a section; the first visible section is the page without it. */
-  param: 'tab' | 'box';
+  param: 'tab' | 'box' | 'status';
   sections: readonly { name: string; when?: Rule }[];
 }
 
@@ -77,6 +78,11 @@ export const PAGE_SECTIONS = {
     ns: 'organization',
     param: 'tab',
     sections: [{ name: 'chart' }, { name: 'departments' }, { name: 'teams' }],
+  },
+  '/one-on-ones': {
+    ns: 'meetings',
+    param: 'status',
+    sections: [{ name: 'upcoming' }, { name: 'past' }, { name: 'all' }],
   },
   '/feedback': {
     ns: 'feedback',

@@ -18,10 +18,10 @@ A + C was chosen: nothing is hidden, and the menu grows by a few short lines onl
   Feedback, Skills, Reviews · **Insights** Analytics · **Administration** Roles, Data retention (set apart at the bottom).
   `NAV_GROUPS` and `NavItem.group` in `apps/web/src/app/nav.ts`. A group with no entry the user may open is not shown.
 - **Sections are defined once**: `PAGE_SECTIONS` (`apps/web/src/app/sections.ts`) lists, per page, the query parameter
-  (`tab`, or `box` for Feedback), the sections in order and who sees each (`visibleSections(path, granted)`, pure). The pages
+  (`tab`, `box` for Feedback, `status` for 1:1 meetings), the sections in order and who sees each (`visibleSections(path, granted)`, pure). The pages
   build their tab lists from it, and the menu shows the same list under the **active** entry only, when there is more than one.
-  The first section is the page without a parameter. Pages: Attendance, Leave, Time, Projects, Organization, Feedback, Skills,
-  Reviews, Assistant. View switches and filters (calendar views, task board, goal scopes, 1:1 status, analytics period) are not
+  The first section is the page without a parameter. Pages: Attendance, Leave, Time, Projects, Organization, 1:1 meetings
+  (Upcoming, Past, All), Feedback, Skills, Reviews, Assistant. View switches and filters (calendar views, task board, goal scopes, analytics period) are not
   sections.
 - Like every menu decision this is cosmetic: routes and the API still decide (ADR 0003).
 - Phones keep the four bottom entries; the "More" sheet shows the remaining entries as tiles under the same group headings and

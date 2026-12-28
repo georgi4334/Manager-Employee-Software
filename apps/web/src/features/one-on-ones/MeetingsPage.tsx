@@ -2,6 +2,7 @@ import { CalendarPlus, MessagesSquare } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
+import { useVisibleSections } from '@/app/sections';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -14,16 +15,18 @@ import { MeetingCard } from './MeetingCard';
 import { ScheduleForm } from './ScheduleForm';
 import { useMeetingErrors } from './use-meeting-errors';
 
-const TABS = ['upcoming', 'past', 'all'] as const;
-
 export function MeetingsPage() {
   const { t } = useTranslation('meetings');
   const errors = useMeetingErrors();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const [page, setPage] = useState(1);
-  const tab = TABS.find((s) => s === params.get('status')) ?? 'upcoming';
+  const tabs = useVisibleSections('/one-on-ones');
+  const tab = tabs.find((s) => s === params.get('status')) ?? 'upcoming';
+  // The page number belongs to its section: the side menu changes the section too, and starts at page 1.
+  const [paged, setPaged] = useState({ tab, page: 1 });
+  const page = paged.tab === tab ? paged.page : 1;
+  const setPage = (next: number) => setPaged({ tab, page: next });
   const people = useMeetingPeople();
   const query = useMeetings({ status: tab, page });
   const data = query.data;
@@ -60,14 +63,13 @@ export function MeetingsPage() {
       <TabList
         mode="toggle"
         label={t('tabs.label')}
-        tabs={TABS.map((name) => ({ name, label: t(`tabs.${name}`) }))}
+        tabs={tabs.map((name) => ({ name, label: t(`tabs.${name}`) }))}
         value={tab}
         onChange={(name) => {
           const next = new URLSearchParams(params);
           if (name === 'upcoming') next.delete('status');
           else next.set('status', name);
           setParams(next, { replace: true });
-          setPage(1);
         }}
       />
 

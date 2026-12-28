@@ -178,6 +178,31 @@ describe('the list', () => {
     await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('status')).toBe('all'));
   });
 
+  it('has its sections in the side menu, and a section always starts on its first page', async () => {
+    as('manager');
+    const calls = serveList();
+    server.use(
+      http.get(`${API}/one-on-ones`, ({ request }) => {
+        calls.list.push(new URL(request.url));
+        return HttpResponse.json({ items: [summary(1)], total: 60, page: 1, pageSize: 25 });
+      }),
+    );
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    const menu = await screen.findByRole('list', { name: 'Sections of 1:1 meetings' });
+    const links = within(menu).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['Upcoming', 'Past', 'All']);
+    expect(links[0]).toHaveAttribute('aria-current', 'page');
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('page')).toBe('2'));
+    await user.click(links[1]!);
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('status')).toBe('past'));
+    expect(calls.list.at(-1)?.searchParams.get('page')).toBe('1');
+    expect(links[1]).toHaveAttribute('aria-current', 'page');
+    expect(links[0]).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: 'Past' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('says so when there are no meetings, and when loading fails', async () => {
     as('manager');
     serveList([]);
