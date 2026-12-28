@@ -1,4 +1,5 @@
 import { FEEDBACK_BOXES, type FeedbackBox } from '@intime/contracts';
+import { MessageSquarePlus, MessageSquareText } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -8,11 +9,15 @@ import { useChart } from '@/features/organization/hooks';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
+import { Modal } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
+import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
+import { BottomToast } from '@/shared/ui/toast';
 import { PAGE_SIZE } from './api';
 import { FeedbackCard } from './FeedbackCard';
 import { GiveForm } from './GiveForm';
 import { useFeedback } from './hooks';
+import { RemoveDialog } from './RemoveDialog';
 import { useFeedbackErrors } from './use-feedback-errors';
 import { TabList } from '@/shared/ui/tabs';
 import { useVisibleSections } from '@/app/sections';
@@ -28,8 +33,9 @@ export function FeedbackPage() {
   const canReadOthers = receivedScope === 'reports' || receivedScope === 'all';
   const chart = useChart();
   const [creating, setCreating] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [page, setPage] = useState(1);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
+  const say = (text: string) => setToast({ text, stamp: Date.now() });
   const [employeeId, setEmployeeId] = useState('');
 
   const boxes: FeedbackBox[] = useVisibleSections('/feedback');
@@ -37,40 +43,49 @@ export function FeedbackPage() {
   const box: FeedbackBox =
     requested && boxes.includes(requested) ? requested : (boxes[0] ?? 'received');
 
+  // The page number belongs to its box: the side menu changes the box too, and starts at page 1.
+  const [paged, setPaged] = useState({ box, page: 1 });
+  const page = paged.box === box ? paged.page : 1;
+  const setPage = (next: number) => setPaged({ box, page: next });
+
   const query = useFeedback({ box, employeeId, page }, boxes.length > 0);
   const data = query.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{t('title')}</h1>
+        {canGive && (
+          <Button aria-haspopup="dialog" onClick={() => setCreating(true)}>
+            <MessageSquarePlus className="size-4" aria-hidden="true" />
+            {t('new')}
+          </Button>
+        )}
+      </div>
       <p className="text-sm text-muted-foreground">{t('intro')}</p>
-      {canGive && !creating && (
-        <Button
-          onClick={() => {
-            setCreating(true);
-            setSent(false);
+      <Modal open={creating} onClose={() => setCreating(false)} title={t('form.title')}>
+        <GiveForm
+          onSent={() => {
+            setCreating(false);
+            say(t('sent'));
           }}
-        >
-          {t('new')}
-        </Button>
-      )}
-      {sent && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('sent')}
-        </p>
-      )}
-      {creating && (
-        <Card className="space-y-3">
-          <h2 className="text-base font-semibold">{t('form.title')}</h2>
-          <GiveForm
-            onDone={(ok) => {
-              setCreating(false);
-              setSent(ok);
-            }}
-          />
-        </Card>
-      )}
+        />
+      </Modal>
+      <RemoveDialog
+        id={removing}
+        onClose={() => setRemoving(null)}
+        onRemoved={() => {
+          setRemoving(null);
+          say(t('removed'));
+        }}
+      />
+      <BottomToast
+        message={toast?.text ?? null}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('dismiss')}
+        onDismiss={() => setToast(null)}
+      />
 
       {boxes.length > 1 && (
         <TabList
@@ -82,7 +97,6 @@ export function FeedbackPage() {
             const next = new URLSearchParams(params);
             next.set('box', name);
             setParams(next, { replace: true });
-            setPage(1);
           }}
         />
       )}
@@ -106,9 +120,21 @@ export function FeedbackPage() {
       )}
 
       {query.isPending && boxes.length > 0 && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('loading')}
-        </p>
+        <SkeletonGroup label={t('loading')} className="space-y-4">
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="space-y-3 rounded-xl glass p-4">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-11 shrink-0 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/5" />
+                  <Skeleton className="h-3.5 w-1/4" />
+                </div>
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-4 w-4/5" />
+            </div>
+          ))}
+        </SkeletonGroup>
       )}
       {query.isError && (
         <Card className="space-y-3 text-center">
@@ -118,14 +144,20 @@ export function FeedbackPage() {
       )}
       {data &&
         (data.items.length === 0 ? (
-          <Card>
-            <p className="text-center text-sm text-muted-foreground">{t(`empty.${box}`)}</p>
+          <Card className="flex flex-col items-center gap-2 py-8 text-center">
+            <MessageSquareText className="size-8 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">{t(`empty.${box}`)}</p>
           </Card>
         ) : (
           <>
-            <ul className="space-y-2" aria-label={t(`tabs.${box}`)}>
+            <ul className="space-y-4" aria-label={t(`tabs.${box}`)}>
               {data.items.map((item) => (
-                <FeedbackCard key={item.id} item={item} />
+                <FeedbackCard
+                  key={item.id}
+                  item={item}
+                  box={box}
+                  onRemove={() => setRemoving(item.id)}
+                />
               ))}
             </ul>
             {pages > 1 && (

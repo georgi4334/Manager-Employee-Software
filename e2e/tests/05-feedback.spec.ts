@@ -11,7 +11,8 @@ test('a colleague gives private feedback that only the recipient reads', async (
   await page.getByRole('button', { name: 'Give feedback' }).click();
   const form = page.getByRole('form', { name: 'Give feedback' });
   await form.getByLabel('To').selectOption({ label: 'Eva Employee' });
-  await form.getByLabel('Kind').selectOption('constructive');
+  await form.getByText('Constructive', { exact: true }).click();
+  await expect(form.getByRole('radio', { name: 'Constructive' })).toBeChecked();
   await form.getByLabel('Your feedback').fill('Please share your plans earlier');
   await form.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('Feedback sent.')).toBeVisible();

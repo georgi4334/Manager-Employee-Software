@@ -3,6 +3,8 @@
   "intro": "Tell colleagues what went well and what could be better. You choose who may read it: only the person, or also their manager and HR.",
   "new": "Give feedback",
   "sent": "Feedback sent.",
+  "removed": "Feedback removed.",
+  "dismiss": "Close the message",
   "loading": "Loading…",
   "retry": "Try again",
   "pagination": "Pages",
@@ -41,15 +43,27 @@
     "confirmRemove": "Yes, remove it",
     "cancel": "Cancel"
   },
+  "remove": {
+    "title": "Remove this feedback?",
+    "text": "It disappears for everyone who can read it. This cannot be undone."
+  },
   "form": {
     "title": "Give feedback",
     "to": "To",
+    "choose": "Choose a colleague",
     "kind": "Kind",
+    "kindHint": {
+      "praise": "What went well",
+      "constructive": "What could be better"
+    },
     "visibility": "Who may read it",
     "visibilityHint": "You cannot change this later.",
     "body": "Your feedback",
-    "send": "Send",
-    "cancel": "Cancel"
+    "placeholder": {
+      "praise": "What did they do, and what did it help with?",
+      "constructive": "What happened, and what would help next time?"
+    },
+    "send": "Send"
   },
   "rule": {
     "self": "You cannot give feedback to yourself.",

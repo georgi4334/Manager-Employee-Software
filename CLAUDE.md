@@ -220,7 +220,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - Readers: the giver and the recipient; the recipient's manager (`feedback.view_received` at `reports`) and HR (`all`) read **only** `recipient_and_manager` items through `authz` on the recipient (`403` otherwise); Admin has no read grant. A moderator (`feedback.moderate`: HR, Admin) sees an item only after the **recipient reported it** (`reported_at`), and never decides on their own feedback (given or received). Moderators keep (`kept_at`, closes the report for good) or remove; removal is the only audited action (ids and kind, never the text).
 - One list endpoint (`GET /feedback?box=received|given|reported`) is `@Authenticated()` and checks the box's permission in the service. `feedback.received` notifies the recipient with the feedback id only (not who, not kind).
 - Export lists feedback given and received (with the other person's name); erasure deletes every item the person gave or received.
-- Web: `/feedback` with Received / Given / Reported tabs (the last for moderators), a give form, own guard (`feedback.give` or `feedback.view_received`); the recipient list comes from the org chart.
+- Web: `/feedback` with Received / Given / Reported tabs (the last for moderators), `GiveForm` and the removal question (`RemoveDialog`) in a `Modal`, cards coloured by kind (`kinds.ts`), own guard (`feedback.give` or `feedback.view_received`); the recipient list comes from the org chart.
 
 ## Skills matrix (docs/adr/0022-skills-matrix.md)
 

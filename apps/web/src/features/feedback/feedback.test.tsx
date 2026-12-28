@@ -180,6 +180,34 @@ describe('reading feedback', () => {
     );
   });
 
+  it('shows the initials of the other person, whoever wrote it', async () => {
+    as('employee');
+    serve([item(1, { from: ME, to: DAN })]);
+    await renderApp('/feedback?box=given');
+    const given = await screen.findByRole('list', { name: 'Given' });
+    expect(within(given).getByText('DD')).toBeInTheDocument();
+    expect(within(given).queryByText('MM')).not.toBeInTheDocument();
+  });
+
+  it('starts a box chosen in the side menu on its first page', async () => {
+    as('employee');
+    const calls = serve([]);
+    server.use(
+      http.get(`${API}/feedback`, ({ request }) => {
+        calls.list.push(new URL(request.url));
+        return HttpResponse.json({ items: [item(1)], total: 60, page: 1, pageSize: 25 });
+      }),
+    );
+    await renderApp('/feedback');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('page')).toBe('2'));
+    const menu = screen.getByRole('list', { name: 'Sections of Feedback' });
+    await user.click(within(menu).getByRole('link', { name: 'Given' }));
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('box')).toBe('given'));
+    expect(calls.list.at(-1)?.searchParams.get('page')).toBe('1');
+  });
+
   it('lets a manager and HR read what was shared with a person’s manager, and employees not', async () => {
     as('manager');
     const calls = serve([item(1)]);
@@ -213,13 +241,16 @@ describe('giving feedback', () => {
       within(within(form).getByLabelText('To'))
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['—', 'Dan Dev', 'Eve Eng']);
+    ).toEqual(['Choose a colleague', 'Dan Dev', 'Eve Eng']);
     await user.selectOptions(within(form).getByLabelText('To'), EVE.id);
-    await user.selectOptions(within(form).getByLabelText('Kind'), 'constructive');
-    await user.selectOptions(
-      within(form).getByLabelText('Who may read it'),
-      'recipient_and_manager',
+    expect(within(form).getByRole('radio', { name: /Praise/ })).toBeChecked();
+    expect(within(form).getByRole('radio', { name: 'Only the recipient' })).toBeChecked();
+    await user.click(within(form).getByRole('radio', { name: /Constructive/ }));
+    expect(within(form).getByLabelText('Your feedback')).toHaveAttribute(
+      'placeholder',
+      'What happened, and what would help next time?',
     );
+    await user.click(within(form).getByRole('radio', { name: 'Recipient, their manager and HR' }));
     await user.type(within(form).getByLabelText('Your feedback'), ' Please plan earlier ');
     await user.click(within(form).getByRole('button', { name: 'Send' }));
     await waitFor(() =>
@@ -233,7 +264,7 @@ describe('giving feedback', () => {
       ]),
     );
     expect(await screen.findByText('Feedback sent.')).toBeInTheDocument();
-    expect(screen.queryByRole('form', { name: 'Give feedback' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('is private praise unless chosen otherwise', async () => {
@@ -268,8 +299,13 @@ describe('giving feedback', () => {
     await user.click(within(form).getByRole('button', { name: 'Send' }));
     expect(await within(form).findAllByText('This field is required.')).toHaveLength(2);
     expect(calls.post).toEqual([]);
-    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('form', { name: 'Give feedback' })).not.toBeInTheDocument();
+    await user.type(within(form).getByLabelText('Your feedback'), 'Half a thought');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.post).toEqual([]);
+    // a new one starts empty
+    await user.click(screen.getByRole('button', { name: 'Give feedback' }));
+    expect(screen.getByLabelText('Your feedback')).toHaveValue('');
   });
 
   it('says exactly what the server refused', async () => {
@@ -335,9 +371,27 @@ describe('reporting and moderating', () => {
     await renderApp('/feedback?box=given');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    const question = screen.getByRole('dialog', { name: 'Remove this feedback?' });
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(calls.del).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
     await user.click(screen.getByRole('button', { name: 'Yes, remove it' }));
     await waitFor(() => expect(calls.del).toEqual([uuid(501)]));
+    expect(await screen.findByText('Feedback removed.')).toBeInTheDocument();
+  });
+
+  it('keeps the question open and says why when removing fails', async () => {
+    as('employee');
+    serve([item(1, { from: ME, to: DAN, canReport: false, canRemove: true })]);
+    server.use(http.delete(`${API}/feedback/:id`, () => errorResponse('NOT_FOUND', 404)));
+    await renderApp('/feedback?box=given');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    const question = screen.getByRole('dialog', { name: 'Remove this feedback?' });
+    await user.click(within(question).getByRole('button', { name: 'Yes, remove it' }));
+    expect(await within(question).findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Feedback removed.')).not.toBeInTheDocument();
   });
 
   it('lets a moderator keep or remove a reported item', async () => {
