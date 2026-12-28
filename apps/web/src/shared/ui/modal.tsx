@@ -1,5 +1,14 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { usePresence } from '@/shared/lib/motion';
@@ -8,6 +17,21 @@ import { Button } from '@/shared/ui/button';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const DialogBusyContext = createContext<((change: 1 | -1) => void) | null>(null);
+
+/**
+ * For content of a dialog that sends something: while `busy`, the dialog cannot be closed. Closing would not
+ * stop the request, and its answer would reach nobody.
+ */
+export function useDialogBusy(busy: boolean) {
+  const report = useContext(DialogBusyContext);
+  useEffect(() => {
+    if (!busy || !report) return;
+    report(1);
+    return () => report(-1);
+  }, [busy, report]);
+}
+
 interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -15,21 +39,30 @@ interface ModalProps {
   title: ReactNode;
   /** Small text under the title. */
   subtitle?: ReactNode;
+  /** Something is being sent: the dialog stays open until the answer is there. Content uses `useDialogBusy`. */
+  busy?: boolean;
   children: ReactNode;
 }
 
 /**
  * A dialog over the page: a centred card (a bottom sheet on phones) with a backdrop. Escape, a click
- * on the backdrop and the close button close it; Tab stays inside; the focus returns to what opened it.
+ * on the backdrop and the close button close it, but not while it is sending; Tab stays inside; the focus
+ * returns to what opened it.
  */
-export function Modal({ open, onClose, title, subtitle, children }: ModalProps) {
+export function Modal({ open, onClose, title, subtitle, busy = false, children }: ModalProps) {
   const { t } = useTranslation('common');
   const presence = usePresence(open);
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const onCloseRef = useRef(onClose);
+  const [sending, setSending] = useState(0);
+  const locked = busy || sending > 0;
+  const [reportBusy] = useState(() => (change: 1 | -1) => setSending((count) => count + change));
+  const close = () => {
+    if (!locked) onClose();
+  };
+  const closeRef = useRef(close);
   useEffect(() => {
-    onCloseRef.current = onClose;
+    closeRef.current = close;
   });
 
   useEffect(() => {
@@ -43,7 +76,7 @@ export function Modal({ open, onClose, title, subtitle, children }: ModalProps) 
       if (event.key !== 'Escape') return;
       // Only this dialog closes; a menu or picker inside handles its own Escape first.
       if (event.defaultPrevented) return;
-      onCloseRef.current();
+      closeRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
@@ -53,12 +86,31 @@ export function Modal({ open, onClose, title, subtitle, children }: ModalProps) 
     };
   }, [open]);
 
+  // Sending switches buttons off, and a button that is off loses the focus to the page behind. The dialog holds it
+  // meanwhile and gives it back when it stays open.
+  const lastFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open || !panel.current) {
+      lastFocus.current = null;
+      return;
+    }
+    const focused = document.activeElement;
+    if (!locked) {
+      if (focused === panel.current) lastFocus.current?.focus();
+    } else if (!panel.current.contains(focused) || focused?.matches(':disabled')) {
+      panel.current.focus();
+    }
+  }, [open, locked]);
+
   const trapTab = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Tab') return;
     const items = [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     const first = items[0];
     const last = items[items.length - 1];
-    if (!first || !last) return;
+    if (!first || !last) {
+      event.preventDefault();
+      return;
+    }
     if (
       event.shiftKey &&
       (document.activeElement === first || document.activeElement === panel.current)
@@ -78,7 +130,9 @@ export function Modal({ open, onClose, title, subtitle, children }: ModalProps) 
         aria-hidden="true"
         data-state={presence.state}
         className="motion-fade scrim absolute inset-0"
-        onClick={onClose}
+        // A click here must not take the focus out of a dialog that stays open.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={close}
       />
       <div
         ref={panel}
@@ -88,6 +142,9 @@ export function Modal({ open, onClose, title, subtitle, children }: ModalProps) 
         tabIndex={-1}
         data-state={presence.state}
         onKeyDown={trapTab}
+        onFocus={(event) => {
+          if (event.target !== panel.current) lastFocus.current = event.target;
+        }}
         className="motion-pop menu-panel relative flex max-h-[90dvh] w-full max-w-xl flex-col rounded-b-none p-0 outline-none md:rounded-b-xl"
       >
         <div className="flex items-start justify-between gap-3 border-b border-border p-4">
@@ -97,12 +154,18 @@ export function Modal({ open, onClose, title, subtitle, children }: ModalProps) 
             </h2>
             {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
           </div>
-          <Button variant="ghost" size="icon" aria-label={t('close')} onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('close')}
+            disabled={locked}
+            onClick={close}
+          >
             <X className="size-5" aria-hidden="true" />
           </Button>
         </div>
         <div className="space-y-4 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          {children}
+          <DialogBusyContext.Provider value={reportBusy}>{children}</DialogBusyContext.Provider>
         </div>
       </div>
     </div>,

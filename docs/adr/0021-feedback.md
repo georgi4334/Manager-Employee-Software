@@ -60,8 +60,10 @@ and check the permission in the service.
 
 ### 6. Web
 
-`/feedback` with three tabs: **Received**, **Given** and, for moderators, **Reported**; a form to give feedback (person,
-kind, who may read it, text). Nav entry for `feedback.give` or `feedback.view_received`.
+`/feedback` with three tabs: **Received**, **Given** and, for moderators, **Reported**; a dialog to give feedback (person,
+kind and readers as tiles to pick, text). A card shows the other person's initials in the colour of the kind (praise green,
+constructive blue, each with its icon and word), the text, and under a thin line who may read it and the actions; removing asks
+in a dialog. Nav entry for `feedback.give` or `feedback.view_received`.
 
 ## Consequences
 

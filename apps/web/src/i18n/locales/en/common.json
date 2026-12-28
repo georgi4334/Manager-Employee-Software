@@ -54,6 +54,8 @@
   "chooseTime": "Open clock",
   "today": "Today",
   "clear": "Clear",
+  "clearSearch": "Clear search",
+  "choice": "{{label}}: {{value}}",
   "done": "Done",
   "previousMonth": "Previous month",
   "nextMonth": "Next month",

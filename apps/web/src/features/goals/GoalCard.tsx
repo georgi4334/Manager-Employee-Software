@@ -1,5 +1,16 @@
 import type { GoalScope, GoalStatus, GoalSummary } from '@intime/contracts';
-import { Building2, CalendarDays, CornerLeftUp, ListChecks, User, Users } from 'lucide-react';
+import {
+  Ban,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  CircleDot,
+  CornerLeftUp,
+  ListChecks,
+  PencilLine,
+  User,
+  Users,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -10,21 +21,22 @@ import { initials } from '@/shared/ui/tiles';
 import { ProgressBar, type ProgressTone } from './ProgressBar';
 
 /** The same meaning per scope as in the calendar: personal orange, team blue, company green. */
-export const SCOPE_STYLE: Record<GoalScope, { icon: LucideIcon; text: string; edge: string }> = {
-  personal: { icon: User, text: 'text-primary', edge: 'border-l-primary' },
-  team: { icon: Users, text: 'text-info', edge: 'border-l-info' },
-  company: { icon: Building2, text: 'text-success', edge: 'border-l-success' },
+export const SCOPE_STYLE: Record<GoalScope, { icon: LucideIcon; text: string; tile: string }> = {
+  personal: { icon: User, text: 'text-primary', tile: 'bg-primary text-primary-foreground' },
+  team: { icon: Users, text: 'text-info', tile: 'bg-info text-info-foreground' },
+  company: { icon: Building2, text: 'text-success', tile: 'bg-success text-success-foreground' },
 };
 
-const STATUS_PILL: Record<GoalStatus, string> = {
-  draft: 'border-border text-muted-foreground',
-  active: 'border-primary text-primary',
-  done: 'border-success text-success',
-  cancelled: 'border-border text-muted-foreground',
+/** Each status has its own icon and outline, so it is told apart without reading or colour. */
+const STATUS_PILL: Record<GoalStatus, { icon: LucideIcon; className: string }> = {
+  draft: { icon: PencilLine, className: 'border-dashed border-muted-foreground' },
+  active: { icon: CircleDot, className: 'border-primary text-primary' },
+  done: { icon: CheckCircle2, className: 'border-success bg-success text-success-foreground' },
+  cancelled: { icon: Ban, className: 'border-border text-muted-foreground' },
 };
 
 /** Done is green, overdue red, a cancelled goal grey; everything else is the brand colour. */
-function toneOf(goal: GoalSummary): ProgressTone {
+export function toneOf(goal: Pick<GoalSummary, 'status' | 'overdue'>): ProgressTone {
   if (goal.status === 'done') return 'success';
   if (goal.status === 'cancelled') return 'muted';
   return goal.overdue ? 'danger' : 'primary';
@@ -35,29 +47,30 @@ export function GoalCard({ goal }: { goal: GoalSummary }) {
   const language = i18n.resolvedLanguage ?? 'en';
   const style = SCOPE_STYLE[goal.scope];
   const ScopeIcon = style.icon;
+  const { icon: StatusIcon, className: pill } = STATUS_PILL[goal.status];
   const who =
     goal.scope === 'personal'
       ? `${goal.owner.firstName} ${goal.owner.lastName}`
       : goal.scope === 'team'
         ? (goal.team?.name ?? '')
-        : t('scope.company');
+        : null;
+  const hasDetails = goal.dueDate !== null || goal.keyResultCount > 0 || goal.parent !== null;
 
   return (
-    <li
-      className={cn(
-        'relative space-y-3 rounded-xl glass border-l-4 p-4 transition-transform duration-[var(--dur-fast)] ease-[var(--ease-ios)] glass-hover motion-safe:hover:-translate-y-0.5',
-        style.edge,
-      )}
-    >
+    <li className="relative space-y-3 rounded-xl glass p-4 transition-transform duration-[var(--dur-fast)] ease-[var(--ease-ios)] glass-hover motion-safe:hover:-translate-y-0.5">
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
           className={cn(
-            'grid size-11 shrink-0 place-items-center rounded-xl bg-secondary',
-            style.text,
+            'grid size-11 shrink-0 place-items-center rounded-xl text-sm font-semibold',
+            goal.status === 'cancelled' ? 'bg-secondary text-secondary-foreground' : style.tile,
           )}
         >
-          <ScopeIcon className="size-5" />
+          {goal.scope === 'personal' ? (
+            initials(goal.owner.firstName, goal.owner.lastName)
+          ) : (
+            <ScopeIcon className="size-5" />
+          )}
         </span>
         <div className="min-w-0 flex-1 space-y-1">
           <Link
@@ -69,27 +82,19 @@ export function GoalCard({ goal }: { goal: GoalSummary }) {
           >
             {goal.title}
           </Link>
-          {goal.scope !== 'company' && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-              {goal.scope === 'personal' && (
-                <span
-                  aria-hidden="true"
-                  className="grid size-5 place-items-center rounded-full bg-accent text-[10px] font-semibold text-accent-foreground"
-                >
-                  {initials(goal.owner.firstName, goal.owner.lastName)}
-                </span>
-              )}
-              <span>{who}</span>
-            </p>
-          )}
+          <p className="flex flex-wrap items-center gap-x-2 text-sm">
+            <span className={cn('font-semibold', style.text)}>{t(`scope.${goal.scope}`)}</span>
+            {who && <span>{who}</span>}
+          </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row-reverse sm:items-center">
           <span
             className={cn(
-              'rounded-full border px-2.5 py-0.5 text-xs font-medium',
-              STATUS_PILL[goal.status],
+              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+              pill,
             )}
           >
+            <StatusIcon className="size-3.5 shrink-0" aria-hidden="true" />
             {t(`status.${goal.status}`)}
           </span>
           {goal.overdue && <LateBadge>{t('card.overdue')}</LateBadge>}
@@ -97,35 +102,35 @@ export function GoalCard({ goal }: { goal: GoalSummary }) {
       </div>
 
       <ProgressBar
-        large
         pct={goal.progressPct}
         tone={toneOf(goal)}
         label={t('progressOf', { title: goal.title })}
       />
 
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span className={cn('font-medium', style.text)}>{t(`scope.${goal.scope}`)}</span>
-        {goal.dueDate && (
-          <span className={cn('flex items-center gap-1.5', goal.overdue && 'text-danger')}>
-            <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
-            {t('card.due', { date: formatDay(goal.dueDate, language) })}
-          </span>
-        )}
-        {goal.keyResultCount > 0 && (
-          <span className="flex items-center gap-1.5">
-            <ListChecks className="size-4 shrink-0" aria-hidden="true" />
-            {t('card.keyResults', { count: goal.keyResultCount })}
-          </span>
-        )}
-        {goal.parent && (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <CornerLeftUp className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">
-              {t('alignedTo')}: {goal.parent.title}
+      {hasDetails && (
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-border pt-3 text-sm">
+          {goal.dueDate && (
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+              {t('card.due', { date: formatDay(goal.dueDate, language) })}
             </span>
-          </span>
-        )}
-      </p>
+          )}
+          {goal.keyResultCount > 0 && (
+            <span className="flex items-center gap-1.5">
+              <ListChecks className="size-4 shrink-0" aria-hidden="true" />
+              {t('card.keyResults', { count: goal.keyResultCount })}
+            </span>
+          )}
+          {goal.parent && (
+            <span className="flex min-w-0 items-center gap-1.5">
+              <CornerLeftUp className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">
+                {t('alignedTo')}: {goal.parent.title}
+              </span>
+            </span>
+          )}
+        </p>
+      )}
     </li>
   );
 }

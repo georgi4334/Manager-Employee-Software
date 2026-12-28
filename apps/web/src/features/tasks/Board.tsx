@@ -6,16 +6,10 @@ import { cn } from '@/shared/lib/cn';
 import { useFlipMotion } from '@/shared/lib/flip-motion';
 import { useDrag } from '@/shared/lib/use-drag';
 import { Alert } from '@/shared/ui/alert';
+import { BoardCard } from './BoardCard';
 import { useMoveTask } from './hooks';
-import { TaskCard } from './TaskCard';
+import { STAGE } from './stages';
 import { useTaskErrors } from './use-task-errors';
-
-const COLUMN_DOT: Record<TaskStatus, string> = {
-  todo: 'bg-muted-foreground',
-  in_progress: 'bg-info',
-  review: 'bg-warning',
-  done: 'bg-success',
-};
 
 /**
  * The board: one column per status. With a mouse a card the user may move (`canMove`) can be dragged to another column,
@@ -23,7 +17,15 @@ const COLUMN_DOT: Record<TaskStatus, string> = {
  * the card's status select, which stays for keyboard, touch and screen readers (docs/adr/0014-tasks.md). While saving,
  * the card already sits in its new column; on an error it slides back. Let go outside the board, it stays where it was.
  */
-export function Board({ items }: { items: readonly Task[] }) {
+export function Board({
+  items,
+  onEdit,
+  onDelete,
+}: {
+  items: readonly Task[];
+  onEdit: (task: Task) => void;
+  onDelete: (task: Task) => void;
+}) {
   const { t } = useTranslation('tasks');
   const errors = useTaskErrors();
   const move = useMoveTask();
@@ -122,7 +124,10 @@ export function Board({ items }: { items: readonly Task[] }) {
       <p className="sr-only" role="status" aria-live="polite">
         {said}
       </p>
-      <div ref={frame} className="relative grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div
+        ref={frame}
+        className="relative grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4"
+      >
         {columns.map(({ status: s, tasks }) => (
           <section
             key={s}
@@ -136,15 +141,16 @@ export function Board({ items }: { items: readonly Task[] }) {
             )}
           >
             <h2 id={`board-${s}`} className="flex items-center gap-2 px-1 text-sm font-semibold">
-              <span aria-hidden="true" className={`size-2.5 rounded-full ${COLUMN_DOT[s]}`} />
+              <span aria-hidden="true" className={`size-2.5 rounded-full ${STAGE[s].bar}`} />
               {t(`status.${s}`)} ({tasks.length})
             </h2>
             <ul className="space-y-3" aria-labelledby={`board-${s}`}>
               {tasks.map((task) => (
-                <TaskCard
+                <BoardCard
                   key={task.id}
                   task={{ ...task, status: s }}
-                  variant="board"
+                  onEdit={() => onEdit(task)}
+                  onDelete={() => onDelete(task)}
                   drag={{
                     dragging: dragging === task.id,
                     saving: task.id in moving,

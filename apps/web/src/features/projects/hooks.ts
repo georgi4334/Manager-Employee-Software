@@ -26,7 +26,13 @@ export const useProjects = (params: ListParams) =>
   });
 
 export const useProject = (id: string) =>
-  useQuery({ queryKey: projectKeys.detail(id), queryFn: () => fetchProject(id), retry: false });
+  useQuery({
+    queryKey: projectKeys.detail(id),
+    queryFn: () => fetchProject(id),
+    // A form may not have a project yet.
+    enabled: id !== '',
+    retry: false,
+  });
 
 export const useClients = (enabled = true) =>
   useQuery({ queryKey: projectKeys.clients, queryFn: fetchClients, enabled, retry: false });

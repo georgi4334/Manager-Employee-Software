@@ -19,6 +19,9 @@ import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
+import { useDialogBusy } from '@/shared/ui/modal';
+import { QuickPick } from '@/shared/ui/quick-pick';
+import { Segment, Segments } from '@/shared/ui/segments';
 import { Select } from '@/shared/ui/select';
 import { SwitchField } from '@/shared/ui/switch-field';
 import { Textarea } from '@/shared/ui/textarea';
@@ -76,6 +79,7 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
   const create = useCreateEvent();
   const update = useUpdateEvent(event?.id ?? '');
   const mutation = event ? update : create;
+  useDialogBusy(mutation.isPending);
   const canTeam = usePermission('calendar.manage_team_calendars');
   const teamsAll = usePermission('calendar.manage_team_calendars', 'all');
   const canCompany = usePermission('calendar.manage_company_calendar');
@@ -218,29 +222,17 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
       </Field>
 
       {!event && scopes.length > 1 && (
-        <fieldset className="space-y-1.5">
-          <legend className="text-sm font-medium">{t('form.scope')}</legend>
-          <div className="flex divide-x divide-border overflow-hidden rounded-md border border-border">
-            {scopes.map((s) => (
-              <label
-                key={s}
-                className="flex min-h-11 flex-auto cursor-pointer items-center justify-center gap-2 px-2 text-center text-sm font-medium transition-colors has-[:checked]:bg-accent has-[:checked]:text-accent-foreground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring"
-              >
-                <input
-                  type="radio"
-                  value={s}
-                  className="sr-only"
-                  {...form.register('scope', { onChange: onScope })}
-                />
-                <span
-                  aria-hidden="true"
-                  className={cn('size-2.5 shrink-0 rounded-full', KIND_DOT[s])}
-                />
-                {t(`form.scopes.${s}`)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <Segments legend={t('form.scope')}>
+          {scopes.map((s) => (
+            <Segment key={s} value={s} {...form.register('scope', { onChange: onScope })}>
+              <span
+                aria-hidden="true"
+                className={cn('size-2.5 shrink-0 rounded-full', KIND_DOT[s])}
+              />
+              {t(`form.scopes.${s}`)}
+            </Segment>
+          ))}
+        </Segments>
       )}
       {!event && scope === 'team' && (
         <Field label={t('form.team')} error={messages.validation(fieldErrors.teamId)}>
@@ -308,19 +300,17 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
           <div className="flex flex-wrap items-center gap-2">
             <div role="group" aria-label={t('form.length')} className="flex flex-wrap gap-2">
               {LENGTHS.map((minutes) => (
-                <button
+                <QuickPick
                   key={minutes}
-                  type="button"
-                  aria-pressed={length === minutes}
+                  picked={length === minutes}
                   disabled={!startTime}
                   onClick={() => {
                     set({ endTime: endAfter(startTime, minutes) });
                     setStart({ ...start, length: minutes });
                   }}
-                  className="min-h-11 rounded-full border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
                 >
                   {lengthText({ hours: Math.floor(minutes / 60), minutes: minutes % 60 })}
-                </button>
+                </QuickPick>
               ))}
             </div>
             <Button
@@ -436,7 +426,7 @@ export function EventForm({ event, defaultDate, defaultTimes, onDone, onSaved }:
       {mutation.isError && <Alert tone="danger">{errors.apiError(mutation.error)}</Alert>}
       {/* Always in sight: a long form scrolls behind it. */}
       <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-2 border-t border-border bg-surface p-4 md:rounded-b-xl">
-        <Button type="button" variant="secondary" onClick={onDone}>
+        <Button type="button" variant="secondary" disabled={mutation.isPending} onClick={onDone}>
           {t('form.cancel')}
         </Button>
         {/* still on screen while the dialog closes: it must not send twice */}

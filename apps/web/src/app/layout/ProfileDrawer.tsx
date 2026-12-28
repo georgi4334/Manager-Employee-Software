@@ -381,7 +381,7 @@ function ThemeChoice() {
           <label
             key={value}
             className={cn(
-              'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground',
+              'relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground',
               'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring',
               preference === value &&
                 'bg-accent text-accent-foreground hover:text-accent-foreground',

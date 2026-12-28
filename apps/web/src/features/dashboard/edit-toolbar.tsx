@@ -19,13 +19,13 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type FocusEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/cn';
 import { motionEnabled, usePresence } from '@/shared/lib/motion';
+import { usePopup } from '@/shared/lib/use-popup';
 import { Button } from '@/shared/ui/button';
 
 /**
@@ -49,31 +49,6 @@ export function SpanGlyph({ span, className }: { span: DashboardSpan; className?
       ))}
     </span>
   );
-}
-
-/** Open state of a small pop-up: closes on a click or tap outside, and when focus leaves it. */
-function usePopup() {
-  const [open, setOpen] = useState(false);
-  const presence = usePresence(open, 140);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open]);
-  const close = (focusTrigger = true) => {
-    setOpen(false);
-    if (focusTrigger) trigger.current?.focus();
-  };
-  const onBlur = (event: FocusEvent) => {
-    const next = event.relatedTarget as Node | null;
-    if (next && !root.current?.contains(next)) setOpen(false);
-  };
-  return { open, setOpen, presence, root, trigger, close, onBlur };
 }
 
 function WidthMenu({

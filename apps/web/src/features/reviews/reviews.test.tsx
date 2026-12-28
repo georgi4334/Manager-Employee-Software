@@ -246,6 +246,37 @@ describe('the lists', () => {
     expect(await screen.findByRole('link', { name: 'Dan Dev · H2 2026' })).toBeInTheDocument();
   });
 
+  it('starts every section and cycle on its first page, also from the side menu', async () => {
+    as('hr');
+    serve();
+    server.use(
+      http.get(`${API}/reviews`, () =>
+        HttpResponse.json({
+          items: [summary(1, { employee: DAN })],
+          total: 60,
+          page: 1,
+          pageSize: 25,
+        }),
+      ),
+    );
+    await renderApp('/reviews?tab=team');
+    const user = userEvent.setup();
+    const next = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Next' }));
+      expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
+    };
+    const menu = screen.getByRole('list', { name: 'Sections of Reviews' });
+    await next();
+    await user.click(within(menu).getByRole('link', { name: 'All reviews' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    await next();
+    await user.selectOptions(screen.getByLabelText('Cycle'), uuid(200));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    // and back to a section that was left on page 2
+    await user.click(within(menu).getByRole('link', { name: 'Team' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+  });
+
   it('says so when there is nothing', async () => {
     as('employee');
     serve({ reviews: [] });

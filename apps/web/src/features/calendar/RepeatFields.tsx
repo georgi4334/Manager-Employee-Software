@@ -74,7 +74,7 @@ export function RepeatFields({
                 {[0, 1, 2, 3, 4, 5, 6].map((day) => (
                   <label
                     key={day}
-                    className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground"
+                    className="relative flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground"
                   >
                     <input
                       type="checkbox"

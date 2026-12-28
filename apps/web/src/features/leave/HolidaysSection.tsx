@@ -16,7 +16,7 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { Modal } from '@/shared/ui/modal';
+import { Modal, useDialogBusy } from '@/shared/ui/modal';
 import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
 import { SwitchField } from '@/shared/ui/switch-field';
 import { BottomToast } from '@/shared/ui/toast';
@@ -260,6 +260,7 @@ function HolidayForm({
   const messages = useMessages();
   const errors = useLeaveErrors();
   const create = useCreateHoliday();
+  useDialogBusy(create.isPending);
   const [country, setCountry] = useState<CountryChoice>({ code: '', other: false });
   const form = useForm<HolidayFormValues>({
     resolver: zodResolver(holidayFormSchema),
@@ -306,7 +307,7 @@ function HolidayForm({
       </div>
       {create.isError && <Alert tone="danger">{errors.apiError(create.error)}</Alert>}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" disabled={create.isPending} onClick={onCancel}>
           {t('settings.types.cancel')}
         </Button>
         {/* still on screen while the dialog closes: it must not send twice */}
@@ -343,13 +344,14 @@ function DeleteDialog({
     <Modal
       open={open}
       onClose={close}
+      busy={remove.isPending}
       title={holiday && t('settings.holidays.deleteTitle', { name: holidayName(holiday) })}
       subtitle={holiday && formatDay(holiday.date, language, { dateStyle: 'full' })}
     >
       <p className="text-sm">{t('settings.holidays.deleteText')}</p>
       {remove.isError && <Alert tone="danger">{errors.apiError(remove.error)}</Alert>}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={close}>
+        <Button variant="secondary" disabled={remove.isPending} onClick={close}>
           {t('settings.types.cancel')}
         </Button>
         <Button

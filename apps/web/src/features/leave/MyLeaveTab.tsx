@@ -15,7 +15,7 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { Modal } from '@/shared/ui/modal';
+import { Modal, useDialogBusy } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
 import { BottomToast } from '@/shared/ui/toast';
 import { YearNav } from '@/shared/ui/year-nav';
@@ -199,6 +199,7 @@ function RequestForm({ onSent }: { onSent: (text: string) => void }) {
   const typeName = useTypeName();
   const types = useLeaveTypes();
   const create = useCreateRequest();
+  useDialogBusy(create.isPending);
   const preview = usePreviewRequest();
   const active = (types.data ?? []).filter((type) => type.isActive);
   const form = useForm<RequestFormValues>({

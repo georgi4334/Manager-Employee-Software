@@ -3,6 +3,10 @@
   "loading": "Loading…",
   "retry": "Try again",
   "new": "New task",
+  "dismiss": "Close the message",
+  "created": "{{key}} created.",
+  "saved": "{{key}} saved.",
+  "deleted": "{{key}} deleted.",
   "search": "Search by title or key, like WEB-12",
   "total_one": "{{count}} task",
   "total_other": "{{count}} tasks",
@@ -12,7 +16,7 @@
   "next": "Next",
   "page": "Page {{page}} of {{pages}}",
   "unassigned": "Unassigned",
-  "views": {
+  "tabs": {
     "label": "View",
     "list": "List",
     "board": "Board"
@@ -47,9 +51,16 @@
     "due": "Due {{date}}",
     "doneOn": "Done {{date}}",
     "hours": "{{hours}} h",
+    "highPriority": "High priority",
+    "lowPriority": "Low priority",
     "status": "Status of {{key}}",
     "edit": "Edit",
     "delete": "Delete"
+  },
+  "delete": {
+    "title": "Delete this task?",
+    "text": "“{{title}}” is deleted for everyone. This cannot be undone.",
+    "confirm": "Yes, delete it"
   },
   "form": {
     "newTitle": "New task",
@@ -67,7 +78,29 @@
     "dueDate": "Due date",
     "save": "Save",
     "saving": "Saving…",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "titlePlaceholder": "What needs to be done?",
+    "chooseProject": "Choose a project",
+    "projectFirst": "Choose a project first",
+    "nobody": "Nobody is on this project yet.",
+    "create": "Create task",
+    "due": {
+      "label": "Quick dates",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "week": "In a week"
+    },
+    "more": {
+      "label": "Add to the task",
+      "description": "Description",
+      "milestone": "Milestone",
+      "estimate": "Estimate",
+      "type": "Type",
+      "status": "Status"
+    }
+  },
+  "conflict": {
+    "time_logged": "This task has logged time, so it cannot be deleted. Set it to Done instead."
   },
   "rule": {
     "unknown_employee": "This person does not exist or is no longer active.",

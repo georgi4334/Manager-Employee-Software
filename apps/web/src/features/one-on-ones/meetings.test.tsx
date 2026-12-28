@@ -12,7 +12,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const MIA = { id: uuid(60), firstName: 'Mia', lastName: 'Manager' };
@@ -152,7 +152,8 @@ describe('the list', () => {
     );
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('1:1 with Mia Manager');
-    expect(rows[0]).toHaveTextContent('10:00');
+    expect(rows[0]).toHaveTextContent('Monday, 2 November 2026');
+    expect(rows[0]).toHaveTextContent('10:00–10:30');
     expect(rows[0]).toHaveTextContent('30 minutes');
     expect(rows[0]).toHaveTextContent('Planned');
     expect(rows[0]).toHaveTextContent('2 open action items');
@@ -175,6 +176,48 @@ describe('the list', () => {
     expect(screen.getByRole('button', { name: 'Past' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'All' }));
     await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('status')).toBe('all'));
+  });
+
+  it('has its sections in the side menu, and a section always starts on its first page', async () => {
+    as('manager');
+    const calls = serveList();
+    server.use(
+      http.get(`${API}/one-on-ones`, ({ request }) => {
+        calls.list.push(new URL(request.url));
+        return HttpResponse.json({ items: [summary(1)], total: 60, page: 1, pageSize: 25 });
+      }),
+    );
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    const menu = await screen.findByRole('list', { name: 'Sections of 1:1 meetings' });
+    const links = within(menu).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['Upcoming', 'Past', 'All']);
+    expect(links[0]).toHaveAttribute('aria-current', 'page');
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('page')).toBe('2'));
+    await user.click(links[1]!);
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('status')).toBe('past'));
+    expect(calls.list.at(-1)?.searchParams.get('page')).toBe('1');
+    expect(links[1]).toHaveAttribute('aria-current', 'page');
+    expect(links[0]).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: 'Past' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('forgets the page of a section when it is left', async () => {
+    as('manager');
+    serveList();
+    server.use(
+      http.get(`${API}/one-on-ones`, () =>
+        HttpResponse.json({ items: [summary(1)], total: 60, page: 1, pageSize: 25 }),
+      ),
+    );
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Past' }));
+    await user.click(screen.getByRole('button', { name: 'Upcoming' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
   });
 
   it('says so when there are no meetings, and when loading fails', async () => {
@@ -215,6 +258,63 @@ describe('scheduling', () => {
     expect(
       await screen.findByRole('heading', { name: '1:1 with Mia Manager' }),
     ).toBeInTheDocument();
+  });
+
+  it('opens in a dialog that closes without sending anything', async () => {
+    as('employee');
+    const calls = serveList();
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Schedule a 1:1' });
+    await user.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Schedule a 1:1' });
+    await user.type(within(dialog).getByLabelText('Agenda (optional)'), 'Career');
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
+    expect(calls.post).toEqual([]);
+    // a new one starts empty
+    await user.click(button);
+    expect(screen.getByLabelText('Agenda (optional)')).toHaveValue('');
+  });
+
+  it('cannot be closed while it is being sent, and can after a refusal', async () => {
+    as('employee');
+    serveList();
+    const request = holdRequest();
+    server.use(
+      http.post(`${API}/one-on-ones`, async () => {
+        await request.held;
+        return errorResponse('INTERNAL_ERROR', 500);
+      }),
+    );
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Schedule a 1:1' }));
+    await user.type(screen.getByLabelText('Date'), '2026-11-02');
+    await user.type(screen.getByLabelText('Time'), '10:00');
+    await user.click(screen.getByRole('button', { name: 'Schedule' }));
+    await expectDialogLocked(user);
+    request.release();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('sets the usual lengths with one tap and marks the one that is typed', async () => {
+    as('employee');
+    serveList();
+    await renderApp('/one-on-ones');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Schedule a 1:1' }));
+    const length = screen.getByLabelText('Length in minutes');
+    expect(screen.getByRole('button', { name: '30 min' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: '45 min' }));
+    expect(length).toHaveValue('45');
+    await user.clear(length);
+    await user.type(length, '60');
+    expect(screen.getByRole('button', { name: '60 min' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '45 min' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('lets a manager pick a report', async () => {

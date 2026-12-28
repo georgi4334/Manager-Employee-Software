@@ -80,12 +80,15 @@ check-in form and history, parent and aligned goals. Create form with scope-depe
 ## Update: the goal list
 
 The list is grouped by scope when "All" is chosen (company goals first, then team, then personal, each under a heading with its
-count; empty groups are left out). A single scope tab shows one plain list. Every goal is a card with a coloured left edge and
-icon tile per scope (orange personal, blue team, green company, as in the calendar), the title as a link that covers the card,
-the owner (initials) or team, a status pill (draft, active, done, cancelled) and an overdue flag, a thick progress bar with the
-percentage in text, and a meta line: scope, due date, key result count and the goal it contributes to. The bar is green when done,
+count; empty groups are left out). A single scope tab shows one plain list. Every goal is a card with a solid
+tile in the colour of its scope (orange personal with the owner's initials, blue team, green company, as in the calendar; grey when
+cancelled; no coloured edge), the title as a link that covers the card,
+the scope and the owner or team, a status pill with its own icon and outline (draft dashed, active orange, done filled green,
+cancelled grey) and one overdue flag (`LateBadge`), a slim flat progress bar with
+the percentage beside it, and under a thin line the due date, key result count and the goal it contributes to. The bar is green when done,
 red when overdue, grey when cancelled (the title is struck through) and orange otherwise. Loading shows card-shaped skeletons and
-an empty list says so with an icon. Only the web page changed: same endpoint, same permissions, nothing new stored.
+an empty list says so with an icon. Above the list are a search field with a clear button (`SearchField`) and the status filter as a
+menu whose button names the choice (`ChoiceMenu`). Only the web page changed: same endpoint, same permissions, nothing new stored.
 
 ## Addendum: paging the "all" view
 

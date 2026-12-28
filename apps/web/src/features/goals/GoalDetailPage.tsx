@@ -11,7 +11,9 @@ import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
+import { LateBadge } from '@/shared/ui/late-badge';
 import { checkInFormSchema, toCheckIn, type CheckInFormValues } from './forms';
+import { toneOf } from './GoalCard';
 import { GoalForm } from './GoalForm';
 import { useCheckIn, useDeleteGoal, useGoal } from './hooks';
 import { KeyResults } from './KeyResults';
@@ -102,11 +104,7 @@ export function GoalDetailPage() {
           <>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h1 className="break-words text-2xl font-semibold">{goal.title}</h1>
-              {goal.overdue && (
-                <span className="rounded-full border border-danger px-2 py-0.5 text-xs text-danger">
-                  {t('card.overdue')}
-                </span>
-              )}
+              {goal.overdue && <LateBadge className="mt-1.5">{t('card.overdue')}</LateBadge>}
             </div>
             <p className="text-sm text-muted-foreground">
               {t(`scope.${goal.scope}`)} · {who} · {t(`status.${goal.status}`)}
@@ -115,7 +113,11 @@ export function GoalDetailPage() {
             {goal.description && (
               <p className="whitespace-pre-line break-words">{goal.description}</p>
             )}
-            <ProgressBar pct={goal.progressPct} label={t('progressOf', { title: goal.title })} />
+            <ProgressBar
+              pct={goal.progressPct}
+              tone={toneOf(goal)}
+              label={t('progressOf', { title: goal.title })}
+            />
             {goal.parent && (
               <p className="text-sm">
                 {t('alignedTo')}{' '}

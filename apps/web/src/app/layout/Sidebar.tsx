@@ -484,10 +484,12 @@ function Sections({ page, label }: { page: SectionPage; label: string }) {
   if (names.length < 2) return null;
   const { ns, param } = PAGE_SECTIONS[page];
   const first = names[0]!;
-  const chosen = new URLSearchParams(search).get(param);
+  const address = new URLSearchParams(search);
+  const chosen = address.get(param);
   // On the page itself the current section is the one in the address (or the first); on a sub-page
   // (e.g. a review) none is current.
-  const current = pathname !== page ? null : names.includes(chosen ?? '') ? chosen : first;
+  const onPage = pathname === page;
+  const current = !onPage ? null : names.includes(chosen ?? '') ? chosen : first;
   return (
     <ul
       aria-label={label}
@@ -500,7 +502,7 @@ function Sections({ page, label }: { page: SectionPage; label: string }) {
         return (
           <li key={name}>
             <Link
-              to={sectionHref(page, name, first)}
+              to={sectionHref(page, name, first, onPage ? address : undefined)}
               aria-current={on ? 'page' : undefined}
               className={cn(
                 'relative flex min-h-11 items-center rounded-lg px-2.5 text-[0.8125rem] transition-colors duration-200',

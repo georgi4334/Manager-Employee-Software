@@ -37,6 +37,20 @@ describe('sectionHref', () => {
     expect(sectionHref('/leave', 'my', 'my')).toBe('/leave');
     expect(sectionHref('/leave', 'approvals', 'my')).toBe('/leave?tab=approvals');
     expect(sectionHref('/feedback', 'given', 'received')).toBe('/feedback?box=given');
+    expect(sectionHref('/one-on-ones', 'upcoming', 'upcoming')).toBe('/one-on-ones');
+    expect(sectionHref('/one-on-ones', 'past', 'upcoming')).toBe('/one-on-ones?status=past');
+  });
+
+  it('keeps the filters all sections of a page share, and nothing else', () => {
+    const address = new URLSearchParams('project=p1&q=WEB-1&view=board');
+    expect(sectionHref('/tasks', 'list', 'list', address)).toBe('/tasks?project=p1');
+    expect(sectionHref('/tasks', 'board', 'list', address)).toBe('/tasks?project=p1&view=board');
+    expect(sectionHref('/tasks', 'board', 'list', new URLSearchParams('project='))).toBe(
+      '/tasks?view=board',
+    );
+    expect(sectionHref('/tasks', 'board', 'list')).toBe('/tasks?view=board');
+    // a page that shares no filter
+    expect(sectionHref('/leave', 'team', 'my', address)).toBe('/leave?tab=team');
   });
 
   it('only lists pages that are menu entries', () => {

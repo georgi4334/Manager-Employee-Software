@@ -551,6 +551,31 @@ describe.skipIf(!urls)('tasks over HTTP (real database)', () => {
       expect((await hr.agent.delete(`${api}/tasks/${other.id}`)).status).toBe(204);
     });
 
+    it('keeps a task with logged time, and says why', async () => {
+      const task = await made(mia, ofMia.id, { assigneeEmployeeId: dan.employeeId });
+      const entry = await dan.agent.post(`${api}/time/entries`).send({
+        projectId: ofMia.id,
+        taskId: task.id,
+        workDate: addDays(today, -1),
+        minutes: 60,
+      });
+      expect(entry.status, JSON.stringify(entry.body)).toBe(201);
+      const { id: entryId } = entry.body as { id: string };
+      const res = await mia.agent.delete(`${api}/tasks/${task.id}`);
+      expect([res.status, errorBody(res).code, errorBody(res).params]).toEqual([
+        409,
+        'CONFLICT',
+        { field: 'time_logged' },
+      ]);
+      expect((await open(mia, task.id)).status).toBe(200);
+      expect(
+        await system.auditLog.count({ where: { entityId: task.id, action: 'task.deleted' } }),
+      ).toBe(0);
+      // without the time it can go
+      expect((await dan.agent.delete(`${api}/time/entries/${entryId}`)).status).toBe(204);
+      expect((await mia.agent.delete(`${api}/tasks/${task.id}`)).status).toBe(204);
+    });
+
     it('frees the open tasks of a deactivated employee but keeps finished ones', async () => {
       const leaver = await onboard(acme, 'leaver');
       const project = await makeProject(hr, hr.employeeId, 'Leaver');

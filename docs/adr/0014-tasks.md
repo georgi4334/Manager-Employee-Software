@@ -45,7 +45,7 @@ its lead**, so tasks never wander outside the project team (`assignee_not_on_pro
 
 ### 4. Web
 
-"Tasks" in the navigation: **List** and **Board** views of the same data (the board groups by status; moving a card is
+"Tasks" in the navigation, with its sections (ADR 0037) **List** and **Board**: two views of the same data (the board groups by status; moving a card is
 a status select, which works on phones and with a keyboard; see the update below for drag and drop), filters for project, "assigned to me",
 status and type, search by title or reference, a form to create and edit. The project page links to its tasks and shows
 the open count. All strings en/de/bg, 375 px first.
@@ -81,3 +81,32 @@ empty place opens in the column it is held over, exactly where the automatic ord
 other cards slide to make room. Escape puts it back. Dropping sends the same `PATCH`; a refused move slides back. Several
 moves can be saved at the same time. Letting go
 outside the board changes nothing, and a card moved again while it is saved sends its requests one after another. Still mouse only, still no order inside a column.
+
+## Update (2026-12-28): a dialog to create and edit
+
+New task (top right of the page) opens the shared `Modal`; so does Edit, because the same form did not fit a board column. The
+page owns the dialog, as a saved task may leave its column or the list. A bottom toast names the task ("WEB-9 created.").
+
+- Required and first: the title (it has the focus) and the project. The project is filled in when there is only one, or when the page is
+  filtered by one the person may change.
+- Then who, how urgent (three buttons in a row) and by when (a date, or one tap for today, tomorrow, in a week). People can be
+  chosen once there is a project; changing the project clears the person and the milestone, which the server would refuse.
+- Description, milestone (only when the project has any), estimate, type and status open with a button. Editing shows type and status,
+  and whatever the task already has.
+
+List and Board sit above the filters, which apply to both. Rules, permissions and the API are unchanged.
+
+## Update (2026-12-28): the board card, and a question before deleting
+
+The board card (`BoardCard`) is its own component now; the list row (`TaskCard`) keeps its look.
+
+- The status stands under the stage bar as an icon and a word. For people who may move the task it is the same native status list,
+  without a box; for everybody else it is text. The bar and its word are read as one thing.
+- Type and priority are written only when they are not usual: "High priority", "Low priority", "Non-functional", as an icon and bold
+  text. Every card used to say "Functional" and "Normal".
+- Person, date, hours and milestone are one line each, icons in one column and texts in another. An overdue task says so once, with the
+  shared `LateBadge` beside its date. A done task shows the day it was done instead of its due date.
+- The bin asks first, on the board and in the list (`DeleteTaskDialog`, owned by the page), and a bottom toast confirms.
+- **Logged time keeps a task.** Time entries point to it (`NO ACTION`), so the database always refused such a deletion, but the API
+  answered with a general server error. It now answers `CONFLICT` with `field: time_logged` (`guardReferenced`), and the dialog
+  suggests setting the task to Done.

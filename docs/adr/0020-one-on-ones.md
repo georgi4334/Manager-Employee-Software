@@ -66,7 +66,8 @@ calendar events).
 
 ### 7. Web
 
-`/one-on-ones` (upcoming / past, schedule form) and `/one-on-ones/:id` (when, agenda, shared notes, private notes marked
+`/one-on-ones` (upcoming / past; scheduling in a dialog; cards with a date tile, the person, the full date with start and end,
+a status pill, and length, your role and open action items under a thin line) and `/one-on-ones/:id` (when, agenda, shared notes, private notes marked
 "only you can see this", action items with a check box). Nav entry for `one_on_one.manage`.
 
 ## Consequences

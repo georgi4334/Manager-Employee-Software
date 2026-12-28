@@ -182,6 +182,11 @@ describe('the list', () => {
     expect(team).toHaveTextContent('Platform');
     expect(team).not.toHaveTextContent('Overdue');
     expect(company).toHaveTextContent('Company');
+    // a person's goal carries their initials, a goal without details has no details line
+    expect(personal).toHaveTextContent('DD');
+    expect(team).not.toHaveTextContent('DD');
+    expect(company!.querySelector('.border-t')).toBeNull();
+    expect(personal!.querySelector('.border-t')).not.toBeNull();
     expect(within(personal!).getByRole('link', { name: 'Goal 1' })).toHaveAttribute(
       'href',
       `/goals/${uuid(501)}`,
@@ -250,7 +255,7 @@ describe('the list', () => {
     const row = (title: string) => screen.getByRole('link', { name: title }).closest('li')!;
     expect(row('Goal 1')).toHaveTextContent('Contributes to: Grow the company');
     const fill = (title: string) =>
-      within(row(title)).getByRole('progressbar').querySelector<HTMLElement>('.capsule-fill')!;
+      within(row(title)).getByRole('progressbar').querySelector<HTMLElement>('[data-tone]')!;
     expect(fill('Goal 1').dataset.tone).toBe('primary');
     expect(fill('Goal 2').dataset.tone).toBe('success');
     expect(fill('Goal 3').dataset.tone).toBe('muted');
@@ -259,6 +264,7 @@ describe('the list', () => {
     expect(row('Goal 3')).toHaveTextContent('Cancelled');
     expect(screen.getByRole('link', { name: 'Goal 3' }).className).toContain('line-through');
     expect(row('Goal 1')).not.toHaveTextContent('Overdue');
+    expect(within(row('Goal 4')).getAllByText('Overdue')).toHaveLength(1);
   });
 
   it('keeps the bar inside its track for odd percentages', async () => {
@@ -268,7 +274,7 @@ describe('the list', () => {
     await screen.findByText('Goal 1');
     const fills = screen
       .getAllByRole('progressbar')
-      .map((bar) => bar.querySelector<HTMLElement>('.capsule-fill')!.style.width);
+      .map((bar) => bar.querySelector<HTMLElement>('[data-tone]')!.style.width);
     expect(fills).toEqual(['100%', '0%']);
   });
 
@@ -281,13 +287,20 @@ describe('the list', () => {
     expect(calls.list.at(-1)?.searchParams.get('scope')).toBe('all');
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Team' }));
-    await user.selectOptions(screen.getByLabelText('Status'), 'done');
     await user.type(screen.getByRole('searchbox'), 'rust');
+    await waitFor(() => expect(calls.list.at(-1)!.searchParams.get('q')).toBe('rust'));
+    await user.click(screen.getByRole('button', { name: 'Status: Open' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Status: Done' })).toBeInTheDocument();
     await waitFor(() => {
       const url = calls.list.at(-1)!.searchParams;
       expect([url.get('scope'), url.get('status'), url.get('q')]).toEqual(['team', 'done', 'rust']);
     });
     expect(screen.getByRole('button', { name: 'Team' })).toHaveAttribute('aria-pressed', 'true');
+    // clearing asks for the whole list again
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    await waitFor(() => expect(calls.list.at(-1)!.searchParams.get('q') ?? '').toBe(''));
+    expect(calls.list.at(-1)!.searchParams.get('status')).toBe('done');
   });
 
   it('says so when there are no goals, and when loading fails', async () => {

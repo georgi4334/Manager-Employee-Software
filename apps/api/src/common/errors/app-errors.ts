@@ -20,3 +20,19 @@ export async function guardUnique<T>(run: () => Promise<T>, field: string): Prom
     throw error;
   }
 }
+
+/** Deleting a row that others still point to (foreign key) as a conflict; anything else passes through. */
+export async function guardReferenced<T>(
+  run: () => Promise<T>,
+  field: string,
+  message: string,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      throw conflict(field, message);
+    }
+    throw error;
+  }
+}

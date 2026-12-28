@@ -1,5 +1,5 @@
 import { GOAL_GROUP_ORDER, GOAL_SCOPES, GOAL_STATUSES, type GoalScope } from '@intime/contracts';
-import { Search, Target } from 'lucide-react';
+import { Target } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -7,8 +7,8 @@ import { usePermission } from '@/features/auth/permissions';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
-import { Input } from '@/shared/ui/input';
-import { Select } from '@/shared/ui/select';
+import { ChoiceMenu } from '@/shared/ui/choice-menu';
+import { SearchField } from '@/shared/ui/search-field';
 import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
 import { PAGE_SIZE, type ListParams } from './api';
 import { GoalCard, SCOPE_STYLE } from './GoalCard';
@@ -96,43 +96,28 @@ export function GoalsPage() {
         }}
       />
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            className="pl-9"
-            aria-label={t('search')}
-            placeholder={t('search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <Select
-          aria-label={t('filters.status')}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <SearchField className="flex-1" label={t('search')} value={search} onChange={setSearch} />
+        <ChoiceMenu
+          className="sm:w-56"
+          label={t('filters.status')}
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as ListParams['status']);
+          options={[
+            { value: 'all', label: t('filters.allStatuses') },
+            { value: 'open', label: t('filters.open') },
+            ...GOAL_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) })),
+          ]}
+          onChange={(next) => {
+            setStatus(next);
             setPage(1);
           }}
-        >
-          <option value="all">{t('filters.allStatuses')}</option>
-          <option value="open">{t('filters.open')}</option>
-          {GOAL_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </Select>
+        />
       </div>
 
       {query.isPending && (
-        <SkeletonGroup label={t('loading')} className="space-y-3">
+        <SkeletonGroup label={t('loading')} className="space-y-4">
           {[0, 1, 2].map((n) => (
-            <div key={n} className="space-y-3 rounded-xl glass border-l-4 p-4">
+            <div key={n} className="space-y-3 rounded-xl glass p-4">
               <div className="flex items-start gap-3">
                 <Skeleton className="size-11 shrink-0 rounded-xl" />
                 <div className="flex-1 space-y-2">
@@ -141,7 +126,7 @@ export function GoalsPage() {
                 </div>
                 <Skeleton className="h-5 w-16 rounded-full" />
               </div>
-              <Skeleton className="h-3 w-full rounded-full" />
+              <Skeleton className="h-2 w-full rounded-full" />
               <Skeleton className="h-3.5 w-2/5" />
             </div>
           ))}
@@ -165,7 +150,7 @@ export function GoalsPage() {
             </Card>
           ) : scope === 'all' ? (
             // Grouped by scope; the server pages group after group, so a group continues on the next page.
-            <div className="space-y-6">
+            <div className="space-y-8">
               {GOAL_GROUP_ORDER.map((group) => {
                 const items = data.items.filter((goal) => goal.scope === group);
                 if (items.length === 0) return null;
@@ -185,7 +170,7 @@ export function GoalsPage() {
                         {data.scopeTotals?.[group] ?? items.length}
                       </span>
                     </h2>
-                    <ul className="space-y-3" aria-labelledby={`goals-${group}`}>
+                    <ul className="space-y-4" aria-labelledby={`goals-${group}`}>
                       {items.map((goal) => (
                         <GoalCard key={goal.id} goal={goal} />
                       ))}
@@ -195,7 +180,7 @@ export function GoalsPage() {
               })}
             </div>
           ) : (
-            <ul className="space-y-3" aria-label={t('title')}>
+            <ul className="space-y-4" aria-label={t('title')}>
               {data.items.map((goal) => (
                 <GoalCard key={goal.id} goal={goal} />
               ))}

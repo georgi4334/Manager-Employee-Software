@@ -54,6 +54,8 @@
   "chooseTime": "Uhr öffnen",
   "today": "Heute",
   "clear": "Löschen",
+  "clearSearch": "Suche leeren",
+  "choice": "{{label}}: {{value}}",
   "done": "Fertig",
   "previousMonth": "Voriger Monat",
   "nextMonth": "Nächster Monat",

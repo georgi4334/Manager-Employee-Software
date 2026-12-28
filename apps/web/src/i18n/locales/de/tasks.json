@@ -3,6 +3,10 @@
   "loading": "Wird geladen…",
   "retry": "Erneut versuchen",
   "new": "Neue Aufgabe",
+  "dismiss": "Meldung schließen",
+  "created": "{{key}} wurde erstellt.",
+  "saved": "{{key}} wurde gespeichert.",
+  "deleted": "{{key}} wurde gelöscht.",
   "search": "Nach Titel oder Kürzel suchen, z. B. WEB-12",
   "total_one": "{{count}} Aufgabe",
   "total_other": "{{count}} Aufgaben",
@@ -12,7 +16,7 @@
   "next": "Weiter",
   "page": "Seite {{page}} von {{pages}}",
   "unassigned": "Nicht zugewiesen",
-  "views": {
+  "tabs": {
     "label": "Ansicht",
     "list": "Liste",
     "board": "Board"
@@ -47,9 +51,16 @@
     "due": "Fällig am {{date}}",
     "doneOn": "Erledigt am {{date}}",
     "hours": "{{hours}} Std.",
+    "highPriority": "Hohe Priorität",
+    "lowPriority": "Niedrige Priorität",
     "status": "Status von {{key}}",
     "edit": "Bearbeiten",
     "delete": "Löschen"
+  },
+  "delete": {
+    "title": "Diese Aufgabe löschen?",
+    "text": "„{{title}}“ wird für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "confirm": "Ja, löschen"
   },
   "form": {
     "newTitle": "Neue Aufgabe",
@@ -67,7 +78,29 @@
     "dueDate": "Fälligkeitsdatum",
     "save": "Speichern",
     "saving": "Wird gespeichert…",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "titlePlaceholder": "Was ist zu tun?",
+    "chooseProject": "Projekt wählen",
+    "projectFirst": "Zuerst ein Projekt wählen",
+    "nobody": "In diesem Projekt ist noch niemand.",
+    "create": "Aufgabe erstellen",
+    "due": {
+      "label": "Datum schnell wählen",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "week": "In 1 Woche"
+    },
+    "more": {
+      "label": "Zur Aufgabe hinzufügen",
+      "description": "Beschreibung",
+      "milestone": "Meilenstein",
+      "estimate": "Schätzung",
+      "type": "Art",
+      "status": "Status"
+    }
+  },
+  "conflict": {
+    "time_logged": "Auf diese Aufgabe wurde Zeit gebucht, deshalb kann sie nicht gelöscht werden. Setzen Sie sie stattdessen auf „Erledigt“."
   },
   "rule": {
     "unknown_employee": "Diese Person existiert nicht oder ist nicht mehr aktiv.",

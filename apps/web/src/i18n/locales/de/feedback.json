@@ -3,6 +3,8 @@
   "intro": "Sagen Sie Kolleginnen und Kollegen, was gut lief und was besser sein könnte. Sie entscheiden, wer es lesen darf: nur die Person oder auch ihre Führungskraft und HR.",
   "new": "Feedback geben",
   "sent": "Feedback gesendet.",
+  "removed": "Feedback entfernt.",
+  "dismiss": "Meldung schließen",
   "loading": "Lädt…",
   "retry": "Erneut versuchen",
   "pagination": "Seiten",
@@ -41,15 +43,27 @@
     "confirmRemove": "Ja, entfernen",
     "cancel": "Abbrechen"
   },
+  "remove": {
+    "title": "Dieses Feedback entfernen?",
+    "text": "Es verschwindet für alle, die es lesen können. Das lässt sich nicht rückgängig machen."
+  },
   "form": {
     "title": "Feedback geben",
     "to": "An",
+    "choose": "Person auswählen",
     "kind": "Art",
+    "kindHint": {
+      "praise": "Was gut lief",
+      "constructive": "Was besser sein könnte"
+    },
     "visibility": "Wer es lesen darf",
     "visibilityHint": "Das können Sie später nicht ändern.",
     "body": "Ihr Feedback",
-    "send": "Senden",
-    "cancel": "Abbrechen"
+    "placeholder": {
+      "praise": "Was hat die Person getan, und wobei hat es geholfen?",
+      "constructive": "Was ist passiert, und was würde beim nächsten Mal helfen?"
+    },
+    "send": "Senden"
   },
   "rule": {
     "self": "Sie können sich selbst kein Feedback geben.",

@@ -12,7 +12,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ME = { id: uuid(10), firstName: 'Maria', lastName: 'Mine' };
@@ -180,6 +180,90 @@ describe('reading feedback', () => {
     );
   });
 
+  it('shows the initials of the other person, whoever wrote it', async () => {
+    as('employee');
+    serve([item(1, { from: ME, to: DAN })]);
+    await renderApp('/feedback?box=given');
+    const given = await screen.findByRole('list', { name: 'Given' });
+    expect(within(given).getByText('DD')).toBeInTheDocument();
+    expect(within(given).queryByText('MM')).not.toBeInTheDocument();
+  });
+
+  it('starts a box chosen in the side menu on its first page', async () => {
+    as('employee');
+    const calls = serve([]);
+    server.use(
+      http.get(`${API}/feedback`, ({ request }) => {
+        calls.list.push(new URL(request.url));
+        return HttpResponse.json({ items: [item(1)], total: 60, page: 1, pageSize: 25 });
+      }),
+    );
+    await renderApp('/feedback');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('page')).toBe('2'));
+    const menu = screen.getByRole('list', { name: 'Sections of Feedback' });
+    await user.click(within(menu).getByRole('link', { name: 'Given' }));
+    await waitFor(() => expect(calls.list.at(-1)?.searchParams.get('box')).toBe('given'));
+    expect(calls.list.at(-1)?.searchParams.get('page')).toBe('1');
+  });
+
+  it('forgets the page of a box when it is left', async () => {
+    as('employee');
+    const calls = serve([]);
+    server.use(
+      http.get(`${API}/feedback`, ({ request }) => {
+        calls.list.push(new URL(request.url));
+        return HttpResponse.json({ items: [item(1)], total: 60, page: 1, pageSize: 25 });
+      }),
+    );
+    await renderApp('/feedback');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Given' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Received' }));
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+  });
+
+  it('never shows the cards of one box under another while loading, but keeps a page until the next', async () => {
+    as('employee');
+    serve([]);
+    const second = holdRequest();
+    const given = holdRequest();
+    server.use(
+      http.get(`${API}/feedback`, async ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        if (query.get('box') === 'given') {
+          await given.held;
+          return HttpResponse.json({
+            items: [item(3, { from: ME, to: DAN })],
+            total: 1,
+            page: 1,
+            pageSize: 25,
+          });
+        }
+        if (query.get('page') === '2') await second.held;
+        const items = [item(Number(query.get('page')))];
+        return HttpResponse.json({ items, total: 60, page: 1, pageSize: 25 });
+      }),
+    );
+    await renderApp('/feedback');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Words 1')).toBeInTheDocument(); // stays until page 2 is there
+    second.release();
+    expect(await screen.findByText('Words 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Given' }));
+    expect(screen.queryByText('Words 2')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    given.release();
+    const list = await screen.findByRole('list', { name: 'Given' });
+    expect(within(list).getByText('DD')).toBeInTheDocument();
+  });
+
   it('lets a manager and HR read what was shared with a person’s manager, and employees not', async () => {
     as('manager');
     const calls = serve([item(1)]);
@@ -213,13 +297,16 @@ describe('giving feedback', () => {
       within(within(form).getByLabelText('To'))
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['—', 'Dan Dev', 'Eve Eng']);
+    ).toEqual(['Choose a colleague', 'Dan Dev', 'Eve Eng']);
     await user.selectOptions(within(form).getByLabelText('To'), EVE.id);
-    await user.selectOptions(within(form).getByLabelText('Kind'), 'constructive');
-    await user.selectOptions(
-      within(form).getByLabelText('Who may read it'),
-      'recipient_and_manager',
+    expect(within(form).getByRole('radio', { name: /Praise/ })).toBeChecked();
+    expect(within(form).getByRole('radio', { name: 'Only the recipient' })).toBeChecked();
+    await user.click(within(form).getByRole('radio', { name: /Constructive/ }));
+    expect(within(form).getByLabelText('Your feedback')).toHaveAttribute(
+      'placeholder',
+      'What happened, and what would help next time?',
     );
+    await user.click(within(form).getByRole('radio', { name: 'Recipient, their manager and HR' }));
     await user.type(within(form).getByLabelText('Your feedback'), ' Please plan earlier ');
     await user.click(within(form).getByRole('button', { name: 'Send' }));
     await waitFor(() =>
@@ -233,7 +320,7 @@ describe('giving feedback', () => {
       ]),
     );
     expect(await screen.findByText('Feedback sent.')).toBeInTheDocument();
-    expect(screen.queryByRole('form', { name: 'Give feedback' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('is private praise unless chosen otherwise', async () => {
@@ -258,6 +345,41 @@ describe('giving feedback', () => {
     );
   });
 
+  it('cannot be closed while it is being sent', async () => {
+    as('employee');
+    const calls = serve([]);
+    const request = holdRequest();
+    server.use(
+      http.post(`${API}/feedback`, async ({ request: r }) => {
+        calls.post.push(await r.json());
+        await request.held;
+        return HttpResponse.json(item(9), { status: 201 });
+      }),
+    );
+    await renderApp('/feedback');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Give feedback' }));
+    const form = screen.getByRole('form', { name: 'Give feedback' });
+    await user.selectOptions(await within(form).findByLabelText('To'), EVE.id);
+    await user.type(within(form).getByLabelText('Your feedback'), 'Thanks');
+    await user.click(within(form).getByRole('button', { name: 'Send' }));
+    await expectDialogLocked(user);
+    request.release();
+    expect(await screen.findByText('Feedback sent.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.post).toHaveLength(1);
+  });
+
+  it('keeps each hidden radio inside its tile, so the dialog scrolls to the focused choice', async () => {
+    as('employee');
+    serve([]);
+    await renderApp('/feedback');
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Give feedback' }));
+    const radios = within(screen.getByRole('dialog')).getAllByRole('radio');
+    expect(radios).toHaveLength(4);
+    for (const radio of radios) expect(radio.closest('label')).toHaveClass('relative');
+  });
+
   it('does not send an incomplete form', async () => {
     as('employee');
     const calls = serve([]);
@@ -268,8 +390,13 @@ describe('giving feedback', () => {
     await user.click(within(form).getByRole('button', { name: 'Send' }));
     expect(await within(form).findAllByText('This field is required.')).toHaveLength(2);
     expect(calls.post).toEqual([]);
-    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('form', { name: 'Give feedback' })).not.toBeInTheDocument();
+    await user.type(within(form).getByLabelText('Your feedback'), 'Half a thought');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.post).toEqual([]);
+    // a new one starts empty
+    await user.click(screen.getByRole('button', { name: 'Give feedback' }));
+    expect(screen.getByLabelText('Your feedback')).toHaveValue('');
   });
 
   it('says exactly what the server refused', async () => {
@@ -335,9 +462,63 @@ describe('reporting and moderating', () => {
     await renderApp('/feedback?box=given');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    const question = screen.getByRole('dialog', { name: 'Remove this feedback?' });
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(calls.del).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
     await user.click(screen.getByRole('button', { name: 'Yes, remove it' }));
     await waitFor(() => expect(calls.del).toEqual([uuid(501)]));
+    expect(await screen.findByText('Feedback removed.')).toBeInTheDocument();
+  });
+
+  it('keeps the question open and says why when removing fails', async () => {
+    as('employee');
+    serve([item(1, { from: ME, to: DAN, canReport: false, canRemove: true })]);
+    server.use(http.delete(`${API}/feedback/:id`, () => errorResponse('NOT_FOUND', 404)));
+    await renderApp('/feedback?box=given');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    const question = screen.getByRole('dialog', { name: 'Remove this feedback?' });
+    await user.click(within(question).getByRole('button', { name: 'Yes, remove it' }));
+    expect(await within(question).findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Feedback removed.')).not.toBeInTheDocument();
+  });
+
+  it('cannot be cancelled once the removal is on its way, and says how it ended', async () => {
+    as('employee');
+    serve([item(1, { from: ME, to: DAN, canReport: false, canRemove: true })]);
+    const request = holdRequest();
+    server.use(
+      http.delete(`${API}/feedback/:id`, async () => {
+        await request.held;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderApp('/feedback?box=given');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, remove it' }));
+    await expectDialogLocked(user, 'Cancel');
+    request.release();
+    expect(await screen.findByText('Feedback removed.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('can be closed again after removing failed', async () => {
+    as('employee');
+    serve([item(1, { from: ME, to: DAN, canReport: false, canRemove: true })]);
+    server.use(http.delete(`${API}/feedback/:id`, () => errorResponse('NOT_FOUND', 404)));
+    await renderApp('/feedback?box=given');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, remove it' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // the question starts afresh
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('lets a moderator keep or remove a reported item', async () => {

@@ -19,7 +19,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ME = uuid(50);
@@ -1265,6 +1265,34 @@ describe('changing and deleting events', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
     await waitFor(() => expect(deleted).toHaveLength(1));
+  });
+
+  it('keeps the dialog open while an event is being saved or deleted', async () => {
+    serve({ events: [event(1, { title: 'Dentist', ...day })] });
+    const saving = holdRequest();
+    const deleting = holdRequest();
+    server.use(
+      http.patch(`${API}/calendar/events/${uuid(101)}`, async () => {
+        await saving.held;
+        return HttpResponse.json(event(1));
+      }),
+      http.delete(`${API}/calendar/events/${uuid(101)}`, async () => {
+        await deleting.held;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderApp(AGENDA);
+    const user = userEvent.setup();
+    const dialog = await openCard(user);
+    await user.click(dialog.getByRole('button', { name: 'Edit' }));
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await expectDialogLocked(user, 'Cancel');
+    saving.release();
+    await user.click(await dialog.findByRole('button', { name: 'Delete' }));
+    await user.click(dialog.getByRole('button', { name: 'Yes, delete' }));
+    await expectDialogLocked(user, 'Keep it');
+    deleting.release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('shows the error when deleting fails', async () => {

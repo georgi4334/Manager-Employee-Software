@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { useMessages } from '@/features/auth/messages';
 import { isApiError } from '@/shared/api/api-error';
-import { formatDay } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -25,6 +24,7 @@ import {
   type WhenFormValues,
 } from './forms';
 import { useMeeting, useUpdateMeeting } from './hooks';
+import { MeetingSummary } from './MeetingCard';
 import { useMeetingErrors } from './use-meeting-errors';
 import { BackLink } from '@/shared/ui/back-link';
 
@@ -140,8 +140,7 @@ function WhenForm({ meeting, onDone }: { meeting: OneOnOneDetail; onDone: () => 
 
 export function MeetingDetailPage() {
   const { id = '' } = useParams();
-  const { t, i18n } = useTranslation('meetings');
-  const language = i18n.resolvedLanguage ?? 'en';
+  const { t } = useTranslation('meetings');
   const errors = useMeetingErrors();
   const query = useMeeting(id);
   const update = useUpdateMeeting(id);
@@ -175,11 +174,14 @@ export function MeetingDetailPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <BackLink to="/one-on-ones">{t('back')}</BackLink>
       <Card className="space-y-3">
-        <h1 className="break-words text-2xl font-semibold">{t('card.with', { name: person })}</h1>
-        <p className="text-sm text-muted-foreground">
-          {formatDay(meeting.date, language)} · {meeting.time} ·{' '}
-          {t('card.minutes', { count: meeting.durationMinutes })} · {t(`status.${meeting.status}`)}
-        </p>
+        <MeetingSummary
+          meeting={meeting}
+          title={
+            <h1 className="break-words text-2xl font-semibold leading-tight">
+              {t('card.with', { name: person })}
+            </h1>
+          }
+        />
         {meeting.status === 'cancelled' && <Alert tone="info">{t('rule.cancelled')}</Alert>}
         {moving && meeting.canEdit ? (
           <WhenForm meeting={meeting} onDone={() => setMoving(false)} />

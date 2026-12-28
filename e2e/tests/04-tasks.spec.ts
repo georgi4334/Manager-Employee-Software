@@ -8,7 +8,7 @@ test('an administrator gives a task to a staffed employee', async ({ page }) => 
   await page.getByRole('button', { name: 'New task' }).click();
   const form = page.getByRole('form', { name: 'New task' });
 
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: 'Create task' }).click();
   await expect(form.getByText('This field is required.').first()).toBeVisible();
 
   await form.getByLabel('Project').selectOption({ label: 'WEB-1 · Website relaunch' });
@@ -18,10 +18,11 @@ test('an administrator gives a task to a staffed employee', async ({ page }) => 
   await expect(assignee.getByRole('option', { name: 'Eva Employee' })).toBeAttached();
   await expect(assignee.getByRole('option', { name: /Admin/ })).toHaveCount(0);
   await assignee.selectOption({ label: 'Eva Employee' });
+  await form.getByRole('button', { name: 'Estimate' }).click();
   await form.getByLabel('Estimate (hours)').fill('3.5');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: 'Create task' }).click();
 
-  const list = page.getByRole('list', { name: 'Tasks' });
+  const list = page.getByRole('list', { name: 'Tasks', exact: true });
   await expect(list.getByText('Design the login')).toBeVisible();
   await expect(list.getByText('WEB-1-1')).toBeVisible();
   await expect(list.getByText('Eva Employee')).toBeVisible();
@@ -36,7 +37,7 @@ test('the employee sees her task, is told, moves it and cannot change more', asy
   await page.goto('/tasks');
   await expect(page.getByRole('button', { name: 'New task' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Assigned to me' }).check();
-  const list = page.getByRole('list', { name: 'Tasks' });
+  const list = page.getByRole('list', { name: 'Tasks', exact: true });
   await expect(list.getByText('Design the login')).toBeVisible();
   await expect(list.getByRole('button', { name: 'Edit' })).toHaveCount(0);
   await expect(list.getByRole('button', { name: 'Delete' })).toHaveCount(0);
@@ -66,7 +67,8 @@ test.describe('with a mouse on a wide screen', () => {
     await page.goto('/tasks?view=board');
     const card = page.getByRole('listitem').filter({ hasText: 'Design the login' });
     const review = page.getByRole('region', { name: /In review/ });
-    await card.dragTo(review);
+    // by its title: in the middle of the card is the status list, which opens instead
+    await card.getByText('Design the login').dragTo(review);
     await expect(review.getByText('Design the login')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'In review (1)' })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'moved to In review' })).toBeAttached();
