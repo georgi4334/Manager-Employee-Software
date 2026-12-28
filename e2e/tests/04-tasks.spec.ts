@@ -67,7 +67,8 @@ test.describe('with a mouse on a wide screen', () => {
     await page.goto('/tasks?view=board');
     const card = page.getByRole('listitem').filter({ hasText: 'Design the login' });
     const review = page.getByRole('region', { name: /In review/ });
-    await card.dragTo(review);
+    // by its title: in the middle of the card is the status list, which opens instead
+    await card.getByText('Design the login').dragTo(review);
     await expect(review.getByText('Design the login')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'In review (1)' })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'moved to In review' })).toBeAttached();
