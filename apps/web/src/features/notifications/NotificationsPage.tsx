@@ -26,7 +26,7 @@ export function NotificationsPage() {
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   // While the other filter is loading, the bell's count keeps the number in place.
-  const unread = query.data?.pages[0]?.unreadCount ?? counted.data ?? 0;
+  const unread = query.data?.pages[0]?.unreadCount ?? counted ?? 0;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -44,12 +44,14 @@ export function NotificationsPage() {
 
       <NotificationFilterTabs value={filter} unread={unread} onChange={setFilter} />
 
-      {query.isError ? (
+      {/* A failed "Show older" or refresh is said above the rows that are there; they stay. */}
+      {query.isError && (
         <Card className="space-y-3 text-center">
           <Alert tone="danger">{messages.apiError(query.error)}</Alert>
           <Button onClick={() => void query.refetch()}>{t('common:retry')}</Button>
         </Card>
-      ) : (
+      )}
+      {(!query.isError || items.length > 0) && (
         <Card className="p-2 md:p-3">
           {query.isPending && <NotificationListSkeleton rows={6} />}
           {query.isSuccess && items.length === 0 && <NotificationEmpty filter={filter} />}

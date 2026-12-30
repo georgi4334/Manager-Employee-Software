@@ -75,7 +75,7 @@ function serve(
 
 /** A server that remembers what is read, so the list and the count answer to every switch. */
 function serveInbox(items: NotificationItem[]) {
-  const state = { items, requests: [] as string[] };
+  const state = { items, requests: [] as string[], gate: Promise.resolve() };
   const set = (id: unknown, readAt: string | null) => {
     state.items = state.items.map((i) => (i.id === id ? { ...i, readAt } : i));
     return new HttpResponse(null, { status: 204 });
@@ -92,16 +92,25 @@ function serveInbox(items: NotificationItem[]) {
         list(only ? unread() : state.items, { unreadCount: unread().length }),
       );
     }),
-    http.post(`${API}/notifications/:id/read`, ({ params }) => {
+    http.post(`${API}/notifications/:id/read`, async ({ params }) => {
       state.requests.push(`read:${String(params.id)}`);
+      await state.gate;
       return set(params.id, '2026-10-21T10:00:00.000Z');
     }),
-    http.post(`${API}/notifications/:id/unread`, ({ params }) => {
+    http.post(`${API}/notifications/:id/unread`, async ({ params }) => {
       state.requests.push(`unread:${String(params.id)}`);
+      await state.gate;
       return set(params.id, null);
     }),
   );
   return state;
+}
+
+/** Holds the answers to switches back until released, as a slow connection would. */
+function holdNext(inbox: ReturnType<typeof serveInbox>) {
+  let release = () => {};
+  inbox.gate = new Promise<void>((resolve) => (release = resolve));
+  return { release: () => release() };
 }
 
 describe('notification bell', () => {
@@ -367,6 +376,81 @@ describe('read and unread', () => {
     expect(await main.findAllByRole('listitem')).toHaveLength(3);
   });
 
+  it('several dots in a row all count, shown at once and sent one after the other', async () => {
+    const inbox = serveInbox([item(3), item(2), item(1)]);
+    const held = holdNext(inbox);
+    await renderApp('/notifications');
+    const main = within(screen.getByRole('main'));
+    const user = userEvent.setup();
+    for (const dot of await main.findAllByRole('button', { name: 'Mark as read' }))
+      await user.click(dot);
+    // the first answer is still on its way: every row already shows its new state
+    expect(main.queryByRole('button', { name: 'Mark as read' })).not.toBeInTheDocument();
+    expect(inbox.requests.filter((r) => r.startsWith('read'))).toHaveLength(1);
+    held.release();
+    await waitFor(() =>
+      expect(inbox.requests.filter((r) => r.startsWith('read'))).toEqual([
+        `read:${uuid(3)}`,
+        `read:${uuid(2)}`,
+        `read:${uuid(1)}`,
+      ]),
+    );
+    await screen.findByRole('button', { name: 'Notifications, 0 unread' });
+    expect(main.queryByRole('button', { name: 'Mark as read' })).not.toBeInTheDocument();
+  });
+
+  it('switching one there and back quickly ends as it was', async () => {
+    const inbox = serveInbox([item(1)]);
+    const held = holdNext(inbox);
+    await renderApp('/notifications');
+    const main = within(screen.getByRole('main'));
+    const user = userEvent.setup();
+    await user.click(await main.findByRole('button', { name: 'Mark as read' }));
+    await user.click(main.getByRole('button', { name: 'Mark as unread' }));
+    expect(main.getByRole('button', { name: 'Mark as read' })).toBeInTheDocument();
+    held.release();
+    await waitFor(() => expect(inbox.requests).toContain(`unread:${uuid(1)}`));
+    await waitFor(() => expect(inbox.items[0]?.readAt).toBeNull());
+    expect(await main.findByRole('button', { name: 'Mark as read' })).toBeInTheDocument();
+  });
+
+  it('several marked unread in a row are not news either', async () => {
+    const inbox = serveInbox([item(2, { readAt: READ }), item(1, { readAt: READ })]);
+    const held = holdNext(inbox);
+    await renderApp('/');
+    const user = userEvent.setup();
+    const bell = await screen.findByRole('button', { name: 'Notifications, 0 unread' });
+    await user.click(bell);
+    const panel = within(await screen.findByRole('dialog', { name: 'Notifications' }));
+    for (const dot of await panel.findAllByRole('button', { name: 'Mark as unread' }))
+      await user.click(dot);
+    held.release();
+    await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 2 unread'));
+    expect(screen.queryByText('You have a new notification')).not.toBeInTheDocument();
+    expect(bell.querySelector('.motion-bell-ring')).toBeNull();
+  });
+
+  it('says so when one of several switches is refused, and keeps the others', async () => {
+    const inbox = serveInbox([item(2), item(1)]);
+    const held = holdNext(inbox);
+    server.use(
+      http.post(`${API}/notifications/${uuid(2)}/read`, async () => {
+        await inbox.gate;
+        return errorResponse('SERVICE_UNAVAILABLE', 503);
+      }),
+    );
+    await renderApp('/notifications');
+    const main = within(screen.getByRole('main'));
+    const user = userEvent.setup();
+    for (const dot of await main.findAllByRole('button', { name: 'Mark as read' }))
+      await user.click(dot);
+    held.release();
+    await waitFor(() => expect(inbox.items[1]?.readAt).not.toBeNull());
+    expect(await main.findByRole('alert')).toHaveTextContent('temporarily unavailable');
+    expect(await main.findAllByRole('button', { name: 'Mark as read' })).toHaveLength(1);
+    expect(main.getAllByRole('button', { name: 'Mark as unread' })).toHaveLength(1);
+  });
+
   it('the failure of one filter does not hide the other', async () => {
     server.use(
       http.get(`${API}/notifications`, ({ request }) =>
@@ -550,6 +634,27 @@ describe('notifications page', () => {
     expect(within(screen.getByRole('main')).getByText('Employee')).toBeInTheDocument();
     expect(requests.filter((r) => r.path === 'list').map((r) => r.before)).toEqual([null, uuid(2)]);
     expect(screen.queryByRole('button', { name: 'Show older' })).not.toBeInTheDocument();
+  });
+
+  it('keeps what is loaded when "Show older" fails, and says so', async () => {
+    let up = false;
+    server.use(
+      http.get(`${API}/notifications`, ({ request }) => {
+        if (!new URL(request.url).searchParams.has('before'))
+          return HttpResponse.json(list([item(3), item(2)], { nextCursor: uuid(2) }));
+        return up ? HttpResponse.json(list([item(1)])) : errorResponse('SERVICE_UNAVAILABLE', 503);
+      }),
+    );
+    await renderApp('/notifications');
+    const main = within(screen.getByRole('main'));
+    const user = userEvent.setup();
+    await user.click(await main.findByRole('button', { name: 'Show older' }));
+    expect(await main.findByRole('alert')).toHaveTextContent('temporarily unavailable');
+    expect(main.getAllByRole('listitem')).toHaveLength(2);
+    up = true;
+    await user.click(main.getByRole('button', { name: 'Show older' }));
+    await waitFor(() => expect(main.getAllByRole('listitem')).toHaveLength(3));
+    expect(main.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows a generic text for a notification type this version does not know', async () => {

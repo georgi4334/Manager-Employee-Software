@@ -1,5 +1,11 @@
 import type { NotificationItem } from '@intime/contracts';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { safeRedirectPath } from '@/features/auth/redirect';
@@ -20,10 +26,14 @@ import { useOwnUnreadStore } from './own-unread.store';
 /** The bell checks once a minute, only while the tab is visible, and again when the user returns to it. */
 export const UNREAD_POLL_MS = 60_000;
 
-export function useUnreadCount() {
+function useCount() {
   return useQuery({
     queryKey: notificationKeys.unreadCount,
-    queryFn: fetchUnreadCount,
+    // With how many of them this person marked unread by then: both must be of the same moment (see useArrivals).
+    queryFn: async () => {
+      const unread = await fetchUnreadCount();
+      return { unread, own: useOwnUnreadStore.getState().marked };
+    },
     refetchInterval: UNREAD_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -33,21 +43,22 @@ export function useUnreadCount() {
   });
 }
 
+export const useUnreadCount = () => useCount().data?.unread;
+
 /**
  * The unread count and what is new since the page was opened: `id` grows with every arrival, `added` says how many
  * came. The first answer is not news, and neither is something the person marked unread themselves.
  */
 export function useArrivals() {
-  const { data: unread } = useUnreadCount();
-  const own = useOwnUnreadStore((state) => state.marked);
-  const [seen, setSeen] = useState<{ unread: number; own: number }>();
+  const { data: count } = useCount();
+  const [seen, setSeen] = useState(count);
   const [news, setNews] = useState({ id: 0, added: 0 });
-  if (unread !== undefined && unread !== seen?.unread) {
-    setSeen({ unread, own });
-    const added = seen ? unread - seen.unread - (own - seen.own) : 0;
+  if (count && count.unread !== seen?.unread) {
+    setSeen(count);
+    const added = seen ? count.unread - seen.unread - (count.own - seen.own) : 0;
     if (added > 0) setNews({ id: news.id + 1, added });
   }
-  return { unread: unread ?? 0, news };
+  return { unread: count?.unread ?? 0, news };
 }
 
 export function useNotifications(filter: NotificationFilter = 'all') {
@@ -65,21 +76,44 @@ function useRefreshNotifications() {
   return () => client.invalidateQueries({ queryKey: notificationKeys.all });
 }
 
+interface SetRead {
+  id: string;
+  read: boolean;
+}
+
 function useSetRead() {
   const refresh = useRefreshNotifications();
   const countOwn = useOwnUnreadStore((state) => state.add);
-  return useMutation({
-    mutationFn: ({ id, read }: { id: string; read: boolean }) =>
-      read ? markNotificationRead(id) : markNotificationUnread(id),
-    onMutate: ({ read }) => {
-      if (!read) countOwn(1);
+  const [error, setError] = useState<Error | null>(null);
+  const { mutate } = useMutation({
+    mutationKey: notificationKeys.setRead,
+    // In the order of the clicks, one after the other: "read" and "unread" of one row must not overtake each other.
+    scope: { id: notificationKeys.setRead.join('.') },
+    mutationFn: async ({ id, read }: SetRead) => {
+      if (read) return markNotificationRead(id);
+      // Counted when it is sent, not when it is clicked, so it meets the count that includes it.
+      countOwn(1);
+      try {
+        return await markNotificationUnread(id);
+      } catch (failure) {
+        countOwn(-1);
+        throw failure;
+      }
     },
-    onError: (_error, { read }) => {
-      if (!read) countOwn(-1);
-    },
+    onMutate: () => setError(null),
+    // Kept here: the mutation itself only remembers the last of several.
+    onError: setError,
     onSuccess: refresh,
   });
+  return { mutate, error };
 }
+
+/** Every switch on its way, oldest first, from wherever it was clicked. */
+const useSwitching = () =>
+  useMutationState({
+    filters: { mutationKey: notificationKeys.setRead, status: 'pending' },
+    select: (mutation) => mutation.state.variables as SetRead,
+  });
 
 function useMarkAllRead() {
   const refresh = useRefreshNotifications();
@@ -106,6 +140,7 @@ export function useUpdatePreference() {
 export function useNotificationActions() {
   const navigate = useNavigate();
   const setRead = useSetRead();
+  const switching = useSwitching();
   const markAll = useMarkAllRead();
   return {
     /** Marks it read and follows its link (same-site paths only). */
@@ -114,8 +149,9 @@ export function useNotificationActions() {
       void navigate(safeRedirectPath(notificationHref(item), '/notifications'));
     },
     setRead: (id: string, read: boolean) => setRead.mutate({ id, read }),
-    /** The one being switched right now and the state it is switched to. */
-    switching: setRead.isPending ? setRead.variables : undefined,
+    /** Read or not as the person sees it: a switch shows at once, not only after the server's answer. */
+    isRead: (item: NotificationItem) =>
+      switching.filter(({ id }) => id === item.id).at(-1)?.read ?? item.readAt !== null,
     markAllRead: () => markAll.mutate(),
     markingAll: markAll.isPending,
     error: setRead.error ?? markAll.error,

@@ -50,7 +50,6 @@ export function NotificationList({
   }, [items]);
 
   const setRead = (item: NotificationItem, read: boolean) => {
-    if (actions.switching) return;
     switched.current = { id: item.id, read, index: items.indexOf(item) };
     actions.setRead(item.id, read);
   };
@@ -73,10 +72,7 @@ export function NotificationList({
                 item={item}
                 group={group}
                 timeZone={zone}
-                // the new state shows at once, not only after the server's answer
-                read={
-                  actions.switching?.id === item.id ? actions.switching.read : item.readAt !== null
-                }
+                read={actions.isRead(item)}
                 onOpen={() => {
                   actions.open(item);
                   onOpened?.();
