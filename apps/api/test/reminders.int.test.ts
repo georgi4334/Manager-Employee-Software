@@ -291,6 +291,7 @@ describe.skipIf(!urls)('reminders over HTTP (real database)', () => {
         autoCheckouts: expect.any(Number),
         signIns: expect.any(Number),
         erased: 0,
+        backups: 0,
       });
       expect(await notesOf(p)).toHaveLength(1);
     });

@@ -30,6 +30,7 @@ import { OneOnOnesModule } from './modules/one-on-ones/one-on-ones.module.js';
 import { ChecklistsModule } from './modules/checklists/checklists.module.js';
 import { CompensationModule } from './modules/compensation/compensation.module.js';
 import { SchedulesModule } from './modules/schedules/schedules.module.js';
+import { BackupModule } from './modules/backup/backup.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { CapacityModule } from './modules/capacity/capacity.module.js';
@@ -135,6 +136,7 @@ const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
     SkillsModule,
     ReviewsModule,
     ChecklistsModule,
+    BackupModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

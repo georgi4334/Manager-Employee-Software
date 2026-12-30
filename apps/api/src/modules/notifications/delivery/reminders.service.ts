@@ -9,14 +9,14 @@ import { SweepRegistry, type SweepStep, type SweepWorkspace } from '../sweep.js'
 
 /**
  * One count per registered step and job, under its name (`autoCheckouts`, `attendance`, `timers`, `events`,
- * `checklists`, `signIns`, `erased`).
+ * `checklists`, `signIns`, `erased`, `backups`).
  */
 export type ReminderStats = Record<string, number>;
 
 /**
  * The hourly sweep (docs/adr/0017-integrations.md): for every workspace it runs the timed work the modules registered
  * (`SweepRegistry`), such as auto check-outs, the reminders about open records, timers, events and checklist steps and
- * the clean-up of ended sign-ins, then the registered jobs (the automatic erasure). The system connection only lists the
+ * the clean-up of ended sign-ins, then the registered jobs (the automatic erasure, the daily backup). The system connection only lists the
  * workspaces; everything else runs inside the tenant like any request.
  */
 @Injectable()

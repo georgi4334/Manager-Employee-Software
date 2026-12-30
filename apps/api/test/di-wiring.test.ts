@@ -129,7 +129,7 @@ describe('dependency injection matches the module map', () => {
     // Attendance closes auto check-outs before it reminds about open records (ADR 0009).
     const names = sweep.list().map((step) => step.name);
     expect(names.indexOf('autoCheckouts')).toBeLessThan(names.indexOf('attendance'));
-    expect(sweep.listJobs().map((job) => job.name)).toEqual(['erased']);
+    expect(sweep.listJobs().map((job) => job.name)).toEqual(['erased', 'backups']);
     expect([...app.get(EmployeeLifecycle).names()].sort()).toEqual([
       'checklists',
       'goals',

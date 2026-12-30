@@ -15,6 +15,8 @@ export const MODULES = {
     uses: ['notifications', 'roles'],
     exposes: ['auth.guard', 'invitation.service', 'session.service'],
   },
+  // The restore is for the command in src/cli.
+  backup: { uses: ['notifications'], exposes: ['backup-restore'] },
   calendar: { uses: ['audit', 'leave', 'notifications', 'schedules'], exposes: [] },
   capacity: { uses: ['leave', 'projects', 'schedules'], exposes: ['capacity.service'] },
   checklists: { uses: ['audit', 'notifications'], exposes: [] },

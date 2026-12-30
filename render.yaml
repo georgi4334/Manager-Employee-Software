@@ -44,8 +44,19 @@ services:
       # Optional: lets people store AI provider keys (docs/adr/0025-ai-assistant.md); openssl rand -base64 32.
       - key: AI_KEY_ENCRYPTION_KEY
         sync: false
-      # Error alerts (docs/adr/0048-backups-and-error-alerts.md):
+      # Error alerts and daily backups (docs/adr/0048-backups-and-error-alerts.md); the BACKUP_ ones all five or none:
       - key: SENTRY_DSN
+        sync: false
+      - key: BACKUP_S3_ENDPOINT
+        sync: false
+      - key: BACKUP_S3_BUCKET
+        sync: false
+      - key: BACKUP_S3_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_S3_SECRET_ACCESS_KEY
+        sync: false
+      # The public key only; the private one stays offline.
+      - key: BACKUP_AGE_RECIPIENT
         sync: false
       # Optional Google sign-in (all three or none):
       - key: GOOGLE_CLIENT_ID

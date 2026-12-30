@@ -54,6 +54,12 @@ export const TABLES = {
     reads: [],
     writes: ['app_user'],
   },
+  backup: {
+    // The daily backup reads every table, but by the catalog and not by name (ADR 0048).
+    owns: [],
+    reads: [],
+    writes: [],
+  },
   calendar: {
     owns: ['calendar_attendee', 'calendar_event', 'calendar_event_exception', 'calendar_reminder'],
     reads: ['employee', 'leave_request_day', 'team', 'team_member', 'tenant'],
