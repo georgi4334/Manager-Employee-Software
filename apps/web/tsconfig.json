@@ -8,5 +8,5 @@
     "resolveJsonModule": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "edge", "functions", "vite.config.ts"]
+  "include": ["src", "edge", "eslint", "functions", "vite.config.ts"]
 }

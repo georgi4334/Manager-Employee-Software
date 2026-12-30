@@ -11,8 +11,6 @@ import {
   type Language,
 } from './languages';
 
-export { LANGUAGES, LANGUAGE_NAMES, INTL_LOCALES, type Language } from './languages';
-
 function readStoredLanguage(): string | null {
   try {
     return window.localStorage.getItem(LANGUAGE_STORAGE_KEY);

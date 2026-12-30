@@ -1,10 +1,10 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { NAV_ORDER_STORAGE_KEY, reloadNavOrderState } from '@/shared/stores/nav-order.store';
-import { initTestI18n } from '@/tests/i18n';
-import { server, signedInHandlers, userWithPermissions, userWithRole } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { NAV_ORDER_STORAGE_KEY, reloadNavOrderState } from '@/app/navigation/nav-order.store';
+import { initTestI18n } from '@/testing/i18n';
+import { server, signedInHandlers, userWithPermissions, userWithRole } from '@/testing/server';
+import { renderApp } from '@/testing/utils';
 
 const menu = () => screen.getByRole('navigation', { name: 'Main navigation' });
 
@@ -29,7 +29,9 @@ describe('arranging the menu groups', () => {
       'Insights',
       'Administration',
     ]);
-    expect(within(menu()).queryByRole('button', { name: 'Move People up' })).toBeNull();
+    expect(
+      within(menu()).queryByRole('button', { name: 'Move People up' }),
+    ).not.toBeInTheDocument();
 
     const arrange = within(menu()).getByRole('button', { name: 'Arrange menu' });
     expect(arrange).toHaveAttribute('aria-expanded', 'false');
@@ -37,7 +39,7 @@ describe('arranging the menu groups', () => {
     // the arranging bar takes the focus, the trigger is replaced by move arrows
     expect(within(menu()).getByRole('group', { name: 'Arranging the menu' })).toBeInTheDocument();
     expect(within(menu()).getByRole('button', { name: 'Done' })).toHaveFocus();
-    expect(within(menu()).queryByRole('button', { name: 'Arrange menu' })).toBeNull();
+    expect(within(menu()).queryByRole('button', { name: 'Arrange menu' })).not.toBeInTheDocument();
     const reset = within(menu()).getByRole('button', { name: 'Reset to default' });
     expect(reset).toHaveAttribute('aria-disabled', 'true');
     // the ends cannot move further; Administration has no move buttons
@@ -49,7 +51,9 @@ describe('arranging the menu groups', () => {
       'aria-disabled',
       'true',
     );
-    expect(within(menu()).queryByRole('button', { name: /Move Administration/ })).toBeNull();
+    expect(
+      within(menu()).queryByRole('button', { name: /Move Administration/ }),
+    ).not.toBeInTheDocument();
 
     await user.click(within(menu()).getByRole('button', { name: 'Move People up' }));
     await user.click(within(menu()).getByRole('button', { name: 'Move People up' }));
@@ -96,9 +100,11 @@ describe('arranging the menu groups', () => {
     expect(screen.getByText('The menu is back in its default order')).toBeInTheDocument();
 
     await user.click(within(menu()).getByRole('button', { name: 'Done' }));
-    expect(within(menu()).queryByRole('button', { name: /^Move / })).toBeNull();
+    expect(within(menu()).queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
     expect(within(menu()).getByRole('button', { name: 'Arrange menu' })).toHaveFocus();
-    expect(within(menu()).queryByRole('group', { name: 'Arranging the menu' })).toBeNull();
+    expect(
+      within(menu()).queryByRole('group', { name: 'Arranging the menu' }),
+    ).not.toBeInTheDocument();
   });
 
   it('opens with the stored order and ignores a broken value', async () => {
@@ -147,9 +153,11 @@ describe('arranging the menu groups', () => {
     const user = userEvent.setup();
     await user.click(within(menu()).getByRole('button', { name: 'Arrange menu' }));
     await user.click(screen.getByRole('button', { name: 'Collapse menu' }));
-    expect(within(menu()).queryByRole('button', { name: /Move|Arrange|Reset/ })).toBeNull();
+    expect(
+      within(menu()).queryByRole('button', { name: /Move|Arrange|Reset/ }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Expand menu' }));
-    expect(within(menu()).queryByRole('button', { name: /^Move / })).toBeNull();
+    expect(within(menu()).queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
   });
 
   it('ends when the profile drawer collapses the menu, and leaves the focus in the drawer', async () => {
@@ -162,16 +170,16 @@ describe('arranging the menu groups', () => {
     const compact = drawer.getByRole('switch', { name: /Compact side menu/ });
     await user.click(compact);
     await user.click(compact);
-    expect(compact).toHaveAttribute('aria-checked', 'false');
+    expect(compact).not.toBeChecked();
     expect(compact).toHaveFocus();
-    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
-    expect(within(menu()).queryByRole('button', { name: /^Move / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(within(menu()).queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
   });
 
   it('is not offered with a single group', async () => {
     server.use(...signedInHandlers(userWithPermissions({ 'leave.request': 'own' })));
     await renderApp('/');
-    expect(within(menu()).queryByRole('button', { name: 'Arrange menu' })).toBeNull();
+    expect(within(menu()).queryByRole('button', { name: 'Arrange menu' })).not.toBeInTheDocument();
   });
 
   it.each([

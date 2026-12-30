@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resources } from '@/tests/i18n';
+import { resources } from '@/testing/i18n';
 import { LANGUAGES, NAMESPACES } from './languages';
 import { compareTranslations, type TranslationTree } from './validate';
 

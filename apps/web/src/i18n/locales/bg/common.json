@@ -5,7 +5,6 @@
   "mobileNavigation": "Мобилна навигация",
   "moreNavigation": "Още навигация",
   "language": "Език",
-  "comingSoon": "Този модул ще бъде наличен скоро.",
   "backToDashboard": "Обратно към таблото",
   "theme": {
     "label": "Тема: {{current}}. Превключване към {{next}}",
