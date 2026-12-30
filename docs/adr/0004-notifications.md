@@ -40,6 +40,9 @@ Polling every few seconds would stop the database from ever suspending and burn 
 - and a slow sweep (every 30 s) **only while the API has served a request in the last 10 minutes**.
   Nothing polls an idle system. If the API sleeps with retries pending, they are delivered at the next wake-up.
   (Time-based features such as reminders will need an external pinger later; noted for the deployment step.)
+- Runs never overlap. A nudge during a run makes it go round once more **at a later time** (update, 2026-12-30): the
+  round used to keep the time the run began, so an event published meanwhile was not due yet and waited for the next
+  sweep. A nudge that arrives while a run is ending starts a new one.
 
 ### 4. Data model (all tenant-scoped, RLS)
 
