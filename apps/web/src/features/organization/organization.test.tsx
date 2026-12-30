@@ -12,7 +12,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -202,15 +202,18 @@ describe('departments', () => {
     const list = await screen.findByRole('list', { name: 'Departments' });
     expect(within(list).getByText('Engineering')).toBeInTheDocument();
     expect(within(list).getByText('Head: Bob Lead')).toBeInTheDocument();
-    expect(within(list).getByText('2 employees · 1 team')).toBeInTheDocument();
-    expect(
-      within(list).getByText('Part of Engineering · 1 employee · 0 teams'),
-    ).toBeInTheDocument();
+    const [engineering, operations] = within(list).getAllByRole('listitem');
+    expect(engineering).toHaveTextContent('2 employees');
+    expect(engineering).toHaveTextContent('1 team');
+    expect(operations).toHaveTextContent('Part of Engineering');
+    expect(operations).toHaveTextContent('No head');
+    expect(operations).toHaveTextContent('1 employee');
+    expect(operations).toHaveTextContent('0 teams');
     expect(screen.queryByRole('button', { name: 'Add department' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).not.toBeInTheDocument();
   });
 
-  it('creates a department after validation', async () => {
+  it('creates a department in a dialog after validation', async () => {
     as('hr');
     serveOrg();
     const bodies: unknown[] = [];
@@ -223,6 +226,8 @@ describe('departments', () => {
     await renderApp('/organization?tab=departments');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add department' }));
+    expect(screen.getByRole('dialog', { name: 'New department' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('This field is required.')).toBeInTheDocument();
     expect(bodies).toEqual([]);
@@ -234,7 +239,53 @@ describe('departments', () => {
     await waitFor(() =>
       expect(bodies).toEqual([{ name: 'Sales', parentId: ENG, headEmployeeId: uuid(5) }]),
     );
-    await waitFor(() => expect(screen.queryByLabelText('Department head')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Sales created.')).toBeInTheDocument();
+  });
+
+  it('forgets what was typed when the dialog is cancelled', async () => {
+    as('hr');
+    serveOrg();
+    await renderApp('/organization?tab=departments');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add department' }));
+    await user.type(screen.getByLabelText('Name'), 'Sales');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Add department' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+  });
+
+  it('keeps the dialogs open while they send', async () => {
+    as('hr');
+    serveOrg();
+    const saving = holdRequest();
+    const deleting = holdRequest();
+    server.use(
+      http.patch(`${API}/org/departments/${ENG}`, async () => {
+        await saving.held;
+        return HttpResponse.json(DEPARTMENTS[0]);
+      }),
+      http.delete(`${API}/org/departments/${ENG}`, async () => {
+        await deleting.held;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderApp('/organization?tab=departments');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit Engineering' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await expectDialogLocked(user, 'Cancel');
+    saving.release();
+    expect(await screen.findByText('Engineering saved.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Delete Engineering' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await expectDialogLocked(user, 'Cancel');
+    deleting.release();
+    expect(await screen.findByText('Engineering deleted.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('edits with the current values filled in and shows API conflicts', async () => {
@@ -249,7 +300,8 @@ describe('departments', () => {
     );
     await renderApp('/organization?tab=departments');
     const user = userEvent.setup();
-    await user.click((await screen.findAllByRole('button', { name: 'Edit' }))[0]!);
+    await user.click(await screen.findByRole('button', { name: 'Edit Engineering' }));
+    expect(screen.getByRole('dialog', { name: 'Edit department' })).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('Engineering');
     expect(screen.getByLabelText('Department head')).toHaveValue(uuid(2));
     // a department cannot be its own parent: it is not offered
@@ -277,15 +329,35 @@ describe('departments', () => {
     );
     await renderApp('/organization?tab=departments');
     const user = userEvent.setup();
-    await user.click((await screen.findAllByRole('button', { name: 'Delete' }))[0]!);
-    const group = screen.getByRole('group', { name: 'Delete Engineering?' });
+    await user.click(await screen.findByRole('button', { name: 'Delete Engineering' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Engineering?' });
     expect(calls).toBe(0);
-    await user.click(within(group).getByRole('button', { name: 'Delete' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(
       await screen.findByText(/still has employees, sub-departments or teams/),
     ).toBeInTheDocument();
-    await user.click(within(group).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('group', { name: 'Delete Engineering?' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // asking again starts without the old refusal
+    await user.click(screen.getByRole('button', { name: 'Delete Engineering' }));
+    expect(
+      screen.queryByText(/still has employees, sub-departments or teams/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a retry when loading fails', async () => {
+    serveOrg();
+    let fail = true;
+    server.use(
+      http.get(`${API}/org/departments`, () =>
+        fail ? errorResponse('INTERNAL_ERROR', 500) : HttpResponse.json(DEPARTMENTS),
+      ),
+    );
+    await renderApp('/organization?tab=departments');
+    expect(await screen.findByText(/Something went wrong on our side/)).toBeInTheDocument();
+    fail = false;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('list', { name: 'Departments' })).toBeInTheDocument();
   });
 
   it('says so when there are none', async () => {
@@ -301,37 +373,108 @@ describe('teams', () => {
     await renderApp('/organization?tab=teams');
     const list = await screen.findByRole('list', { name: 'Teams' });
     expect(within(list).getByText('Backend')).toBeInTheDocument();
-    expect(within(list).getByText('Engineering · Lead: Cy Dev')).toBeInTheDocument();
+    expect(within(list).getByText('Engineering')).toBeInTheDocument();
+    expect(within(list).getByText('Lead: Cy Dev')).toBeInTheDocument();
     expect(within(list).getByRole('link', { name: 'Di Intern' })).toHaveAttribute(
       'href',
       `/employees/${uuid(4)}`,
     );
     expect(screen.queryByRole('button', { name: 'Add team' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^(Remove|Edit|Delete|Add members)/ }),
+    ).not.toBeInTheDocument();
   });
 
-  it('adds and removes members by sending the whole new list', async () => {
+  it('removes a member by sending the list without them', async () => {
     as('hr');
     serveOrg();
-    const bodies: { employeeIds: string[] }[] = [];
+    const bodies: unknown[] = [];
     server.use(
       http.put(`${API}/org/teams/${uuid(201)}/members`, async ({ request }) => {
-        bodies.push((await request.json()) as { employeeIds: string[] });
+        bodies.push(await request.json());
         return HttpResponse.json(TEAMS[0]);
       }),
     );
     await renderApp('/organization?tab=teams');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Remove Di Intern' }));
-    await waitFor(() => expect(bodies[0]).toEqual({ employeeIds: [uuid(3)] }));
+    await waitFor(() => expect(bodies).toEqual([{ employeeIds: [uuid(3)] }]));
+  });
 
-    const select = screen.getByLabelText('Add member');
+  it('adds several people at once from the plus next to the members', async () => {
+    as('hr');
+    serveOrg();
+    const sending = holdRequest();
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(`${API}/org/teams/${uuid(201)}/members`, async ({ request }) => {
+        bodies.push(await request.json());
+        await sending.held;
+        return HttpResponse.json(TEAMS[0]);
+      }),
+    );
+    await renderApp('/organization?tab=teams');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add members to Backend' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Add members' }));
     // people already in the team are not offered again
-    expect(within(select).queryByRole('option', { name: 'Cy Dev' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
-    await user.selectOptions(select, 'Eli Ops');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(bodies[1]).toEqual({ employeeIds: [uuid(3), uuid(4), uuid(5)] }));
+    expect(dialog.queryByRole('checkbox', { name: /Cy Dev/ })).not.toBeInTheDocument();
+    expect(dialog.getAllByRole('checkbox')).toHaveLength(4);
+    expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled();
+
+    const search = dialog.getByRole('searchbox', { name: 'Search by name' });
+    await user.type(search, 'nobody{Enter}');
+    expect(dialog.getByText('Nobody with this name.')).toBeInTheDocument();
+    expect(bodies).toEqual([]); // Enter without a choice sends nothing
+    await user.clear(search);
+    await user.type(search, 'eli');
+    await user.click(dialog.getByRole('checkbox', { name: 'Eli Ops' }));
+    await user.clear(search);
+    await user.click(dialog.getByRole('checkbox', { name: 'Zed Orphan' }));
+    await user.click(dialog.getByRole('checkbox', { name: 'Bob Lead' }));
+    await user.click(dialog.getByRole('checkbox', { name: 'Bob Lead' })); // changed their mind
+    expect(dialog.getByRole('checkbox', { name: 'Eli Ops' })).toBeChecked();
+    await user.click(dialog.getByRole('button', { name: 'Add 2 people' }));
+    await expectDialogLocked(user, 'Cancel');
+    sending.release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bodies).toEqual([{ employeeIds: [uuid(3), uuid(4), uuid(5), uuid(6)] }]);
+  });
+
+  it('keeps the choice when adding members is refused', async () => {
+    as('hr');
+    serveOrg();
+    server.use(
+      http.put(`${API}/org/teams/${uuid(201)}/members`, () =>
+        errorResponse('VALIDATION_FAILED', 400),
+      ),
+    );
+    await renderApp('/organization?tab=teams');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add members to Backend' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Eli Ops' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 person' }));
+    expect(
+      await screen.findByText('Some of the information you entered is not valid.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Eli Ops' })).toBeChecked();
+  });
+
+  it('offers the plus for an empty team, and says when everyone is already in', async () => {
+    as('hr');
+    serveOrg({
+      teams: [
+        { ...TEAMS[0]!, lead: null, members: [] },
+        { ...TEAMS[0]!, id: uuid(202), name: 'All', members: NODES.map((_, i) => person(i + 1)) },
+      ],
+    });
+    await renderApp('/organization?tab=teams');
+    const user = userEvent.setup();
+    expect(await screen.findByText('No members yet.')).toBeInTheDocument();
+    expect(screen.getByText('No lead')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add members to Backend' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add members to All' }));
+    expect(screen.getByText('Everyone is already in this team.')).toBeInTheDocument();
   });
 
   it('creates a team in a department', async () => {
@@ -347,6 +490,7 @@ describe('teams', () => {
     await renderApp('/organization?tab=teams');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add team' }));
+    expect(screen.getByRole('dialog', { name: 'New team' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('This field is required.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Name'), 'Frontend');
@@ -355,6 +499,33 @@ describe('teams', () => {
     await waitFor(() =>
       expect(bodies).toEqual([{ name: 'Frontend', departmentId: OPS, leadEmployeeId: null }]),
     );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Frontend created.')).toBeInTheDocument();
+  });
+
+  it('edits a team in a dialog with the current values filled in', async () => {
+    as('hr');
+    serveOrg();
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch(`${API}/org/teams/${uuid(201)}`, async ({ request }) => {
+        bodies.push(await request.json());
+        return bodies.length === 1
+          ? errorResponse('CONFLICT', 409, { params: { field: 'name' } })
+          : HttpResponse.json(TEAMS[0]);
+      }),
+    );
+    await renderApp('/organization?tab=teams');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit Backend' }));
+    expect(screen.getByRole('dialog', { name: 'Edit team' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Backend');
+    expect(screen.getByLabelText('Team lead')).toHaveValue(uuid(3));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('This name is already in use.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Backend saved.')).toBeInTheDocument();
+    expect(bodies[1]).toEqual({ name: 'Backend', departmentId: ENG, leadEmployeeId: uuid(3) });
   });
 
   it('deletes after confirmation', async () => {
@@ -369,14 +540,15 @@ describe('teams', () => {
     );
     await renderApp('/organization?tab=teams');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete Backend' }));
     expect(deleted).toBe(false);
     await user.click(
-      within(screen.getByRole('group', { name: 'Delete Backend?' })).getByRole('button', {
+      within(screen.getByRole('dialog', { name: 'Delete Backend?' })).getByRole('button', {
         name: 'Delete',
       }),
     );
     await waitFor(() => expect(deleted).toBe(true));
+    expect(await screen.findByText('Backend deleted.')).toBeInTheDocument();
   });
 
   it('shows an error when the member list is refused', async () => {

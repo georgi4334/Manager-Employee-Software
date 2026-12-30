@@ -91,6 +91,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - All org writes take `OrganizationService.lock` (per-workspace advisory lock) and refuse cycles with `ORG_CYCLE`; DB triggers re-check. Deactivating an employee calls `onEmployeeDeactivated` (reports move up, head/lead/teams cleared) in the same transaction.
 - `org.view`/`org.manage` are workspace-wide (scope `all`) only. Teams group people; they grant no access.
 - Web chart (`features/organization/ChartTab.tsx`): an org chart of cards (initials, department badge, More/Less with direct reports, branch size and department, View profile) with a +/− per branch and Expand/Collapse all; on `md+` reports sit side by side under their manager with connector lines and the chart scrolls inside its frame (95% of the content width from `xl`, the other tabs stay `max-w-4xl`), on phones the cards stack indented. The first two levels start open.
+- Departments and Teams (web): cards whose Edit, Delete and Add open dialogs owned by the tab (`useItemDialog`, `DepartmentForm` / `TeamForm`, `DeleteDialog`, `card-parts.tsx`). Delete on a card is orange (`primary`), the confirming one red. Members are pills; the plus after the last one opens `AddMembersForm` (search, tick several, one `PUT` with the whole list).
 
 ## Leave (docs/adr/0008-leave.md)
 

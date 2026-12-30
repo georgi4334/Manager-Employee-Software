@@ -1,5 +1,6 @@
 {
   "title": "Organisation",
+  "dismiss": "Meldung schließen",
   "tabs": {
     "label": "Ansichten der Organisation",
     "chart": "Organigramm",
@@ -30,6 +31,11 @@
   },
   "departments": {
     "add": "Abteilung hinzufügen",
+    "newTitle": "Neue Abteilung",
+    "editTitle": "Abteilung bearbeiten",
+    "created": "{{name}} wurde erstellt.",
+    "saved": "{{name}} wurde gespeichert.",
+    "deleted": "{{name}} wurde gelöscht.",
     "empty": "Noch keine Abteilungen.",
     "head": "Leitung: {{name}}",
     "counts_one": "{{count}} Mitarbeiter:in",
@@ -41,15 +47,27 @@
   },
   "teams": {
     "add": "Team hinzufügen",
+    "newTitle": "Neues Team",
+    "editTitle": "Team bearbeiten",
+    "created": "{{name}} wurde erstellt.",
+    "saved": "{{name}} wurde gespeichert.",
+    "deleted": "{{name}} wurde gelöscht.",
     "empty": "Noch keine Teams.",
     "lead": "Leitung: {{name}}",
     "members": "Mitglieder",
     "noMembers": "Noch keine Mitglieder.",
     "list": "Teams",
-    "addMember": "Mitglied hinzufügen",
     "addMemberAction": "Hinzufügen",
     "removeMember": "{{name}} entfernen",
-    "chooseMember": "Mitarbeiter:in auswählen"
+    "membersOf": "Mitglieder von {{name}}",
+    "addMembers": "Mitglieder hinzufügen",
+    "addMembersTo": "Mitglieder zu {{name}} hinzufügen",
+    "searchPeople": "Nach Namen suchen",
+    "people": "Personen",
+    "addSelected_one": "{{count}} Person hinzufügen",
+    "addSelected_other": "{{count}} Personen hinzufügen",
+    "noMatch": "Niemand mit diesem Namen.",
+    "everyone": "Alle sind bereits in diesem Team."
   },
   "fields": {
     "name": "Name",

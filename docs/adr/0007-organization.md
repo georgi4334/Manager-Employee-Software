@@ -98,3 +98,11 @@ the direct reports sit side by side below their manager with connecting lines an
 its own frame when it is wide; on phones the same cards are stacked and indented, so the page itself never scrolls
 sideways. From `xl` the chart takes 95% of the room beside the menu, so less of it has to be scrolled; the title, the
 tabs, Departments and Teams keep the narrower page width. The data is unchanged (`GET /org/chart`, `buildChartTree`).
+
+## Addendum: Departments and Teams in dialogs
+
+Both tabs show cards in the look of the app (icon tile, who leads, details under a thin line) and own their dialogs: one
+form dialog for adding and editing, and a question before deleting; a toast names what was changed. The Delete button on
+a card is orange (it only opens the question), the one that deletes, inside the question, is red. Team members are pills
+with initials, a link to the profile and a cross; the plus after the last pill opens "Add members", where several people
+are ticked and sent as one new member list (`PUT /org/teams/:id/members`, unchanged).

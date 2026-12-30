@@ -1,231 +1,170 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import type { ChartNode, Department } from '@intime/contracts';
+import type { Department } from '@intime/contracts';
+import { Building2, CornerLeftUp, Network, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useMessages } from '@/features/auth/messages';
 import { usePermission } from '@/features/auth/permissions';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
-import { Card, CardTitle } from '@/shared/ui/card';
-import { Field } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
-import { Select } from '@/shared/ui/select';
-import { departmentFormSchema, toDepartmentRequest, type DepartmentFormValues } from './forms';
-import {
-  useChart,
-  useCreateDepartment,
-  useDeleteDepartment,
-  useDepartments,
-  useUpdateDepartment,
-} from './hooks';
-import { PersonSelect, usePersonName } from './PersonSelect';
+import { Card } from '@/shared/ui/card';
+import { Modal } from '@/shared/ui/modal';
+import { Skeleton, SkeletonGroup } from '@/shared/ui/skeleton';
+import { Tile } from '@/shared/ui/tiles';
+import { BottomToast } from '@/shared/ui/toast';
+import { CardActions, LeaderLine } from './card-parts';
+import { DeleteDialog } from './DeleteDialog';
+import { DepartmentForm } from './DepartmentForm';
+import { useChart, useDeleteDepartment, useDepartments } from './hooks';
+import { usePersonName } from './PersonSelect';
+import { useItemDialog } from './use-item-dialog';
 import { useOrgErrors } from './use-org-errors';
 
+const GRID = 'grid gap-4 md:grid-cols-2';
+
 export function DepartmentsTab() {
-  const { t } = useTranslation('organization');
+  const { t } = useTranslation(['organization', 'common']);
   const errors = useOrgErrors();
   const canManage = usePermission('org.manage');
   const departments = useDepartments();
   const chart = useChart();
-  const [editing, setEditing] = useState<string | 'new' | null>(null);
-  const people = chart.data?.nodes ?? [];
-  // Forms need the people list for their selects before they can show the current values.
+  const editing = useItemDialog<Department>();
+  const deleting = useItemDialog<Department>();
+  const remove = useDeleteDepartment(deleting.item?.id ?? '');
+  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
+  const say = (text: string) => setToast({ text, stamp: Date.now() });
+  // The form needs the people list for its select before it can show the current values.
   const canEdit = canManage && chart.isSuccess;
   const list = departments.data ?? [];
   const nameOf = new Map(list.map((d) => [d.id, d.name]));
 
-  if (departments.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {t('loading')}
-      </p>
-    );
-  }
-  if (departments.isError) return <Alert tone="danger">{errors.apiError(departments.error)}</Alert>;
-
   return (
-    <div className="space-y-3">
-      {canEdit && editing !== 'new' && (
-        <Button onClick={() => setEditing('new')}>{t('departments.add')}</Button>
+    <div className="space-y-4">
+      {canEdit && departments.isSuccess && (
+        <div className="flex justify-end">
+          <Button aria-haspopup="dialog" onClick={() => editing.show()}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t('departments.add')}
+          </Button>
+        </div>
       )}
-      {canEdit && editing === 'new' && (
-        <DepartmentForm departments={list} people={people} onDone={() => setEditing(null)} />
-      )}
-      {list.length === 0 ? (
-        <Card>
-          <p className="text-center text-sm text-muted-foreground">{t('departments.empty')}</p>
-        </Card>
-      ) : (
-        <ul className="space-y-2" aria-label={t('departments.list')}>
-          {list.map((department) => (
-            <li key={department.id}>
-              {canEdit && editing === department.id ? (
-                <DepartmentForm
-                  department={department}
-                  departments={list}
-                  people={people}
-                  onDone={() => setEditing(null)}
-                />
-              ) : (
-                <DepartmentRow
-                  department={department}
-                  parentName={department.parentId ? nameOf.get(department.parentId) : undefined}
-                  canManage={canManage}
-                  onEdit={() => setEditing(department.id)}
-                />
-              )}
-            </li>
+      <Modal
+        open={editing.open}
+        onClose={editing.close}
+        title={t(editing.item ? 'departments.editTitle' : 'departments.newTitle')}
+        subtitle={editing.item?.name}
+      >
+        <DepartmentForm
+          key={editing.stamp}
+          department={editing.item}
+          departments={list}
+          people={chart.data?.nodes ?? []}
+          onCancel={editing.close}
+          onSaved={(name) => {
+            editing.close();
+            say(t(editing.item ? 'departments.saved' : 'departments.created', { name }));
+          }}
+        />
+      </Modal>
+      <DeleteDialog
+        open={deleting.open}
+        name={deleting.item?.name ?? ''}
+        remove={remove}
+        onClose={deleting.close}
+        onDeleted={() => {
+          deleting.close();
+          say(t('departments.deleted', { name: deleting.item?.name ?? '' }));
+        }}
+      />
+      <BottomToast
+        message={toast?.text ?? null}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('dismiss')}
+        onDismiss={() => setToast(null)}
+      />
+
+      {departments.isPending && (
+        <SkeletonGroup label={t('loading')} className={GRID}>
+          {[0, 1, 2, 3].map((n) => (
+            <Skeleton key={n} className="h-44 rounded-xl" />
           ))}
-        </ul>
+        </SkeletonGroup>
       )}
+      {departments.isError && (
+        <Card className="space-y-3 text-center">
+          <Alert tone="danger">{errors.apiError(departments.error)}</Alert>
+          <Button onClick={() => void departments.refetch()}>{t('common:retry')}</Button>
+        </Card>
+      )}
+      {departments.isSuccess &&
+        (list.length === 0 ? (
+          <Card>
+            <p className="text-center text-sm text-muted-foreground">{t('departments.empty')}</p>
+          </Card>
+        ) : (
+          <ul className={GRID} aria-label={t('departments.list')}>
+            {list.map((department) => (
+              <DepartmentCard
+                key={department.id}
+                department={department}
+                parentName={department.parentId ? nameOf.get(department.parentId) : undefined}
+                onEdit={canEdit ? () => editing.show(department) : undefined}
+                onDelete={canManage ? () => deleting.show(department) : undefined}
+              />
+            ))}
+          </ul>
+        ))}
     </div>
   );
 }
 
-function DepartmentRow({
+function DepartmentCard({
   department,
   parentName,
-  canManage,
   onEdit,
+  onDelete,
 }: {
   department: Department;
   parentName?: string;
-  canManage: boolean;
-  onEdit: () => void;
+  /** Left out when the viewer may not do it; the tab owns the dialogs. */
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const { t } = useTranslation('organization');
   const personName = usePersonName();
-  const [confirming, setConfirming] = useState(false);
-  const remove = useDeleteDepartment(department.id);
-  const errors = useOrgErrors();
+  const { name, head } = department;
 
   return (
-    <Card className="space-y-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <CardTitle>{department.name}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {[
-              parentName ? t('departments.parent', { name: parentName }) : null,
-              t('departments.counts', { count: department.employeeCount }),
-              t('departments.teamCount', { count: department.teamCount }),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {department.head
-              ? t('departments.head', { name: personName(department.head) })
-              : t('noHead')}
-          </p>
+    <li className="flex flex-col gap-3 rounded-xl glass p-4">
+      <div className="flex items-start gap-3">
+        <Tile>
+          <Building2 className="size-5" />
+        </Tile>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 className="break-words text-base font-semibold leading-snug">{name}</h2>
+          {parentName && (
+            <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+              <CornerLeftUp className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">
+                {t('departments.parent', { name: parentName })}
+              </span>
+            </p>
+          )}
         </div>
-        {canManage && (
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={onEdit}>
-              {t('actions.edit')}
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirming((v) => !v)}>
-              {t('actions.delete')}
-            </Button>
-          </div>
-        )}
       </div>
-      {confirming && (
-        <div
-          role="group"
-          aria-label={t('deleteTitle', { name: department.name })}
-          className="space-y-2"
-        >
-          <p className="text-sm font-medium">{t('deleteTitle', { name: department.name })}</p>
-          <p className="text-sm text-muted-foreground">{t('deleteText')}</p>
-          {remove.isError && <Alert tone="danger">{errors.apiError(remove.error)}</Alert>}
-          <div className="flex gap-2">
-            <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-              {t('actions.confirmDelete')}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirming(false)}>
-              {t('actions.cancel')}
-            </Button>
-          </div>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function DepartmentForm({
-  department,
-  departments,
-  people,
-  onDone,
-}: {
-  department?: Department;
-  departments: Department[];
-  people: ChartNode[];
-  onDone: () => void;
-}) {
-  const { t } = useTranslation('organization');
-  const messages = useMessages();
-  const errors = useOrgErrors();
-  const create = useCreateDepartment();
-  const update = useUpdateDepartment(department?.id ?? '');
-  const mutation = department ? update : create;
-  const form = useForm<DepartmentFormValues>({
-    resolver: zodResolver(departmentFormSchema),
-    defaultValues: {
-      name: department?.name ?? '',
-      parentId: department?.parentId ?? '',
-      headEmployeeId: department?.head?.id ?? '',
-    },
-  });
-
-  return (
-    <Card>
-      <form
-        noValidate
-        className="space-y-3"
-        onSubmit={form.handleSubmit((values) =>
-          mutation.mutate(toDepartmentRequest(values), { onSuccess: onDone }),
-        )}
-      >
-        <Field label={t('fields.name')} error={messages.validation(form.formState.errors.name)}>
-          {(field) => <Input {...field} autoComplete="off" {...form.register('name')} />}
-        </Field>
-        <Field label={t('fields.parent')}>
-          {(field) => (
-            <Select {...field} {...form.register('parentId')}>
-              <option value="">{t('none')}</option>
-              {departments
-                .filter((d) => d.id !== department?.id)
-                .map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-            </Select>
-          )}
-        </Field>
-        <Field label={t('fields.head')}>
-          {(field) => (
-            <PersonSelect
-              {...field}
-              people={people}
-              emptyLabel={t('noHead')}
-              {...form.register('headEmployeeId')}
-            />
-          )}
-        </Field>
-        {mutation.isError && <Alert tone="danger">{errors.apiError(mutation.error)}</Alert>}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? t('actions.saving') : t('actions.save')}
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            {t('actions.cancel')}
-          </Button>
-        </div>
-      </form>
-    </Card>
+      <LeaderLine
+        person={head}
+        text={head ? t('departments.head', { name: personName(head) }) : t('noHead')}
+      />
+      <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-border pt-3 text-sm">
+        <span className="flex items-center gap-1.5">
+          <Users className="size-4 shrink-0" aria-hidden="true" />
+          {t('departments.counts', { count: department.employeeCount })}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Network className="size-4 shrink-0" aria-hidden="true" />
+          {t('departments.teamCount', { count: department.teamCount })}
+        </span>
+      </div>
+      <CardActions name={name} onEdit={onEdit} onDelete={onDelete} />
+    </li>
   );
 }
