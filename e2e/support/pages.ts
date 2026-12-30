@@ -49,7 +49,6 @@ export const SIGNED_IN = [
   '/checklists',
   '/checklists?tab=people',
   '/checklists?tab=templates',
-  '/checklists/templates/new',
   '/profile',
   '/does-not-exist',
 ];

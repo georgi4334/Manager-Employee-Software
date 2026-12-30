@@ -9,14 +9,20 @@ test('HR builds a template, starts it for a person, and both tick their steps', 
 }) => {
   const ada = await (await browser.newContext()).newPage();
   await signIn(ada, ADMIN_EMAIL);
-  await ada.goto('/checklists/templates/new');
-  await ada.getByLabel('Name').fill('Welcome');
-  await ada.getByLabel('Title').fill('Order a laptop');
-  await ada.getByRole('button', { name: 'Add a step' }).click();
-  await ada.getByLabel('Title').nth(1).fill('Read the handbook');
-  await ada.getByLabel('Who does it').nth(1).selectOption({ label: 'The person' });
-  await ada.getByLabel('Days from the date').nth(1).fill('3');
-  await ada.getByRole('button', { name: 'Save template' }).click();
+  await ada.goto('/checklists?tab=templates');
+  await ada.getByRole('button', { name: 'New template' }).click();
+  const dialog = ada.getByRole('dialog', { name: 'New template' });
+  await dialog.getByLabel('Name').fill('Welcome');
+  await dialog.getByRole('button', { name: 'Add a step' }).click();
+  await dialog.getByLabel('Title').fill('Order a laptop');
+  await dialog.getByLabel('Title').press('Enter');
+  await expect(dialog.getByLabel('Title')).toHaveValue('');
+  await dialog.getByLabel('Title').fill('Read the handbook');
+  await dialog.getByLabel('Who does it').selectOption({ label: 'The person' });
+  await dialog.getByLabel('When').selectOption({ label: 'Days after' });
+  await dialog.getByLabel('Number of days').fill('3');
+  await dialog.getByRole('button', { name: 'Create template' }).click();
+  await expect(dialog).toBeHidden();
   const templates = ada.getByRole('main').getByRole('list', { name: 'Templates' });
   await expect(templates.getByRole('link', { name: 'Welcome' })).toBeVisible();
 

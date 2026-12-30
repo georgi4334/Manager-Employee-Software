@@ -21,10 +21,10 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'invalidDate' });
 const offset = z
   .string()
   .trim()
-  .regex(/^-?\d+$/, { error: 'invalidDays' })
+  .regex(/^-?\d+$/, { error: 'invalidOffset' })
   .refine(
     (v) => Number(v) >= CHECKLIST_LIMITS.minOffset && Number(v) <= CHECKLIST_LIMITS.maxOffset,
-    { error: 'invalidDays' },
+    { error: 'invalidOffset' },
   );
 
 export const templateFormSchema = z.object({
@@ -47,6 +47,10 @@ export const templateFormSchema = z.object({
     .max(CHECKLIST_LIMITS.items, { error: 'tooMany' }),
 });
 export type TemplateFormValues = z.input<typeof templateFormSchema>;
+/** A new template needs a step; without one there is nothing to start. */
+export const newTemplateFormSchema = templateFormSchema.extend({
+  items: templateFormSchema.shape.items.min(1, { error: 'noSteps' }),
+});
 export type TemplateStepValues = TemplateFormValues['items'][number];
 
 export const emptyStep = (): TemplateStepValues => ({
@@ -68,7 +72,7 @@ export const templateValues = (t?: ChecklistTemplate): TemplateFormValues =>
           offsetDays: String(i.offsetDays),
         })),
       }
-    : { name: '', kind: 'onboarding', isDefault: false, items: [emptyStep()] };
+    : { name: '', kind: 'onboarding', isDefault: false, items: [] };
 export const toTemplateRequest = (v: TemplateFormValues): TemplateRequest => ({
   name: v.name.trim(),
   kind: v.kind,
@@ -77,7 +81,7 @@ export const toTemplateRequest = (v: TemplateFormValues): TemplateRequest => ({
     title: i.title.trim(),
     description: i.description.trim() || null,
     responsible: i.responsible,
-    offsetDays: Number(i.offsetDays),
+    offsetDays: Number(i.offsetDays) || 0,
   })),
 });
 

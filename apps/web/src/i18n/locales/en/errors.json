@@ -70,7 +70,9 @@
     "invalidCount": "Enter a whole number from 1 to 500.",
     "tooMany": "There are too many entries.",
     "invalidAmount": "Enter an amount like 3500 or 3 500,50, with two decimals at most.",
-    "invalidTimeZone": "Choose a time zone from the list."
+    "invalidTimeZone": "Choose a time zone from the list.",
+    "invalidOffset": "Use whole days: at most 60 before and 180 after.",
+    "noSteps": "Add at least one step."
   },
   "forbiddenTitle": "No access",
   "forbiddenText": "You do not have permission to open this page. Ask your administrator if you think this is a mistake."

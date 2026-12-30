@@ -236,7 +236,7 @@ describe('checklists page', () => {
     expect(await main().findByText('Nothing is waiting for you.')).toBeInTheDocument();
   });
 
-  it('lists checklists of people for a manager, filters and starts one', async () => {
+  it('lists checklists of people for a manager and filters them', async () => {
     server.use(...signedInHandlers(userWithRole('manager')));
     const calls = serve({ list: [summary()] });
     await renderApp('/checklists?tab=people');
@@ -256,16 +256,72 @@ describe('checklists page', () => {
     await waitFor(() => expect(calls.lists.at(-1)?.searchParams.get('kind')).toBe('offboarding'));
     // managers see no Templates section
     expect(main().queryByRole('button', { name: 'Templates' })).toBeNull();
+  });
 
-    await user.click(main().getByRole('button', { name: 'Start a checklist' }));
-    await user.click(main().getByRole('button', { name: 'Start' }));
-    expect(await main().findAllByText('This field is required.')).toHaveLength(2);
-    await user.selectOptions(main().getByLabelText('Person'), EVA.id);
-    await user.selectOptions(main().getByLabelText('Template'), uuid(70));
-    await user.click(main().getByRole('button', { name: 'Start' }));
-    await waitFor(() =>
-      expect(calls.posts.at(-1)?.body).toEqual({ employeeId: EVA.id, templateId: uuid(70) }),
+  it('starts a checklist in a dialog after validation, which stays open while it sends', async () => {
+    server.use(...signedInHandlers(userWithRole('manager')));
+    const calls = serve({ list: [] });
+    const saving = holdRequest();
+    server.use(
+      http.post(`${API}/checklists`, async ({ request }) => {
+        calls.posts.push({ url: request.url, body: await request.json() });
+        await saving.held;
+        return HttpResponse.json(detail(), { status: 201 });
+      }),
     );
+    await renderApp('/checklists?tab=people');
+    const user = userEvent.setup();
+    const opener = await main().findByRole('button', { name: 'Start a checklist' });
+    await user.click(opener);
+    const dialog = within(screen.getByRole('dialog', { name: 'Start a checklist' }));
+    expect(dialog.getByLabelText('Person')).toHaveFocus();
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(await dialog.findAllByText('This field is required.')).toHaveLength(2);
+    expect(calls.posts).toEqual([]);
+
+    await user.selectOptions(dialog.getByLabelText('Person'), EVA.id);
+    await user.selectOptions(await dialog.findByLabelText('Template'), uuid(70));
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
+    await expectDialogLocked(user, 'Cancel');
+    saving.release();
+    expect(await screen.findByText('Checklist started for Eva Martin.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+    expect(calls.posts.map((p) => p.body)).toEqual([{ employeeId: EVA.id, templateId: uuid(70) }]);
+  });
+
+  it('forgets a start that was cancelled', async () => {
+    server.use(...signedInHandlers(userWithRole('manager')));
+    const calls = serve({ list: [] });
+    await renderApp('/checklists?tab=people');
+    const user = userEvent.setup();
+    await user.click(await main().findByRole('button', { name: 'Start a checklist' }));
+    const dialog = () => within(screen.getByRole('dialog', { name: 'Start a checklist' }));
+    await user.selectOptions(dialog().getByLabelText('Person'), EVA.id);
+    await user.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(main().getByRole('button', { name: 'Start a checklist' }));
+    expect(dialog().getByLabelText('Person')).toHaveValue('');
+    expect(calls.posts).toEqual([]);
+  });
+
+  it('says in the dialog when there is no template to start from', async () => {
+    server.use(...signedInHandlers(userWithRole('manager')));
+    serve({ list: [], templates: [] });
+    await renderApp('/checklists?tab=people');
+    const user = userEvent.setup();
+    await user.click(await main().findByRole('button', { name: 'Start a checklist' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Start a checklist' }));
+    expect(await dialog.findByText(/There are no templates yet/)).toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+
+  it('offers no start without the permission to manage checklists', async () => {
+    server.use(...signedInHandlers(userWithPermissions({ 'checklist.view': 'reports' })));
+    serve({ list: [summary()] });
+    await renderApp('/checklists?tab=people');
+    await main().findByRole('list', { name: 'People' });
+    expect(main().queryByRole('button', { name: 'Start a checklist' })).toBeNull();
   });
 
   it('says which rule a start broke', async () => {
@@ -279,15 +335,19 @@ describe('checklists page', () => {
     await renderApp('/checklists?tab=people');
     const user = userEvent.setup();
     await user.click(await main().findByRole('button', { name: 'Start a checklist' }));
-    await user.selectOptions(main().getByLabelText('Person'), EVA.id);
-    await user.selectOptions(main().getByLabelText('Template'), uuid(70));
-    await user.click(main().getByRole('button', { name: 'Start' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Start a checklist' }));
+    await user.selectOptions(dialog.getByLabelText('Person'), EVA.id);
+    await user.selectOptions(dialog.getByLabelText('Template'), uuid(70));
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
     expect(
-      await main().findByText('This person already has an open checklist of this kind.'),
+      await dialog.findByText('This person already has an open checklist of this kind.'),
     ).toBeInTheDocument();
+    // the choice is still there to correct
+    expect(dialog.getByLabelText('Person')).toHaveValue(EVA.id);
+    expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled();
   });
 
-  it('shows HR the templates with a link to a new one', async () => {
+  it('shows HR the templates with a button for a new one', async () => {
     server.use(...signedInHandlers(userWithRole('hr')));
     serve({
       templates: [
@@ -309,10 +369,42 @@ describe('checklists page', () => {
     expect(within(list).getByRole('link', { name: 'Leaving' }).closest('li')).toHaveTextContent(
       '0 steps',
     );
-    expect(main().getByRole('link', { name: 'New template' })).toHaveAttribute(
-      'href',
-      '/checklists/templates/new',
-    );
+    expect(main().getByRole('button', { name: 'New template' })).toBeInTheDocument();
+  });
+
+  it('says on a template card how many steps there are and how long it runs, not which', async () => {
+    server.use(...signedInHandlers(userWithRole('hr')));
+    const step = (n: number, title: string, offsetDays: number) => ({
+      id: uuid(200 + n),
+      title,
+      description: null,
+      responsible: 'hr' as const,
+      offsetDays,
+    });
+    serve({
+      templates: [
+        template({
+          items: [
+            step(1, 'Probation review', 90),
+            step(2, 'Laptop', -5),
+            step(3, 'Handbook', 1),
+            step(4, 'Welcome', 0),
+            step(5, 'Training', 7),
+          ],
+        }),
+        template({ id: uuid(80), name: 'One day', isDefault: false, items: [step(6, 'Talk', 0)] }),
+      ],
+    });
+    await renderApp('/checklists?tab=templates');
+    const card = async (name: string) => (await main().findByRole('link', { name })).closest('li')!;
+    const long = await card('Standard onboarding');
+    expect(long).not.toHaveTextContent('Laptop');
+    expect(long).toHaveTextContent('5 steps');
+    expect(long).toHaveTextContent('5 days before – 90 days after');
+    const short = await card('One day');
+    expect(short).not.toHaveTextContent('Starts automatically');
+    expect(short).toHaveTextContent('1 stepOn the day');
+    expect(short).not.toHaveTextContent('–');
   });
 });
 
@@ -489,55 +581,216 @@ describe('checklist page', () => {
   });
 });
 
-describe('template editor', () => {
-  it('creates a template with steps; refuses an empty name and a bad offset', async () => {
+describe('new template', () => {
+  /** Opens the dialog on the Templates tab as HR. */
+  async function openNew() {
     server.use(...signedInHandlers(userWithRole('hr')));
     const calls = serve();
-    await renderApp('/checklists/templates/new');
+    await renderApp('/checklists?tab=templates');
     const user = userEvent.setup();
-    expect(
-      await main().findByRole('heading', { level: 1, name: 'New template' }),
-    ).toBeInTheDocument();
-    await user.clear(main().getByLabelText('Days from the date'));
-    await user.type(main().getByLabelText('Days from the date'), '500');
-    await user.click(main().getByRole('button', { name: 'Save template' }));
-    expect(await main().findAllByText('This field is required.')).not.toHaveLength(0);
-    expect(calls.posts).toEqual([]);
+    await user.click(main().getByRole('button', { name: 'New template' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'New template' }));
+    return { calls, user, dialog };
+  }
 
-    await user.type(main().getByLabelText('Name'), 'Welcome');
-    await user.type(main().getByLabelText('Title'), 'Laptop');
-    await user.clear(main().getByLabelText('Days from the date'));
-    await user.type(main().getByLabelText('Days from the date'), '-3');
-    await user.click(main().getByRole('button', { name: 'Add a step' }));
-    const titles = main().getAllByLabelText('Title');
-    await user.type(titles[1]!, 'Lunch');
-    await user.click(main().getByRole('button', { name: 'Move “Lunch” up' }));
-    await user.click(main().getByLabelText('Start automatically'));
-    await user.click(main().getByRole('button', { name: 'Save template' }));
-    await waitFor(() =>
-      expect(calls.posts.at(-1)?.body).toEqual({
+  it('is made with a name and a tap on the usual steps', async () => {
+    const { calls, user, dialog } = await openNew();
+    expect(dialog.getByLabelText('Name')).toHaveFocus();
+    await user.type(dialog.getByLabelText('Name'), ' Welcome ');
+    const laptop = dialog.getByRole('button', { name: 'Prepare laptop' });
+    await user.click(laptop);
+    await user.click(dialog.getByRole('button', { name: 'Welcome meeting' }));
+    await user.click(dialog.getByRole('button', { name: 'Read the handbook' }));
+    expect(laptop).toHaveAttribute('aria-pressed', 'true');
+    // a second tap takes the step out again
+    await user.click(dialog.getByRole('button', { name: 'Read the handbook' }));
+    const steps = within(dialog.getByRole('list', { name: 'Steps' }));
+    expect(steps.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Prepare laptopHR · 5 days before',
+      'Welcome meetingTheir manager · On the day',
+    ]);
+    await user.click(dialog.getByRole('switch', { name: 'Start automatically' }));
+    await user.click(dialog.getByRole('button', { name: 'Create template' }));
+    expect(await screen.findByText('“Welcome” created.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.posts.map((p) => p.body)).toEqual([
+      {
         name: 'Welcome',
         kind: 'onboarding',
         isDefault: true,
         items: [
-          { title: 'Lunch', description: null, responsible: 'hr', offsetDays: 0 },
-          { title: 'Laptop', description: null, responsible: 'hr', offsetDays: -3 },
+          { title: 'Prepare laptop', description: null, responsible: 'hr', offsetDays: -5 },
+          { title: 'Welcome meeting', description: null, responsible: 'manager', offsetDays: 0 },
+        ],
+      },
+    ]);
+  });
+
+  it('offers the usual steps of the kind and keeps what was added', async () => {
+    const { user, dialog } = await openNew();
+    await user.click(dialog.getByRole('button', { name: 'Prepare laptop' }));
+    await user.click(dialog.getByRole('radio', { name: 'Offboarding' }));
+    expect(dialog.queryByRole('button', { name: 'Welcome meeting' })).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Exit interview' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(dialog.getByRole('list', { name: 'Steps' })).toHaveTextContent('Prepare laptop');
+    expect(dialog.getByText(/Days count from the person’s leaving date\./)).toBeInTheDocument();
+  });
+
+  it('writes own steps one after the other with Enter, with days before or after', async () => {
+    const { calls, user, dialog } = await openNew();
+    await user.type(dialog.getByLabelText('Name'), 'Welcome');
+    await user.click(dialog.getByRole('button', { name: 'Add a step' }));
+    expect(dialog.getByLabelText('Title')).toHaveFocus();
+    // nothing written yet: Enter does not pile up empty steps
+    await user.keyboard('{Enter}');
+    expect(dialog.getAllByRole('listitem')).toHaveLength(1);
+
+    await user.keyboard('Order a chair');
+    await user.selectOptions(dialog.getByLabelText('When'), 'Days before');
+    await user.clear(dialog.getByLabelText('Number of days'));
+    await user.type(dialog.getByLabelText('Number of days'), '1x2{Enter}');
+    // the next step is open and has the focus; the first one is a line again
+    expect(dialog.getAllByRole('listitem')[0]).toHaveTextContent(
+      'Order a chairHR · 12 days before',
+    );
+    expect(dialog.getByLabelText('Title')).toHaveFocus();
+    await user.keyboard('Team lunch');
+    await user.selectOptions(dialog.getByLabelText('Who does it'), 'Their manager');
+    await user.selectOptions(dialog.getByLabelText('When'), 'Days after');
+    await user.click(dialog.getByLabelText('Title'));
+    await user.keyboard('{Enter}');
+    // the empty step at the end does not count
+    expect(dialog.getAllByRole('listitem')).toHaveLength(3);
+    expect(calls.posts).toEqual([]);
+    await user.click(dialog.getByRole('button', { name: 'Create template' }));
+    await waitFor(() =>
+      expect(calls.posts.at(-1)?.body).toMatchObject({
+        items: [
+          { title: 'Order a chair', responsible: 'hr', offsetDays: -12 },
+          { title: 'Team lunch', responsible: 'manager', offsetDays: 1 },
         ],
       }),
     );
-    expect(await screen.findByRole('list', { name: 'Templates' })).toBeInTheDocument();
   });
 
-  it('changes an existing template', async () => {
+  it('refuses a template without a name or steps, and a day out of range', async () => {
+    const { calls, user, dialog } = await openNew();
+    await user.keyboard('{Enter}');
+    expect(await dialog.findByText('This field is required.')).toBeInTheDocument();
+    expect(dialog.getByText('Add at least one step.')).toBeInTheDocument();
+
+    await user.type(dialog.getByLabelText('Name'), 'Welcome');
+    await user.click(dialog.getByRole('button', { name: 'Prepare laptop' }));
+    await waitFor(() => expect(dialog.queryByText('Add at least one step.')).toBeNull());
+    await user.click(dialog.getByRole('button', { name: /^Prepare laptopHR/ }));
+    await user.clear(dialog.getByLabelText('Number of days'));
+    await user.type(dialog.getByLabelText('Number of days'), '61');
+    // closed again, a wrong step opens by itself
+    await user.click(dialog.getByRole('button', { name: /^Prepare laptopHR/ }));
+    await user.click(dialog.getByRole('button', { name: 'Create template' }));
+    expect(
+      await dialog.findByText('Use whole days: at most 60 before and 180 after.'),
+    ).toBeInTheDocument();
+    expect(dialog.getByLabelText('Number of days')).toBeInvalid();
+    expect(calls.posts).toEqual([]);
+  });
+
+  it('removes a step and gives the focus to "Add a step"', async () => {
+    const { user, dialog } = await openNew();
+    await user.click(dialog.getByRole('button', { name: 'Prepare laptop' }));
+    await user.click(dialog.getByRole('button', { name: 'Remove “Prepare laptop”' }));
+    expect(dialog.queryByRole('list', { name: 'Steps' })).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Add a step' })).toHaveFocus();
+    expect(dialog.getByRole('button', { name: 'Prepare laptop' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('stays open while it sends and shows why it was refused', async () => {
+    const { user, dialog } = await openNew();
+    const saving = holdRequest();
+    server.use(
+      http.post(`${API}/checklist-templates`, async () => {
+        await saving.held;
+        return errorResponse('CONFLICT', 409, { params: { field: 'limit' } });
+      }),
+    );
+    await user.type(dialog.getByLabelText('Name'), 'Welcome');
+    await user.click(dialog.getByRole('button', { name: 'Prepare laptop' }));
+    await user.click(dialog.getByRole('button', { name: 'Create template' }));
+    await expectDialogLocked(user, 'Cancel');
+    saving.release();
+    expect(await dialog.findByText('That is the maximum.')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Name')).toHaveValue('Welcome');
+    expect(dialog.getByRole('button', { name: 'Create template' })).toBeEnabled();
+  });
+
+  it('leads from the old address to the Templates tab', async () => {
+    server.use(...signedInHandlers(userWithRole('hr')));
+    serve();
+    await renderApp('/checklists/templates/new');
+    expect(await main().findByRole('list', { name: 'Templates' })).toBeInTheDocument();
+  });
+});
+
+describe('template editor', () => {
+  it('changes, moves and removes steps of an existing template', async () => {
+    server.use(...signedInHandlers(userWithRole('hr')));
+    const [laptop] = template().items;
+    const calls = serve({
+      templates: [
+        template({
+          items: [
+            laptop!,
+            { ...laptop!, id: uuid(72), title: 'Lunch', offsetDays: 0 },
+            { ...laptop!, id: uuid(73), title: 'Badge', offsetDays: 4 },
+          ],
+        }),
+      ],
+    });
+    await renderApp(`/checklists/templates/${uuid(70)}`);
+    const user = userEvent.setup();
+    expect(await main().findByLabelText('Name')).toHaveValue('Standard onboarding');
+    // the usual steps are for new templates only
+    expect(main().queryByRole('group', { name: 'Usual steps' })).toBeNull();
+    expect(main().getByRole('button', { name: 'Move “Laptop” up' })).toBeDisabled();
+    await user.click(main().getByRole('button', { name: 'Move “Lunch” up' }));
+    await user.click(main().getByRole('button', { name: 'Remove “Badge”' }));
+    await user.click(main().getByRole('button', { name: /^LaptopHR/ }));
+    expect(main().getByLabelText('When')).toHaveDisplayValue('Days before');
+    expect(main().getByLabelText('Number of days')).toHaveValue('3');
+    await user.selectOptions(main().getByLabelText('When'), 'On the day');
+    expect(main().queryByLabelText('Number of days')).toBeNull();
+    await user.type(main().getByLabelText('Details (optional)'), 'With a dock');
+    await user.click(main().getByRole('button', { name: 'Save template' }));
+    await waitFor(() =>
+      expect(calls.puts.at(-1)?.body).toEqual({
+        name: 'Standard onboarding',
+        kind: 'onboarding',
+        isDefault: true,
+        items: [
+          { title: 'Lunch', description: null, responsible: 'hr', offsetDays: 0 },
+          { title: 'Laptop', description: 'With a dock', responsible: 'hr', offsetDays: 0 },
+        ],
+      }),
+    );
+    expect(await main().findByRole('list', { name: 'Templates' })).toBeInTheDocument();
+  });
+
+  it('does not drop a step whose title was cleared', async () => {
     server.use(...signedInHandlers(userWithRole('hr')));
     const calls = serve();
     await renderApp(`/checklists/templates/${uuid(70)}`);
     const user = userEvent.setup();
-    const name = await main().findByLabelText('Name');
-    expect(name).toHaveValue('Standard onboarding');
-    await user.click(main().getByRole('button', { name: 'Remove “Laptop”' }));
+    await user.click(await main().findByRole('button', { name: /^LaptopHR/ }));
+    await user.clear(main().getByLabelText('Title'));
     await user.click(main().getByRole('button', { name: 'Save template' }));
-    await waitFor(() => expect(calls.puts.at(-1)?.body).toMatchObject({ items: [] }));
+    expect(await main().findByText('This field is required.')).toBeInTheDocument();
+    expect(calls.puts).toEqual([]);
   });
 
   it('deletes a template after asking', async () => {
@@ -546,14 +799,23 @@ describe('template editor', () => {
     await renderApp(`/checklists/templates/${uuid(70)}`);
     const user = userEvent.setup();
     await user.click(await main().findByRole('button', { name: 'Delete template' }));
-    await user.click(main().getByRole('button', { name: 'Yes, delete' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete this template?' }));
+    expect(calls.deletes).toEqual([]);
+    await user.click(dialog.getByRole('button', { name: 'Yes, delete' }));
     await waitFor(() => expect(calls.deletes).toHaveLength(1));
+  });
+
+  it('says when a template is not there', async () => {
+    server.use(...signedInHandlers(userWithRole('hr')));
+    serve();
+    await renderApp(`/checklists/templates/${uuid(99)}`);
+    expect(await main().findByRole('heading', { name: 'Template not found' })).toBeInTheDocument();
   });
 
   it('is not open to people without the permission', async () => {
     server.use(...signedInHandlers(userWithRole('manager')));
     serve();
-    await renderApp('/checklists/templates/new');
+    await renderApp(`/checklists/templates/${uuid(70)}`);
     expect(main().getByRole('heading', { level: 1, name: 'No access' })).toBeInTheDocument();
   });
 });

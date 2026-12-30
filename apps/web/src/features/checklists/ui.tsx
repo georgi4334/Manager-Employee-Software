@@ -7,7 +7,7 @@ import {
   type ChecklistStatus,
   type ChecklistSummary,
 } from '@intime/contracts';
-import { Check, Clock } from 'lucide-react';
+import { Check, Clock, UserMinus, UserPlus, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '@/features/auth/use-auth';
 import { cn } from '@/shared/lib/cn';
@@ -22,6 +22,22 @@ export function useToday(): string {
 }
 
 type DueItem = { dueDate: string; done: boolean };
+
+export const KIND_ICON: Record<ChecklistKind, LucideIcon> = {
+  onboarding: UserPlus,
+  offboarding: UserMinus,
+};
+
+/** When a step of a template is due, counted from the start or leaving date. */
+export function useOffsetText() {
+  const { t } = useTranslation('checklists');
+  return (days: number) =>
+    days === 0
+      ? t('templates.onDay')
+      : days < 0
+        ? t('templates.before', { count: -days })
+        : t('templates.after', { count: days });
+}
 
 const KIND_STYLE: Record<ChecklistKind, string> = {
   onboarding: 'border-success text-success',

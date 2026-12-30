@@ -1,4 +1,6 @@
 import {
+  CHECKLIST_KINDS,
+  CHECKLIST_LIMITS,
   createChecklistItemRequestSchema,
   startChecklistRequestSchema,
   templateRequestSchema,
@@ -8,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   emptyStep,
   itemFormSchema,
+  newTemplateFormSchema,
   startFormSchema,
   templateFormSchema,
   templateValues,
@@ -16,6 +19,7 @@ import {
   toTemplateRequest,
   toUpdateItem,
 } from './forms';
+import { SUGGESTED_STEPS } from './suggested-steps';
 
 const UUID = '0192f5a0-0000-7000-8000-000000000001';
 
@@ -53,7 +57,7 @@ describe('template form', () => {
       items: [{ ...emptyStep(), title: 'x', offsetDays }],
     });
     expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toBe('invalidDays');
+    expect(result.error?.issues[0]?.message).toBe('invalidOffset');
   });
 
   it('accepts the offset boundaries', () => {
@@ -66,6 +70,24 @@ describe('template form', () => {
         }).success,
       ).toBe(true);
     }
+  });
+
+  it('needs a step only for a new template', () => {
+    const values = { ...templateValues(), name: 'x' };
+    expect(templateFormSchema.safeParse(values).success).toBe(true);
+    expect(newTemplateFormSchema.safeParse(values).error?.issues[0]?.message).toBe('noSteps');
+  });
+
+  it('sends "0 days before" as a plain 0', () => {
+    const items = [{ ...emptyStep(), title: 'x', offsetDays: '-0' }];
+    expect(toTemplateRequest({ ...templateValues(), items }).items[0]?.offsetDays).toBe(0);
+  });
+
+  it.each(CHECKLIST_KINDS)('suggests %s steps by date, inside the limits', (kind) => {
+    const days = SUGGESTED_STEPS[kind].map((s) => s.offsetDays);
+    expect(days).toEqual([...days].sort((a, b) => a - b));
+    expect(Math.min(...days)).toBeGreaterThanOrEqual(CHECKLIST_LIMITS.minOffset);
+    expect(Math.max(...days)).toBeLessThanOrEqual(CHECKLIST_LIMITS.maxOffset);
   });
 });
 
