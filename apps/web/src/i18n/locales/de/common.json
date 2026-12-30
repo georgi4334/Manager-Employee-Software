@@ -5,7 +5,6 @@
   "mobileNavigation": "Mobile Navigation",
   "moreNavigation": "Weitere Navigation",
   "language": "Sprache",
-  "comingSoon": "Dieses Modul folgt in Kürze.",
   "backToDashboard": "Zurück zur Übersicht",
   "theme": {
     "label": "Design: {{current}}. Wechseln zu {{next}}",

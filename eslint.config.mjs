@@ -1,9 +1,14 @@
 import path from 'node:path';
 import js from '@eslint/js';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import { importX } from 'eslint-plugin-import-x';
+import jestDom from 'eslint-plugin-jest-dom';
 import reactHooks from 'eslint-plugin-react-hooks';
+import testingLibrary from 'eslint-plugin-testing-library';
 import tseslint from 'typescript-eslint';
 import moduleBoundaries from './apps/api/eslint/module-boundaries.mjs';
 import { MODULES } from './apps/api/eslint/modules.mjs';
+import architecture from './apps/web/eslint/architecture.mjs';
 
 export default tseslint.config(
   {
@@ -88,6 +93,58 @@ export default tseslint.config(
     rules: { ...reactHooks.configs.recommended.rules },
   },
   {
+    // The structure of the web app: shared → features → app (docs/adr/0049-frontend-architecture.md).
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    plugins: {
+      'intime-web': { rules: { architecture } },
+      'import-x': importX,
+    },
+    settings: {
+      'import-x/resolver-next': [
+        createTypeScriptImportResolver({
+          project: path.join(import.meta.dirname, 'apps/web/tsconfig.json'),
+        }),
+      ],
+    },
+    rules: {
+      'intime-web/architecture': [
+        'error',
+        { srcRoot: path.join(import.meta.dirname, 'apps/web/src') },
+      ],
+      'import-x/no-cycle': 'error',
+      'import-x/no-duplicates': ['error', { 'prefer-inline': true }],
+      'import-x/order': [
+        'error',
+        {
+          groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index', 'object'],
+          pathGroups: [{ pattern: '@/**', group: 'internal' }],
+          pathGroupsExcludedImportTypes: ['builtin'],
+          'newlines-between': 'never',
+          alphabetize: { order: 'asc', caseInsensitive: true },
+        },
+      ],
+    },
+  },
+  {
+    // Tests look for what a person sees, not for how the page is built.
+    files: ['apps/web/src/**/*.test.{ts,tsx}'],
+    ...testingLibrary.configs['flat/react'],
+    // Only Testing Library's own functions are checked: helpers such as renderApp and openAccountMenu return their own shape.
+    settings: { 'testing-library/custom-renders': 'off', 'testing-library/custom-queries': 'off' },
+    rules: {
+      ...testingLibrary.configs['flat/react'].rules,
+      // Order, nesting and decoration (aria-hidden charts, tiles, drag targets) have no role or label to ask for.
+      'testing-library/no-node-access': 'off',
+      'testing-library/no-container': 'off',
+      // Our helpers return within(...) of a drawer or a card, which this rule takes for a render result.
+      'testing-library/prefer-screen-queries': 'off',
+    },
+  },
+  {
+    files: ['apps/web/src/**/*.test.{ts,tsx}'],
+    ...jestDom.configs['flat/recommended'],
+  },
+  {
     // Colors live in styles/tokens.css only; components use token utilities (bg-primary, ...).
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/**/*.test.{ts,tsx}'],
@@ -108,6 +165,19 @@ export default tseslint.config(
         {
           selector: 'Literal[value=/-\\[(#|rgb|hsl|oklch)/]',
           message: 'Arbitrary color values are not allowed. Use a design token.',
+        },
+        {
+          selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+          message: 'Text from people is rendered as text, never as HTML (docs/adr/0049).',
+        },
+        {
+          selector:
+            ':matches(JSXAttribute[name.name="to"], CallExpression[callee.name="navigate"]) :matches(Literal[value=/^\\u002F/], TemplateElement[value.raw=/^\\u002F/])',
+          message: 'Pages link through `paths` (config/paths.ts), never by a typed address.',
+        },
+        {
+          selector: 'MemberExpression[object.property.name="env"][property.name=/^VITE_/]',
+          message: 'Build settings are read through `env` (config/env.ts), which checks them.',
         },
       ],
     },

@@ -1,6 +1,11 @@
 {
   "notFoundTitle": "Seite nicht gefunden",
   "notFoundText": "Die gesuchte Seite existiert nicht.",
+  "crashTitle": "Etwas ist schiefgelaufen",
+  "crashText": "Das konnte nicht angezeigt werden. Laden Sie die Seite neu. Passiert es wieder, wenden Sie sich an Ihre Administration.",
+  "pageLoadTitle": "Diese Seite konnte nicht geladen werden",
+  "pageLoadText": "Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Wurde InTime gerade aktualisiert, erhalten Sie so die neue Version.",
+  "reload": "Seite neu laden",
   "api": {
     "BAD_REQUEST": "Die Anfrage konnte nicht verarbeitet werden.",
     "VALIDATION_FAILED": "Einige Ihrer Angaben sind ungültig.",

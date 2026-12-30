@@ -1,6 +1,11 @@
 {
   "notFoundTitle": "Page not found",
   "notFoundText": "The page you are looking for does not exist.",
+  "crashTitle": "Something went wrong",
+  "crashText": "This could not be shown. Reload the page. If it happens again, tell your administrator.",
+  "pageLoadTitle": "This page could not be loaded",
+  "pageLoadText": "Check your connection and reload the page. If InTime was just updated, reloading gets the new version.",
+  "reload": "Reload the page",
   "api": {
     "BAD_REQUEST": "The request could not be processed.",
     "VALIDATION_FAILED": "Some of the information you entered is not valid.",

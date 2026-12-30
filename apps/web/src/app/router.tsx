@@ -1,252 +1,191 @@
-import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router';
-import { AcceptInvitationPage } from '@/features/auth/AcceptInvitationPage';
-import { AuthLayout } from '@/features/auth/AuthLayout';
-import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
-import { LoginPage } from '@/features/auth/LoginPage';
-import { PublicOnly } from '@/features/auth/PublicOnly';
-import { RequirePermission } from '@/features/auth/RequirePermission';
-import { RequireAuth } from '@/features/auth/RequireAuth';
-import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
-import { EmployeeDetailPage } from '@/features/employees/EmployeeDetailPage';
-import { EmployeeFormPage } from '@/features/employees/EmployeeFormPage';
-import { EmployeesPage } from '@/features/employees/EmployeesPage';
-import { MyProfilePage } from '@/features/employees/MyProfilePage';
-import { AttendancePage } from '@/features/attendance/AttendancePage';
-import { CalendarPage } from '@/features/calendar/CalendarPage';
-import { GoalDetailPage } from '@/features/goals/GoalDetailPage';
-import { ReviewDetailPage } from '@/features/reviews/ReviewDetailPage';
-import { ReviewsPage } from '@/features/reviews/ReviewsPage';
-import { SkillsPage } from '@/features/skills/SkillsPage';
-import { ChecklistsPage } from '@/features/checklists/ChecklistsPage';
-import { ChecklistDetailPage } from '@/features/checklists/ChecklistDetailPage';
-import { TemplateEditorPage } from '@/features/checklists/TemplateEditorPage';
-import { FeedbackPage } from '@/features/feedback/FeedbackPage';
-import { MeetingDetailPage } from '@/features/one-on-ones/MeetingDetailPage';
-import { MeetingsPage } from '@/features/one-on-ones/MeetingsPage';
-import { GoalsPage } from '@/features/goals/GoalsPage';
-import { RetentionPage } from '@/features/retention/RetentionPage';
-import { AuditLogPage } from '@/features/audit/AuditLogPage';
-import { WorkspaceSettingsPage } from '@/features/workspace/WorkspaceSettingsPage';
-import { NewRolePage } from '@/features/roles/NewRolePage';
-import { RoleDetailPage } from '@/features/roles/RoleDetailPage';
-import { RolesPage } from '@/features/roles/RolesPage';
-import { AssistantPage } from '@/features/assistant/AssistantPage';
-import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
-import { CapacityPage } from '@/features/capacity/CapacityPage';
-import { ProjectDetailPage } from '@/features/projects/ProjectDetailPage';
-import { ProjectsPage } from '@/features/projects/ProjectsPage';
-import { TasksPage } from '@/features/tasks/TasksPage';
-import { TimePage } from '@/features/time/TimePage';
-import { LeavePage } from '@/features/leave/LeavePage';
-import { OrganizationPage } from '@/features/organization/OrganizationPage';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { NotFoundPage } from '@/features/not-found/NotFoundPage';
-import { NotificationSettingsPage } from '@/features/notifications/NotificationSettingsPage';
-import { NotificationsPage } from '@/features/notifications/NotificationsPage';
-import { InboxPage } from '@/features/inbox/InboxPage';
-import { ModulePlaceholderPage } from '@/features/placeholder/ModulePlaceholderPage';
-import { NAV_ITEMS } from './nav';
-import { AppShell } from './layout/AppShell';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { PublicOnly } from '@/app/guards/public-only';
+import { RequireAuth } from '@/app/guards/require-auth';
+import { RequirePermission } from '@/app/guards/require-permission';
+import { AppShell } from '@/app/layout/app-shell';
+import { PageError, PageLoading } from '@/app/layout/page-states';
+import { AppError } from '@/components/errors/app-error';
+import { AuthLayout } from '@/components/layouts/auth-layout';
+import { Splash } from '@/components/ui/splash';
+import { paths } from '@/config/paths';
+import type { PermissionRequirement } from '@/lib/authorization';
+import { page } from './page-loading';
 
-/** Modules that have real pages; the others still show the placeholder. */
-const IMPLEMENTED_PATHS = [
-  '/employees',
-  '/organization',
-  '/leave',
-  '/attendance',
-  '/calendar',
-  '/projects',
-  '/tasks',
-  '/time',
-  '/capacity',
-  '/goals',
-  '/one-on-ones',
-  '/feedback',
-  '/skills',
-  '/reviews',
-  '/analytics',
-  '/assistant',
-  '/retention',
-  '/audit-log',
-  '/settings/workspace',
-  '/roles',
-  '/inbox',
-  '/checklists',
-];
+/** Cosmetic like every check in the browser: the API decides (docs/adr/0003-roles-and-permissions.md). */
+const needs = (permission: PermissionRequirement, ...children: RouteObject[]): RouteObject => ({
+  element: <RequirePermission permission={permission} />,
+  children,
+});
 
-export const routes: RouteObject[] = [
+/** Public pages: sign in, forgotten password, one-time links. */
+const publicPages: RouteObject[] = [
   {
-    // Public pages: sign in, forgotten password, one-time links.
-    element: <AuthLayout />,
+    element: <PublicOnly />,
     children: [
-      {
-        element: <PublicOnly />,
-        children: [
-          { path: 'login', element: <LoginPage /> },
-          { path: 'forgot-password', element: <ForgotPasswordPage /> },
-        ],
-      },
-      { path: 'reset-password', element: <ResetPasswordPage /> },
-      { path: 'accept-invitation', element: <AcceptInvitationPage /> },
+      page(paths.login, () => import('@/app/routes/auth/login')),
+      page(paths.forgotPassword, () => import('@/app/routes/auth/forgot-password')),
     ],
   },
+  page(paths.resetPassword, () => import('@/app/routes/auth/reset-password')),
+  page(paths.acceptInvitation, () => import('@/app/routes/auth/accept-invitation')),
+];
+
+/** Everything else needs a signed-in user and stands inside the menu. */
+const appPages: RouteObject[] = [
+  page(paths.dashboard, () => import('@/app/routes/dashboard/dashboard')),
+  page(paths.inbox, () => import('@/app/routes/inbox/inbox')),
+  page(paths.profile, () => import('@/app/routes/employees/my-profile')),
+  page(paths.notifications.list, () => import('@/app/routes/notifications/notifications')),
+  needs(
+    'notification.manage_own_prefs',
+    page(
+      paths.notifications.settings,
+      () => import('@/app/routes/notifications/notification-settings'),
+    ),
+  ),
+  needs(
+    'ai.use',
+    page(paths.assistant, () => import('@/app/routes/assistant/assistant')),
+  ),
+
+  needs(
+    ['attendance.record', 'attendance.view'],
+    page(paths.attendance, () => import('@/app/routes/attendance/attendance')),
+  ),
+  needs(
+    ['leave.request', 'leave.view'],
+    page(paths.leave, () => import('@/app/routes/leave/leave')),
+  ),
+  needs(
+    ['calendar.manage_own', 'calendar.view_free_busy'],
+    page(paths.calendar, () => import('@/app/routes/calendar/calendar')),
+  ),
+  needs(
+    ['time.log', 'time.view'],
+    page(paths.time, () => import('@/app/routes/time/time')),
+  ),
+
+  needs(
+    'project.view',
+    page(paths.projects.list, () => import('@/app/routes/projects/projects')),
+    page(paths.projects.detail, () => import('@/app/routes/projects/project')),
+  ),
+  needs(
+    'task.view',
+    page(paths.tasks, () => import('@/app/routes/tasks/tasks')),
+  ),
+  needs(
+    'capacity.view',
+    page(paths.capacity, () => import('@/app/routes/capacity/capacity')),
+  ),
+
+  needs(
+    'employee.view_directory',
+    page(paths.employees.list, () => import('@/app/routes/employees/employees')),
+    page(paths.employees.detail, () => import('@/app/routes/employees/employee')),
+  ),
+  needs(
+    'employee.create',
+    page(paths.employees.new, () => import('@/app/routes/employees/employee-form')),
+  ),
+  needs(
+    'employee.update',
+    page(paths.employees.edit, () => import('@/app/routes/employees/employee-form')),
+  ),
+  needs(
+    'org.view',
+    page(paths.organization, () => import('@/app/routes/organization/organization')),
+  ),
+  // No route guard: assignees open their checklist and to-dos whatever their grants; the API decides what they see
+  // (ADR 0040), and an invisible checklist answers 404.
+  page(paths.checklists.list, () => import('@/app/routes/checklists/checklists')),
+  page(paths.checklists.detail, () => import('@/app/routes/checklists/checklist')),
+  needs(
+    'checklist.manage_templates',
+    // A new template is a dialog on the Templates tab; the old address leads there.
+    {
+      path: paths.checklists.newTemplate.path,
+      element: <Navigate to={paths.checklists.list.getHref({ tab: 'templates' })} replace />,
+    },
+    page(paths.checklists.template, () => import('@/app/routes/checklists/template')),
+  ),
+
+  needs(
+    'goal.view',
+    page(paths.goals.list, () => import('@/app/routes/goals/goals')),
+    page(paths.goals.detail, () => import('@/app/routes/goals/goal')),
+  ),
+  needs(
+    'one_on_one.manage',
+    page(paths.oneOnOnes.list, () => import('@/app/routes/one-on-ones/meetings')),
+    page(paths.oneOnOnes.detail, () => import('@/app/routes/one-on-ones/meeting')),
+  ),
+  needs(
+    ['feedback.give', 'feedback.view_received'],
+    page(paths.feedback, () => import('@/app/routes/feedback/feedback')),
+  ),
+  needs(
+    'skill.view',
+    page(paths.skills, () => import('@/app/routes/skills/skills')),
+  ),
+  needs(
+    'review.view',
+    page(paths.reviews.list, () => import('@/app/routes/reviews/reviews')),
+    page(paths.reviews.detail, () => import('@/app/routes/reviews/review')),
+  ),
+
+  needs(
+    'analytics.view_team',
+    page(paths.analytics, () => import('@/app/routes/analytics/analytics')),
+  ),
+  needs(
+    'admin.role.view',
+    page(paths.roles.list, () => import('@/app/routes/roles/roles')),
+    page(paths.roles.detail, () => import('@/app/routes/roles/role')),
+  ),
+  needs(
+    'admin.role.manage',
+    page(paths.roles.new, () => import('@/app/routes/roles/new-role')),
+  ),
+  needs(
+    'gdpr.manage_retention',
+    page(paths.retention, () => import('@/app/routes/retention/retention')),
+  ),
+  needs(
+    'admin.audit_log.view',
+    page(paths.auditLog, () => import('@/app/routes/audit-log/audit-log')),
+  ),
+  needs(
+    'admin.tenant.settings',
+    page(
+      paths.settings.workspace,
+      () => import('@/app/routes/workspace-settings/workspace-settings'),
+    ),
+  ),
+  page({ path: '*' }, () => import('@/app/routes/not-found')),
+];
+
+/**
+ * An error stops at the nearest boundary: a broken page leaves the menu usable, and only an error in the frame itself
+ * takes the whole screen.
+ */
+export const routes: RouteObject[] = [
   {
-    // Everything else needs a signed-in user.
-    element: <RequireAuth />,
+    ErrorBoundary: AppError,
     children: [
       {
-        element: <AppShell />,
+        element: <AuthLayout />,
+        children: [{ ErrorBoundary: PageError, HydrateFallback: Splash, children: publicPages }],
+      },
+      {
+        element: <RequireAuth />,
         children: [
-          { index: true, element: <DashboardPage /> },
-          ...NAV_ITEMS.filter(
-            (item) => item.path !== '/' && !IMPLEMENTED_PATHS.includes(item.path),
-          ).map((item) => ({
-            // Users without the item's permission see "no access" instead of the screen.
-            element: item.permission ? (
-              <RequirePermission permission={item.permission} />
-            ) : undefined,
-            children: [
-              {
-                path: item.path.slice(1),
-                element: <ModulePlaceholderPage labelKey={item.labelKey} />,
-              },
-            ],
-          })),
           {
-            element: <RequirePermission permission="employee.view_directory" />,
+            element: <AppShell />,
             children: [
-              { path: 'employees', element: <EmployeesPage /> },
-              { path: 'employees/:id', element: <EmployeeDetailPage /> },
+              { ErrorBoundary: PageError, HydrateFallback: PageLoading, children: appPages },
             ],
           },
-          {
-            element: <RequirePermission permission="project.view" />,
-            children: [
-              { path: 'projects', element: <ProjectsPage /> },
-              { path: 'projects/:id', element: <ProjectDetailPage /> },
-            ],
-          },
-          {
-            element: <RequirePermission permission="task.view" />,
-            children: [{ path: 'tasks', element: <TasksPage /> }],
-          },
-          {
-            element: <RequirePermission permission="goal.view" />,
-            children: [
-              { path: 'goals', element: <GoalsPage /> },
-              { path: 'goals/:id', element: <GoalDetailPage /> },
-            ],
-          },
-          {
-            element: <RequirePermission permission="one_on_one.manage" />,
-            children: [
-              { path: 'one-on-ones', element: <MeetingsPage /> },
-              { path: 'one-on-ones/:id', element: <MeetingDetailPage /> },
-            ],
-          },
-          {
-            element: <RequirePermission permission={['feedback.give', 'feedback.view_received']} />,
-            children: [{ path: 'feedback', element: <FeedbackPage /> }],
-          },
-          {
-            element: <RequirePermission permission="skill.view" />,
-            children: [{ path: 'skills', element: <SkillsPage /> }],
-          },
-          // No route guard: assignees open their checklist and to-dos whatever their grants; the API decides what they
-          // see (ADR 0040), and an invisible checklist answers 404.
-          { path: 'checklists', element: <ChecklistsPage /> },
-          { path: 'checklists/:id', element: <ChecklistDetailPage /> },
-          {
-            element: <RequirePermission permission="checklist.manage_templates" />,
-            children: [
-              // A new template is a dialog on the Templates tab; the old address leads there.
-              {
-                path: 'checklists/templates/new',
-                element: <Navigate to="/checklists?tab=templates" replace />,
-              },
-              { path: 'checklists/templates/:id', element: <TemplateEditorPage /> },
-            ],
-          },
-          {
-            element: <RequirePermission permission="review.view" />,
-            children: [
-              { path: 'reviews', element: <ReviewsPage /> },
-              { path: 'reviews/:id', element: <ReviewDetailPage /> },
-            ],
-          },
-          {
-            element: <RequirePermission permission="gdpr.manage_retention" />,
-            children: [{ path: 'retention', element: <RetentionPage /> }],
-          },
-          {
-            element: <RequirePermission permission="admin.audit_log.view" />,
-            children: [{ path: 'audit-log', element: <AuditLogPage /> }],
-          },
-          {
-            element: <RequirePermission permission="admin.tenant.settings" />,
-            children: [{ path: 'settings/workspace', element: <WorkspaceSettingsPage /> }],
-          },
-          {
-            element: <RequirePermission permission="admin.role.view" />,
-            children: [
-              { path: 'roles', element: <RolesPage /> },
-              { path: 'roles/:id', element: <RoleDetailPage /> },
-            ],
-          },
-          {
-            element: <RequirePermission permission="admin.role.manage" />,
-            children: [{ path: 'roles/new', element: <NewRolePage /> }],
-          },
-          {
-            element: <RequirePermission permission="ai.use" />,
-            children: [{ path: 'assistant', element: <AssistantPage /> }],
-          },
-          {
-            element: <RequirePermission permission="analytics.view_team" />,
-            children: [{ path: 'analytics', element: <AnalyticsPage /> }],
-          },
-          {
-            element: <RequirePermission permission="capacity.view" />,
-            children: [{ path: 'capacity', element: <CapacityPage /> }],
-          },
-          {
-            element: <RequirePermission permission={['time.log', 'time.view']} />,
-            children: [{ path: 'time', element: <TimePage /> }],
-          },
-          {
-            element: (
-              <RequirePermission permission={['calendar.manage_own', 'calendar.view_free_busy']} />
-            ),
-            children: [{ path: 'calendar', element: <CalendarPage /> }],
-          },
-          {
-            element: <RequirePermission permission={['attendance.record', 'attendance.view']} />,
-            children: [{ path: 'attendance', element: <AttendancePage /> }],
-          },
-          {
-            element: <RequirePermission permission={['leave.request', 'leave.view']} />,
-            children: [{ path: 'leave', element: <LeavePage /> }],
-          },
-          {
-            element: <RequirePermission permission="org.view" />,
-            children: [{ path: 'organization', element: <OrganizationPage /> }],
-          },
-          {
-            element: <RequirePermission permission="employee.create" />,
-            children: [{ path: 'employees/new', element: <EmployeeFormPage /> }],
-          },
-          {
-            element: <RequirePermission permission="employee.update" />,
-            children: [{ path: 'employees/:id/edit', element: <EmployeeFormPage /> }],
-          },
-          { path: 'profile', element: <MyProfilePage /> },
-          { path: 'notifications', element: <NotificationsPage /> },
-          { path: 'inbox', element: <InboxPage /> },
-          {
-            element: <RequirePermission permission="notification.manage_own_prefs" />,
-            children: [{ path: 'notifications/settings', element: <NotificationSettingsPage /> }],
-          },
-          { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],
@@ -254,6 +193,3 @@ export const routes: RouteObject[] = [
 ];
 
 export const createAppRouter = () => createBrowserRouter(routes);
-export const createTestRouter = (
-  initialEntries: NonNullable<Parameters<typeof createMemoryRouter>[1]>['initialEntries'],
-) => createMemoryRouter(routes, { initialEntries });

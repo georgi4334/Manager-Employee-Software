@@ -51,6 +51,7 @@
   "dismiss": "Dismiss",
   "empty": "Nothing to show here yet.",
   "hiddenForYou": "You do not have access to this widget; people who do will see it.",
+  "widgetFailed": "This widget could not be shown.",
   "viewAll": "View all",
   "loading": "Loading…",
   "failed": "This could not be loaded.",

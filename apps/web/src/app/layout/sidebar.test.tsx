@@ -1,10 +1,10 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { SIDEBAR_STORAGE_KEY, reloadSidebarState } from '@/shared/stores/sidebar.store';
-import { initTestI18n } from '@/tests/i18n';
-import { server, signedInHandlers, userWithRole } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { SIDEBAR_STORAGE_KEY, reloadSidebarState } from '@/stores/sidebar.store';
+import { initTestI18n } from '@/testing/i18n';
+import { server, signedInHandlers, userWithRole } from '@/testing/server';
+import { renderApp } from '@/testing/utils';
 
 const menu = () => screen.getByRole('navigation', { name: 'Main navigation' });
 const shell = () => menu().closest('aside')!.parentElement!;
@@ -25,7 +25,7 @@ describe('collapsible sidebar', () => {
     expect(within(leave).getByText('Leave')).toHaveClass('sr-only');
     // group headings still name their lists; sections of the open page are left to the page's tabs
     expect(within(menu()).getByRole('list', { name: 'My workday' })).toBeInTheDocument();
-    expect(within(menu()).queryByRole('list', { name: /Sections of/ })).toBeNull();
+    expect(within(menu()).queryByRole('list', { name: /Sections of/ })).not.toBeInTheDocument();
     expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe('collapsed');
 
     await user.click(screen.getByRole('button', { name: 'Expand menu' }));

@@ -1,0 +1,284 @@
+import type { GrantedPermissions } from '@intime/contracts';
+import {
+  Bell,
+  Sparkles,
+  Building2,
+  CalendarOff,
+  ShieldCheck,
+  Archive,
+  ScrollText,
+  ChevronDown,
+  X,
+  UserRound,
+  SlidersHorizontal,
+  Languages,
+  Settings,
+  LogOut,
+} from 'lucide-react';
+import { useState, useRef, useId, useEffect, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '@/components/layouts/language-switcher';
+import { Button } from '@/components/ui/button';
+import { paths } from '@/config/paths';
+import { usePresence } from '@/hooks/use-presence';
+import { useCurrentUser, useSignOut } from '@/lib/auth';
+import { userHasPermission } from '@/lib/authorization';
+import { CompactMenuSwitch } from './compact-menu-switch';
+import { type SettingLink, Section, SettingRow } from './setting-row';
+import { ThemeChoice } from './theme-choice';
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * The profile button of the header and the drawer behind it: the account, personal preferences, shortcuts to every
+ * settings page the person may open, and sign out.
+ */
+export function ProfileDrawer() {
+  const { t } = useTranslation(['common', 'nav']);
+  const { data: user } = useCurrentUser();
+  const signOut = useSignOut();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const presence = usePresence(open);
+
+  // Keyboard and focus: move into the drawer, give the focus back to the button when it closes.
+  useEffect(() => {
+    if (!open) return;
+    const button = trigger.current;
+    closeButton.current?.focus();
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      button?.focus();
+    };
+  }, [open]);
+
+  if (!user) return null;
+
+  // Keep Tab inside the drawer while it is open.
+  const trapTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return;
+    const items = [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const granted = user.permissions as GrantedPermissions | undefined;
+  const allowed = (links: SettingLink[]) =>
+    links.filter((link) => !link.permission || userHasPermission(granted, link.permission));
+
+  const personal = allowed([
+    {
+      to: paths.notifications.settings.getHref(),
+      icon: Bell,
+      label: t('account.notifications'),
+      hint: t('account.notificationsHint'),
+    },
+    {
+      to: paths.assistant.getHref({ tab: 'settings' }),
+      icon: Sparkles,
+      label: t('account.assistant'),
+      hint: t('account.assistantHint'),
+      permission: 'ai.use',
+    },
+  ]);
+  const workspace = allowed([
+    {
+      to: paths.settings.workspace.getHref(),
+      icon: Building2,
+      label: t('account.workspaceSettings'),
+      hint: t('account.workspaceSettingsHint'),
+      permission: 'admin.tenant.settings',
+    },
+    {
+      to: paths.leave.getHref({ tab: 'settings' }),
+      icon: CalendarOff,
+      label: t('account.leave'),
+      hint: t('account.leaveHint'),
+      permission: 'leave.manage_types_policies',
+    },
+    {
+      to: paths.roles.list.getHref(),
+      icon: ShieldCheck,
+      label: t('nav:roles'),
+      hint: t('account.rolesHint'),
+      permission: 'admin.role.view',
+    },
+    {
+      to: paths.retention.getHref(),
+      icon: Archive,
+      label: t('nav:retention'),
+      hint: t('account.retentionHint'),
+      permission: 'gdpr.manage_retention',
+    },
+    {
+      to: paths.auditLog.getHref(),
+      icon: ScrollText,
+      label: t('nav:auditLog'),
+      hint: t('account.auditLogHint'),
+      permission: 'admin.audit_log.view',
+    },
+  ]);
+
+  const name = user.email.split('@')[0] ?? user.email;
+  const role = user.roles[0]?.name;
+  const roles = user.roles.map((r) => r.name);
+  const close = () => setOpen(false);
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={t('accountMenu')}
+        title={t('accountMenu')}
+        onClick={() => setOpen(true)}
+        className="flex min-h-11 items-center gap-3 rounded-xl p-1 transition-colors hover:bg-surface-muted active:scale-[0.97] md:pr-2"
+      >
+        <span
+          aria-hidden="true"
+          className="grid size-9 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground"
+        >
+          {name.slice(0, 2).toUpperCase()}
+        </span>
+        <span aria-hidden="true" className="hidden text-left md:block">
+          <span className="block max-w-44 truncate text-sm font-semibold leading-tight">
+            {name}
+          </span>
+          {role && (
+            <span className="block max-w-44 truncate text-xs text-muted-foreground">{role}</span>
+          )}
+        </span>
+        <ChevronDown className="hidden size-4 text-muted-foreground md:block" aria-hidden="true" />
+      </button>
+      {presence.mounted &&
+        // On the page body, not inside the header: the header is its own stacking context and the
+        // bottom navigation would otherwise cover the drawer on phones.
+        createPortal(
+          <>
+            <div
+              aria-hidden="true"
+              data-state={presence.state}
+              className="motion-fade scrim fixed inset-0 z-40"
+              onClick={close}
+            />
+            <div
+              ref={panel}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
+              data-state={presence.state}
+              onKeyDown={trapTab}
+              className="motion-sheet-right menu-panel fixed inset-y-2 right-0 z-50 flex w-full max-w-sm flex-col rounded-none rounded-l-3xl border-y-0 border-r-0 p-0"
+            >
+              <div className="flex items-start gap-3 border-b border-border p-4">
+                <span
+                  aria-hidden="true"
+                  className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-base font-semibold text-accent-foreground"
+                >
+                  {name.slice(0, 2).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 id={titleId} className="truncate text-base font-semibold">
+                    {user.email}
+                  </h2>
+                  <p className="truncate text-sm text-muted-foreground">{user.workspace.name}</p>
+                  {roles.length > 0 && (
+                    <ul className="mt-1.5 flex flex-wrap gap-1" aria-label={t('account.roles')}>
+                      {roles.map((r) => (
+                        <li
+                          key={r}
+                          className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground"
+                        >
+                          {r}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <Button
+                  ref={closeButton}
+                  variant="ghost"
+                  size="icon"
+                  className="-mr-1 -mt-1 shrink-0"
+                  aria-label={t('close')}
+                  onClick={close}
+                >
+                  <X className="size-5" aria-hidden="true" />
+                </Button>
+              </div>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-4">
+                <Section icon={UserRound} title={t('account.sectionAccount')}>
+                  <SettingRow
+                    link={{
+                      to: paths.profile.getHref(),
+                      icon: UserRound,
+                      label: t('profile'),
+                      hint: t('account.profileHint'),
+                    }}
+                    onClick={close}
+                  />
+                </Section>
+
+                <Section icon={SlidersHorizontal} title={t('account.sectionPreferences')}>
+                  <div className="space-y-4 px-1">
+                    <LanguageSwitcher showLabel icon={Languages} />
+                    <ThemeChoice />
+                    <CompactMenuSwitch />
+                  </div>
+                </Section>
+
+                {personal.length > 0 && (
+                  <Section icon={Settings} title={t('account.sectionSettings')}>
+                    {personal.map((link) => (
+                      <SettingRow key={link.to} link={link} onClick={close} />
+                    ))}
+                  </Section>
+                )}
+
+                {workspace.length > 0 && (
+                  <Section icon={Building2} title={t('account.sectionWorkspace')}>
+                    {workspace.map((link) => (
+                      <SettingRow key={link.to} link={link} onClick={close} />
+                    ))}
+                  </Section>
+                )}
+              </div>
+
+              <div className="border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                <Button
+                  variant="secondary"
+                  className="w-full text-danger"
+                  disabled={signOut.isPending}
+                  onClick={() => signOut.mutate()}
+                >
+                  <LogOut className="size-5" aria-hidden="true" />
+                  {t('signOut')}
+                </Button>
+              </div>
+            </div>
+          </>,
+          document.body,
+        )}
+    </>
+  );
+}

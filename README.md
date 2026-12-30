@@ -257,7 +257,7 @@ docs/         Data model, permission matrix, roadmap, deployment runbook, decisi
 docker/       Local Postgres set-up (roles for the app, the system and migrations)
 ```
 
-Inside the apps, code is organised by feature: `apps/web/src/features/<feature>` and `apps/api/src/modules/<feature>`.
+Inside the apps, code is organised by feature: `apps/web/src/features/<feature>` and `apps/api/src/modules/<feature>`. The web app follows [bulletproof-react](https://github.com/alan2207/bulletproof-react); what that means here is in [ADR 0049](docs/adr/0049-frontend-architecture.md).
 
 ## Documentation
 

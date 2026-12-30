@@ -1,10 +1,10 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { initTestI18n } from '@/tests/i18n';
-import { openAccountMenu, renderApp } from '@/tests/utils';
-import { formatDate, formatNumber } from '@/shared/lib/format';
-import { changeLanguage, i18n } from '.';
+import { changeLanguage, i18n } from '@/i18n';
+import { initTestI18n } from '@/testing/i18n';
+import { openAccountMenu, renderApp } from '@/testing/utils';
+import { formatDate, formatNumber } from '@/utils/format';
 import { LANGUAGE_STORAGE_KEY } from './languages';
 
 describe('language switcher', () => {
