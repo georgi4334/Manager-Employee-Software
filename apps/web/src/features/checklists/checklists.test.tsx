@@ -781,6 +781,33 @@ describe('template editor', () => {
     expect(await main().findByRole('list', { name: 'Templates' })).toBeInTheDocument();
   });
 
+  it('goes on to the next step with Enter; an empty one at the end does not stop saving', async () => {
+    server.use(...signedInHandlers(userWithRole('hr')));
+    const [laptop] = template().items;
+    const calls = serve({
+      templates: [
+        template({ items: [laptop!, { ...laptop!, id: uuid(72), title: 'Lunch', offsetDays: 0 }] }),
+      ],
+    });
+    await renderApp(`/checklists/templates/${uuid(70)}`);
+    const user = userEvent.setup();
+    await user.click(await main().findByRole('button', { name: /^LaptopHR/ }));
+    await user.type(main().getByLabelText('Title'), ' and dock{Enter}');
+    // the next step opens, nothing is added in the middle of a correction
+    expect(main().getAllByRole('listitem')).toHaveLength(2);
+    expect(main().getByLabelText('Title')).toHaveValue('Lunch');
+    expect(main().getByLabelText('Title')).toHaveFocus();
+    // after the last one there is room for another, which may stay empty
+    await user.keyboard('{Enter}');
+    expect(main().getAllByRole('listitem')).toHaveLength(3);
+    await user.click(main().getByRole('button', { name: 'Save template' }));
+    await waitFor(() =>
+      expect(calls.puts.at(-1)?.body).toMatchObject({
+        items: [{ title: 'Laptop and dock' }, { title: 'Lunch' }],
+      }),
+    );
+  });
+
   it('does not drop a step whose title was cleared', async () => {
     server.use(...signedInHandlers(userWithRole('hr')));
     const calls = serve();

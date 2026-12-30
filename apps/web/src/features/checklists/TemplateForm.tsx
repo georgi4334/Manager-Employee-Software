@@ -53,6 +53,8 @@ export function TemplateForm({
   const steps = useFieldArray({ control: form.control, name: 'items' });
   const kind = useWatch({ control: form.control, name: 'kind' });
   const titles = useWatch({ control: form.control, name: 'items' }).map((s) => s.title.trim());
+  /** The steps the template came with; clearing one of these is a mistake to point out, not a step to drop. */
+  const [saved] = useState(() => new Set(steps.fields.map((field) => field.id)));
   /** The step that is open for writing. */
   const [openAt, setOpenAt] = useState<number | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -87,14 +89,14 @@ export function TemplateForm({
   };
 
   const submit = (event: FormEvent) => {
-    // Enter leaves an empty step at the end of a new template: steps nobody wrote in do not count.
-    if (!template) {
-      const all = form.getValues('items');
-      const written = all.filter((s) => s.title.trim() || s.description.trim());
-      if (written.length < all.length) {
-        steps.replace(written);
-        setOpenAt(null);
-      }
+    // Enter leaves an empty step at the end: added steps nobody wrote in do not count.
+    const items = form.getValues('items');
+    const blank = steps.fields.flatMap(({ id }, i) =>
+      saved.has(id) || items[i]?.title.trim() || items[i]?.description.trim() ? [] : [i],
+    );
+    if (blank.length > 0) {
+      steps.remove(blank);
+      setOpenAt(null);
     }
     void form.handleSubmit(
       (values) =>
@@ -167,7 +169,9 @@ export function TemplateForm({
                 active={openAt === i}
                 onToggle={() => setOpenAt(openAt === i ? null : i)}
                 onNext={() => {
-                  if (titles[i]) addStep();
+                  // correcting an existing template goes through its steps; only the last one adds another
+                  if (template && i < steps.fields.length - 1) setOpenAt(i + 1);
+                  else if (titles[i]) addStep();
                 }}
                 onRemove={() => {
                   removeStep(i);
