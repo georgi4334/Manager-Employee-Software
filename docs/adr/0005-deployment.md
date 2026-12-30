@@ -60,12 +60,12 @@ Nothing secret is in git; `render.yaml` marks them `sync: false`.
 - Cold starts: API (~30–60 s) and database (a few seconds) after idle. Acceptable per project decision.
 - Nothing keeps the API awake, so the notification worker only runs when someone uses the app (ADR 0004). Time-based
   features (reminders) will need an external pinger or scheduler; decide when the first one is built.
-- Backups: the free database has short point-in-time recovery only. Before real customer data: scheduled `pg_dump`
-  to EU storage (open item in the runbook).
+- Backups: the free database has short point-in-time recovery only. A daily encrypted backup in EU storage is
+  [ADR 0048](0048-backups-and-error-alerts.md); it must be set up before real customer data (runbook, step 7).
 - Single points to move later: each part is replaceable (Fly.io/Koyeb for the API, Supabase for the database,
   Brevo for email) because configuration is environment variables only.
 
 ## Not in this step
 
-Custom domains and DKIM/SPF for the mail domain (needs a domain), error monitoring (Sentry EU), automated database
-backups, preview environments, end-to-end tests against production.
+Custom domains and DKIM/SPF for the mail domain (needs a domain), preview environments, end-to-end tests against
+production. Error alerts and database backups followed in [ADR 0048](0048-backups-and-error-alerts.md).

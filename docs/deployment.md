@@ -59,6 +59,76 @@ pnpm --filter @intime/api tenant:create --name "Acme" --slug acme --admin-email 
 
 The admin receives an invitation email; open the link, set a password.
 
+## 6. Error alerts (Sentry, EU)
+
+Reasons and what is sent: [ADR 0048](adr/0048-backups-and-error-alerts.md).
+
+1. Create a Sentry organization with **Data Storage Location: European Union** (it cannot be changed later) and a project
+   for Node.js. Skip Sentry's own installation steps: the API needs no SDK.
+2. In the organization's Security & Privacy settings, turn on "Prevent Storing of IP Addresses".
+3. Check that the project's alert rule emails you about every new issue.
+4. Copy the project's DSN (Client Keys). It must contain `.ingest.de.sentry.io`, otherwise the API refuses to start.
+   Send a test: `SENTRY_DSN='…' pnpm --filter @intime/api alerts:test` (after a build). It appears as "AlertTest".
+5. Set `SENTRY_DSN` on Render.
+
+## 7. Backups (Cloudflare R2, EU)
+
+Do this before the first real customer data. The backup runs in the hourly reminder call, so step 4 must have
+`REMINDERS_URL` and `REMINDERS_TOKEN` set.
+
+1. **Bucket**: Cloudflare → R2 → create `intime-backups` with **jurisdiction European Union** (it cannot be changed later).
+   In its settings add
+   - an object lifecycle rule: delete objects after **30 days**;
+   - a bucket lock rule for all objects: **29 days**. Nobody, the API included, can delete or replace a backup earlier.
+2. **Access**: R2 → API tokens → create one with "Object Read & Write" for **this bucket only**. Note the access key id, the
+   secret and the EU endpoint (`https://<account>.eu.r2.cloudflarestorage.com`, without the bucket).
+3. **Key pair**, on your machine, after a build:
+
+   ```bash
+   pnpm --filter @intime/api backup:keygen --out <a folder outside the project>/intime-backup-key.txt
+   ```
+
+   Put the file in a password manager and in one other safe place. **Without it no backup can be opened**, and nobody can
+   replace it. The command prints the public key.
+
+4. **Render**: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` and
+   `BACKUP_AGE_RECIPIENT` (the public key, one long line). Set all five or the API refuses to start.
+5. **Prove it**: run the `Reminders` workflow by hand. Its answer says `"backups":1` and the bucket holds
+   `intime-<date>.jsonl.gz.age`. Download the file and check it (below). Sentry now shows the monitor `database-backup`
+   and emails when a day passes without a backup.
+
+### Check a backup (monthly)
+
+```bash
+pnpm --filter @intime/api backup:restore --file <downloaded file> --key <key file> --check
+```
+
+It decrypts the whole file and says when it was made, by which release and how many rows it holds. It needs no database.
+
+### Restore a backup
+
+1. Stop the API (Render → Suspend), so nobody works in a database that is about to be replaced.
+2. Download the newest good file and check it as above. Note the **release** it names.
+3. Create a new empty database (Neon, Frankfurt) and run `ops/bootstrap-db.sql` on it (step 2 of this runbook).
+4. Migrate it with that release, then restore:
+
+   ```bash
+   git checkout <release> && pnpm install && pnpm turbo run build --filter=@intime/api
+   MIGRATION_DATABASE_URL='<new database, owner>' pnpm --filter @intime/api db:deploy
+   RESTORE_DATABASE_URL='<new database, owner>' pnpm --filter @intime/api backup:restore --file <file> --key <key file>
+   git checkout main
+   ```
+
+   It works completely or changes nothing. It refuses a database that already holds rows.
+
+5. Point `DATABASE_URL` and `SYSTEM_DATABASE_URL` (Render) and `MIGRATION_DATABASE_URL` (GitHub) to the new database, keep
+   `AI_KEY_ENCRYPTION_KEY`, resume the API and run the Deploy workflow: it applies newer migrations.
+6. **Repeat erasures** (GDPR): people erased after the backup are back. If the old database still answers, list them with
+   `SELECT created_at, tenant_id, entity_id FROM audit_log WHERE action = 'privacy.erased' AND created_at > '<backup time>'`
+   and erase them again; otherwise ask HR of every workspace. Automatic erasures repeat themselves.
+7. Tell the workspaces what is lost (everything after the backup), that everybody signs in again and that open invitations
+   must be sent again. A notification from around the backup may arrive twice.
+
 ## Operations
 
 - **Slow first request** is normal (API and database wake up); the app shows a banner.
@@ -66,7 +136,9 @@ The admin receives an invitation email; open the link, set a password.
 - **Rollback**: Render → Deploys → redeploy the previous one. Migrations are backward compatible, so the old code
   still works with the new schema; never edit a migration that has been deployed.
 - **Failed deploy workflow**: fix forward or re-run it (workflow_dispatch); steps are idempotent.
-- **Open items**: scheduled database backups, error monitoring, custom domain + SPF/DKIM.
+- **Alerts**: Sentry emails about unexpected errors, a failed start and a missing backup. The request id of an alert leads
+  to the full log line on Render.
+- **Open items**: errors in the browser, uptime check of the public address, custom domain + SPF/DKIM.
 - **Reminders**: the `Reminders` workflow calls `POST /api/v1/internal/reminders/run` every hour (it also wakes the
   free API). Check its runs in GitHub → Actions; a `401` means the two `REMINDERS_TOKEN` values differ, a `404` that
   Render has none. Each record is reminded once.

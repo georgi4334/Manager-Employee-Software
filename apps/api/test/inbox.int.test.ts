@@ -69,6 +69,7 @@ describe.skipIf(!urls)('inbox and notification preferences over HTTP (real datab
       ['get', '/api/v1/notifications/unread-count'],
       ['post', '/api/v1/notifications/read-all'],
       ['post', '/api/v1/notifications/0192f5a0-0000-7000-8000-00000000000a/read'],
+      ['post', '/api/v1/notifications/0192f5a0-0000-7000-8000-00000000000a/unread'],
       ['get', '/api/v1/notifications/preferences'],
       ['put', '/api/v1/notifications/preferences'],
     ] as const)('%s %s needs a signed-in user', async (method, path) => {
@@ -255,6 +256,63 @@ describe.skipIf(!urls)('inbox and notification preferences over HTTP (real datab
       expect(
         (await system.notification.findUniqueOrThrow({ where: { id: foreign.id } })).readAt,
       ).toBeNull();
+    });
+
+    it('marks a read one unread again: the count goes up, repeating it changes nothing', async () => {
+      const ws = await workspace('acme');
+      const maria = await member(ws, 'maria@acme.eu');
+      const first = await give(ws.tenantId, maria.id, 'a', { readAt: new Date() });
+      const other = await give(ws.tenantId, maria.id, 'b', { readAt: new Date() });
+      const unread = async () =>
+        (await maria.agent.get('/api/v1/notifications/unread-count')).body.unreadCount;
+      expect(await unread()).toBe(0);
+
+      for (let i = 0; i < 2; i++) {
+        expect((await maria.agent.post(`/api/v1/notifications/${first.id}/unread`)).status).toBe(
+          204,
+        );
+        expect(await unread()).toBe(1);
+      }
+      const list = notificationListSchema.parse(
+        (await maria.agent.get('/api/v1/notifications?unreadOnly=true')).body,
+      );
+      expect(list.items.map((n) => n.id)).toEqual([first.id]);
+      expect(
+        (await system.notification.findUniqueOrThrow({ where: { id: other.id } })).readAt,
+      ).toBeInstanceOf(Date);
+
+      expect((await maria.agent.post(`/api/v1/notifications/${first.id}/read`)).status).toBe(204);
+      expect(await unread()).toBe(0);
+    });
+
+    it('nobody marks somebody else’s, another workspace’s, a missing or a malformed one unread', async () => {
+      const acme = await workspace('acme');
+      const beta = await workspace('beta');
+      const maria = await member(acme, 'maria@acme.eu');
+      const ivan = await member(acme, 'ivan@acme.eu');
+      const emma = await member(beta, 'emma@beta.eu');
+      const mine = await give(acme.tenantId, maria.id, 'mine', { readAt: new Date() });
+      const foreign = await give(beta.tenantId, emma.id, 'foreign', { readAt: new Date() });
+      const emailOnly = await give(acme.tenantId, ivan.id, 'mail', {
+        readAt: new Date(),
+        inApp: false,
+      });
+      for (const id of [
+        mine.id,
+        foreign.id,
+        emailOnly.id,
+        '0192f5a0-0000-7000-8000-0000000000ff',
+      ]) {
+        const res = await ivan.agent.post(`/api/v1/notifications/${id}/unread`);
+        expect([res.status, errorCode(res)]).toEqual([404, 'NOT_FOUND']);
+      }
+      const malformed = await ivan.agent.post('/api/v1/notifications/not-a-uuid/unread');
+      expect([malformed.status, errorCode(malformed)]).toEqual([400, 'VALIDATION_FAILED']);
+      expect(
+        await system.notification.count({
+          where: { id: { in: [mine.id, foreign.id, emailOnly.id] }, readAt: null },
+        }),
+      ).toBe(0);
     });
 
     it('"read all" marks only my notifications', async () => {

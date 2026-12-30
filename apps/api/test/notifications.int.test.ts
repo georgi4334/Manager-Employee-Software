@@ -297,6 +297,21 @@ describe.skipIf(!urls)('notifications pipeline (real database)', () => {
     });
   });
 
+  it('delivers an event published while a run is going on in the extra round of that run', async () => {
+    const maria = await user(tenantA, 'maria@acme.eu');
+    const claim = processor.claim.bind(processor);
+    vi.spyOn(processor, 'claim').mockImplementationOnce(async (limit, now) => {
+      const taken = await claim(limit, now);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await publish(tenantA, maria.id);
+      void worker.runOnce(); // what waking the worker after the commit does
+      return taken;
+    });
+    await worker.runOnce();
+    expect((await events()).map((e) => e.status)).toEqual(['done']);
+    expect(await notifications()).toHaveLength(1);
+  });
+
   describe('retries', () => {
     it('a temporary failure is retried later with a growing delay, then succeeds', async () => {
       const maria = await user(tenantA, 'maria@acme.eu');
@@ -506,6 +521,9 @@ describe.skipIf(!urls)('notifications pipeline (real database)', () => {
       await make('recent-read', { readAt: ago(5), createdAt: ago(10) });
       await make('old-unread', { createdAt: ago(RETENTION.unreadNotificationDays + 1) });
       await make('unread-90d', { createdAt: ago(100) });
+      // switched to unread and back just now: that does not keep it for ever
+      await make('reread-old', { readAt: now, createdAt: ago(RETENTION.notificationDays + 1) });
+      await make('reread-recent', { readAt: now, createdAt: ago(200) });
       await make('old-but-email-pending', {
         readAt: ago(300),
         createdAt: ago(300),
@@ -534,12 +552,18 @@ describe.skipIf(!urls)('notifications pipeline (real database)', () => {
       await rawEvent({ status: 'processing', createdAt: ago(400) });
 
       const result = await retention.purge(now);
-      expect(result).toEqual({ notifications: 2, events: 2 });
+      expect(result).toEqual({ notifications: 3, events: 2 });
       expect(
         (await notifications())
           .map((n) => (n.params as { roleNames: string[] }).roleNames[0])
           .sort(),
-      ).toEqual(['old-but-email-pending', 'old-but-email-sending', 'recent-read', 'unread-90d']);
+      ).toEqual([
+        'old-but-email-pending',
+        'old-but-email-sending',
+        'recent-read',
+        'reread-recent',
+        'unread-90d',
+      ]);
       expect((await events()).map((e) => e.status).sort()).toEqual([
         'dead',
         'done',

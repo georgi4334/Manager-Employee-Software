@@ -3,27 +3,23 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { usePresence } from '@/shared/lib/motion';
-import { useUnreadCount } from './hooks';
+import { useArrivals } from './hooks';
 
 const VISIBLE_MS = 6000;
 
-/** Slides in from the top when the unread count grows while the app is open (not on first load). */
+/** Slides in from the top when something new arrives while the app is open (not on first load). */
 export function NotificationToast() {
   const { t } = useTranslation('notifications');
-  const { data: unread } = useUnreadCount();
+  const { news } = useArrivals();
   const { pathname } = useLocation();
-  const [seen, setSeen] = useState<number | undefined>(undefined);
-  const [added, setAdded] = useState(1);
+  const [seen, setSeen] = useState(news.id);
   const [open, setOpen] = useState(false);
   const presence = usePresence(open);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  if (unread !== undefined && unread !== seen) {
-    setSeen(unread);
-    if (seen !== undefined && unread > seen && pathname !== '/notifications') {
-      setAdded(unread - seen);
-      setOpen(true);
-    }
+  if (news.id !== seen) {
+    setSeen(news.id);
+    if (pathname !== '/notifications') setOpen(true);
   }
 
   useEffect(() => {
@@ -31,7 +27,7 @@ export function NotificationToast() {
     timer.current = setTimeout(() => setOpen(false), VISIBLE_MS);
     return () => clearTimeout(timer.current);
     // A newer notification restarts the countdown.
-  }, [open, added, seen]);
+  }, [open, seen]);
 
   if (!presence.mounted) return null;
 
@@ -42,7 +38,7 @@ export function NotificationToast() {
       className="motion-toast fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl glass p-2 pl-4"
     >
       <Bell className="size-5 shrink-0 text-primary" aria-hidden="true" />
-      <p className="flex-1 text-sm font-medium">{t('toast', { count: added })}</p>
+      <p className="flex-1 text-sm font-medium">{t('toast', { count: news.added })}</p>
       <Link
         to="/notifications"
         onClick={() => setOpen(false)}

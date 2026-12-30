@@ -174,7 +174,8 @@ minutes" / "Your 8 hours end at 16:00". A lead whose moment has already passed c
   update, so a race with a check-out is harmless). It runs before the own status, check-in and check-out, before the
   lists, days and presence, and in the hourly sweep as the step `autoCheckouts`, which `AttendanceSweep` registers
   (ADR 0017) before its reminder about open records (`attendance`), so a record is closed even when nobody looks and
-  is never reported as a forgotten check-out.
+  is never reported as a forgotten check-out. The reminder also leaves out records whose moment has passed, in case
+  closing them failed in that sweep (each step has its own transaction).
 - Checking out by hand clears the moment; records typed in, changed or deleted for the person move it
   (`realignAutoCheckout`, dropped once the target is reached). An auto-closed record keeps the moment
   (`check_out_at = auto_checkout_at`); the record stays `source = clock` and nothing is audited (the person's own choice);

@@ -53,6 +53,8 @@ export default tseslint.config(
       'apps/api/src/modules/privacy/erasure.service.ts',
       // Lists the workspaces for the automatic retention run; everything else goes through TenantDb and ErasureService.
       'apps/api/src/modules/privacy/retention.runner.ts',
+      // Reads the whole database for the encrypted backup, in a read-only transaction (ADR 0048).
+      'apps/api/src/modules/backup/backup-export.ts',
     ],
     rules: {
       'no-restricted-imports': [

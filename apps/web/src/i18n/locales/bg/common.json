@@ -65,6 +65,7 @@
   "minute": "Минута",
   "datePlaceholder": "ГГГГ-ММ-ДД",
   "timePlaceholder": "ЧЧ:ММ",
+  "percent": "{{pct}} %",
   "late": "Закъсняло",
   "milestone": {
     "done": "изпълнено",

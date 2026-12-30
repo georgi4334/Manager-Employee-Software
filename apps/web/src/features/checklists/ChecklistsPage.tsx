@@ -1,29 +1,37 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import type { ChecklistQuery, MyChecklistItem } from '@intime/contracts';
 import { ClipboardList, Plus } from 'lucide-react';
-import { LateBadge } from '@/shared/ui/late-badge';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { usePermission } from '@/features/auth/permissions';
-import { useChart } from '@/features/organization/hooks';
 import { useVisibleSections } from '@/app/sections';
 import { formatDay } from '@/shared/lib/format';
+import { useItemDialog } from '@/shared/lib/use-item-dialog';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
-import { Capsule } from '@/shared/ui/progress';
+import { LateBadge } from '@/shared/ui/late-badge';
+import { Modal } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
 import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
 import { TabContent, TabList } from '@/shared/ui/tabs';
-import { initials } from '@/shared/ui/tiles';
-import { startFormSchema, toStartRequest, type StartFormValues } from './forms';
+import { Chip, initials } from '@/shared/ui/tiles';
+import { BottomToast } from '@/shared/ui/toast';
 import { PAGE_SIZE } from './api';
-import { useChecklists, useMyItems, useStartChecklist, useTemplates, useTickItem } from './hooks';
-import { KindPill, StateChip, StatusPill, TickButton, itemState, useToday } from './ui';
+import { useChecklists, useMyItems, useTemplates, useTickItem } from './hooks';
+import { StartForm } from './StartForm';
+import { TemplateCard } from './TemplateCard';
+import { TemplateForm } from './TemplateForm';
+import {
+  ChecklistProgress,
+  DueBadge,
+  DueTile,
+  KindPill,
+  StatusPill,
+  TickButton,
+  useToday,
+} from './ui';
 import { useChecklistErrors } from './use-checklist-errors';
 
 type Tab = 'mine' | 'people' | 'templates';
@@ -99,12 +107,12 @@ function MineTab() {
       {items.length === 0 ? (
         <Empty text={t('mine.empty')} />
       ) : (
-        <ul aria-label={t('tabs.mine')} className="divide-y divide-border rounded-xl glass">
+        <ul aria-label={t('tabs.mine')} className="space-y-3">
           {items.map((item) => (
             <MyItemRow
               key={item.id}
               item={item}
-              state={itemState(item, today)}
+              today={today}
               language={language}
               busy={tick.isPending}
               onTick={() =>
@@ -123,13 +131,13 @@ function MineTab() {
 
 function MyItemRow({
   item,
-  state,
+  today,
   language,
   busy,
   onTick,
 }: {
   item: MyChecklistItem;
-  state: ReturnType<typeof itemState>;
+  today: string;
   language: string;
   busy: boolean;
   onTick: () => void;
@@ -137,27 +145,38 @@ function MyItemRow({
   const { t } = useTranslation('checklists');
   const who = item.checklist.employee;
   return (
-    <li className="flex items-start gap-2 p-3 sm:px-4">
-      <TickButton title={item.title} done={false} disabled={busy} onToggle={onTick} />
-      <div className="min-w-0 flex-1 py-1.5">
-        <p className="break-words font-semibold leading-snug">{item.title}</p>
-        <p className="break-words text-sm text-muted-foreground">
-          {t('mine.of', {
-            kind: t(`kind.${item.checklist.kind}`),
-            name: `${who.firstName} ${who.lastName}`,
-          })}{' '}
-          · {t('due', { date: formatDay(item.dueDate, language) })}
-          {!item.mine && <> · {t('mine.forHr')}</>}
-        </p>
-        <Link
-          to={`/checklists/${item.checklist.id}`}
-          className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
-        >
-          {t('mine.open')}
-        </Link>
-      </div>
-      <div className="py-2">
-        <StateChip state={state} />
+    <li className="relative flex items-start gap-2 rounded-xl glass glass-hover p-4 sm:gap-3 sm:px-5 sm:py-6">
+      {/* Above the stretched link of the title, which makes the rest of the card open the checklist. */}
+      <TickButton
+        title={item.title}
+        done={false}
+        disabled={busy}
+        onToggle={onTick}
+        className="relative z-10 mt-1.5"
+      />
+      <DueTile item={item} today={today} />
+      <div className="min-w-0 flex-1 space-y-2 sm:flex sm:items-start sm:justify-between sm:gap-3 sm:space-y-0">
+        <div className="min-w-0 space-y-1">
+          <Link
+            to={`/checklists/${item.checklist.id}`}
+            className="block break-words text-base font-semibold leading-snug after:absolute after:inset-0 after:content-['']"
+          >
+            {item.title}
+          </Link>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="min-w-0 break-words">
+              {t('mine.of', {
+                kind: t(`kind.${item.checklist.kind}`),
+                name: `${who.firstName} ${who.lastName}`,
+              })}
+            </span>
+            {!item.mine && <Chip>{t('mine.forHr')}</Chip>}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-col sm:items-end">
+          <DueBadge item={item} today={today} />
+          <span className="text-sm font-medium">{formatDay(item.dueDate, language)}</span>
+        </div>
       </div>
     </li>
   );
@@ -172,7 +191,8 @@ function PeopleTab() {
   const canStart = usePermission('checklist.manage');
   const [kind, setKind] = useState<ChecklistQuery['kind']>('all');
   const [status, setStatus] = useState<ChecklistQuery['status']>('open');
-  const [starting, setStarting] = useState(false);
+  const starting = useItemDialog();
+  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
   const [page, setPage] = useState(1);
   const query = useChecklists({ kind, status, page });
   const pages = query.data ? Math.max(1, Math.ceil(query.data.total / PAGE_SIZE)) : 1;
@@ -217,14 +237,33 @@ function PeopleTab() {
             )}
           </Field>
         </div>
-        {canStart && !starting && (
-          <Button className="w-full sm:ml-auto sm:w-auto" onClick={() => setStarting(true)}>
+        {canStart && (
+          <Button
+            className="w-full sm:ml-auto sm:w-auto"
+            aria-haspopup="dialog"
+            onClick={() => starting.show()}
+          >
             <Plus className="size-4" aria-hidden="true" />
             {t('people.start')}
           </Button>
         )}
       </div>
-      {starting && <StartForm onDone={() => setStarting(false)} />}
+      <Modal open={starting.open} onClose={starting.close} title={t('people.start')}>
+        <StartForm
+          key={starting.stamp}
+          onCancel={starting.close}
+          onStarted={(name) => {
+            starting.close();
+            setToast({ text: t('people.started', { name }), stamp: Date.now() });
+          }}
+        />
+      </Modal>
+      <BottomToast
+        message={toast?.text ?? null}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('dismiss')}
+        onDismiss={() => setToast(null)}
+      />
       {query.isPending ? (
         <Loading />
       ) : query.isError ? (
@@ -234,7 +273,6 @@ function PeopleTab() {
       ) : (
         <ul aria-label={t('tabs.people')} className="grid gap-3 sm:grid-cols-2">
           {query.data.items.map((c) => {
-            const percent = c.total === 0 ? 0 : Math.round((c.done / c.total) * 100);
             return (
               <li key={c.id} className="relative space-y-3 rounded-xl glass glass-hover p-4">
                 <div className="flex items-start gap-3">
@@ -262,13 +300,7 @@ function PeopleTab() {
                   <StatusPill status={c.status} />
                   {c.overdue > 0 && <LateBadge>{t('overdue', { count: c.overdue })}</LateBadge>}
                 </div>
-                <Capsule
-                  size="sm"
-                  percent={percent}
-                  tone={c.status === 'done' ? 'success' : 'primary'}
-                  inside={`${percent} %`}
-                  after={t('progress', { done: c.done, total: c.total })}
-                />
+                <ChecklistProgress checklist={c} />
               </li>
             );
           })}
@@ -289,104 +321,38 @@ function PeopleTab() {
   );
 }
 
-function StartForm({ onDone }: { onDone: () => void }) {
-  const { t } = useTranslation('checklists');
-  const { t: tv } = useTranslation('errors');
-  const errors = useChecklistErrors();
-  const chart = useChart();
-  const templates = useTemplates();
-  const start = useStartChecklist();
-  const form = useForm<StartFormValues>({
-    resolver: zodResolver(startFormSchema),
-    defaultValues: { employeeId: '', templateId: '', anchorDate: '' },
-  });
-  const err = (key?: string) =>
-    key ? tv(`validation.${key}` as 'validation.required') : undefined;
-  const people = [...(chart.data?.nodes ?? [])].sort(
-    (a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName),
-  );
-  const list = templates.data?.items ?? [];
-
-  return (
-    <Card className="space-y-3">
-      <h2 className="text-base font-semibold">{t('people.start')}</h2>
-      {templates.isSuccess && list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('people.noTemplates')}</p>
-      ) : (
-        <form
-          noValidate
-          className="grid gap-3 sm:grid-cols-3"
-          onSubmit={form.handleSubmit((values) =>
-            start.mutate(toStartRequest(values), { onSuccess: onDone }),
-          )}
-        >
-          <Field label={t('people.person')} error={err(form.formState.errors.employeeId?.message)}>
-            {(p) => (
-              <Select {...p} {...form.register('employeeId')}>
-                <option value="">{t('people.choose')}</option>
-                {people.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.firstName} {n.lastName}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field
-            label={t('people.template')}
-            error={err(form.formState.errors.templateId?.message)}
-          >
-            {(p) => (
-              <Select {...p} {...form.register('templateId')}>
-                <option value="">{t('people.choose')}</option>
-                {list.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name} ({t(`kind.${tpl.kind}`)})
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field
-            label={t('people.anchorDate')}
-            hint={t('people.anchorHint')}
-            error={err(form.formState.errors.anchorDate?.message)}
-          >
-            {(p) => <Input {...p} type="date" {...form.register('anchorDate')} />}
-          </Field>
-          {start.isError && (
-            <div className="sm:col-span-3">
-              <Alert tone="danger">{errors.apiError(start.error)}</Alert>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2 sm:col-span-3">
-            <Button type="submit" disabled={start.isPending}>
-              {t('people.submit')}
-            </Button>
-            <Button type="button" variant="secondary" onClick={onDone}>
-              {t('cancel')}
-            </Button>
-          </div>
-        </form>
-      )}
-    </Card>
-  );
-}
-
 // ----- Templates ---------------------------------------------------------------------------------
 
 function TemplatesTab() {
   const { t } = useTranslation('checklists');
   const errors = useChecklistErrors();
   const query = useTemplates();
+  const creating = useItemDialog();
+  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
   return (
     <div className="space-y-4">
-      <Button asChild>
-        <Link to="/checklists/templates/new">
+      <div className="flex justify-end">
+        <Button className="w-full sm:w-auto" aria-haspopup="dialog" onClick={() => creating.show()}>
           <Plus className="size-4" aria-hidden="true" />
           {t('templates.new')}
-        </Link>
-      </Button>
+        </Button>
+      </div>
+      <Modal open={creating.open} onClose={creating.close} title={t('editor.newTitle')}>
+        <TemplateForm
+          key={creating.stamp}
+          onCancel={creating.close}
+          onSaved={(name) => {
+            creating.close();
+            setToast({ text: t('templates.created', { name }), stamp: Date.now() });
+          }}
+        />
+      </Modal>
+      <BottomToast
+        message={toast?.text ?? null}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('dismiss')}
+        onDismiss={() => setToast(null)}
+      />
       {query.isPending ? (
         <Loading />
       ) : query.isError ? (
@@ -396,23 +362,7 @@ function TemplatesTab() {
       ) : (
         <ul aria-label={t('tabs.templates')} className="grid gap-3 sm:grid-cols-2">
           {query.data.items.map((tpl) => (
-            <li key={tpl.id} className="relative space-y-2 rounded-xl glass glass-hover p-4">
-              <Link
-                to={`/checklists/templates/${tpl.id}`}
-                className="block break-words font-semibold after:absolute after:inset-0 after:content-['']"
-              >
-                {tpl.name}
-              </Link>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <KindPill kind={tpl.kind} />
-                {tpl.isDefault && (
-                  <span className="rounded-full border border-primary px-2.5 py-0.5 text-xs font-medium text-primary">
-                    {t('templates.default')}
-                  </span>
-                )}
-                <span>{t('templates.steps', { count: tpl.items.length })}</span>
-              </div>
-            </li>
+            <TemplateCard key={tpl.id} template={tpl} />
           ))}
         </ul>
       )}

@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { formatCountry, formatRelative } from './format';
+import { formatCountry, formatDayRange } from './format';
 
-describe('formatRelative', () => {
-  const now = new Date('2026-12-22T12:00:00Z');
-  it('picks the largest fitting unit, in the language', () => {
-    expect(formatRelative('2026-12-22T10:00:00Z', 'en', now)).toMatch(/^2 hr\.? ago$/);
-    expect(formatRelative('2026-12-21T12:00:00Z', 'en', now)).toBe('yesterday');
-    expect(formatRelative('2026-12-22T11:59:30Z', 'en', now)).toMatch(/^30 sec\.? ago$/);
-    expect(formatRelative('2026-12-22T10:00:00Z', 'de', now)).toMatch(/^vor 2 Std\.?$/);
+describe('formatDayRange', () => {
+  const plain = (text: string) => text.replace(/[\u2009\u202f\u00a0]/g, ' ');
+  it('writes what both dates share only once, in the language', () => {
+    expect(plain(formatDayRange('2027-01-04', '2027-01-08', 'en'))).toMatch(/^4 ?– ?8 Jan 2027$/);
+    expect(plain(formatDayRange('2026-12-28', '2027-01-08', 'en'))).toMatch(
+      /^28 Dec 2026 ?– ?8 Jan 2027$/,
+    );
+    expect(plain(formatDayRange('2027-01-04', '2027-01-08', 'de'))).toMatch(
+      /^0?4\. ?– ?0?8\.0?1\.2027$/,
+    );
   });
-  it('is empty for an invalid date', () => {
-    expect(formatRelative('nope', 'en', now)).toBe('');
+  it('is one date for a single day', () => {
+    expect(formatDayRange('2027-01-04', '2027-01-04', 'en')).toBe('4 Jan 2027');
+  });
+  it.each([
+    ['nope', '2027-01-04'],
+    ['2027-01-04', ''],
+  ])('is empty for an invalid date (%s, %s)', (from, to) => {
+    expect(formatDayRange(from, to, 'en')).toBe('');
   });
 });
 

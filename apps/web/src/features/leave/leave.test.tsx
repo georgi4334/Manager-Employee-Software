@@ -1657,18 +1657,19 @@ describe('notifications about leave', () => {
       ),
     );
     await renderApp('/notifications');
-    expect(
-      await screen.findByText('Dan Test requested 5 days of leave (2 Nov 2026 – 6 Nov 2026).'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Eve Test is absent from 2 Nov 2026 to 2 Nov 2026 (no approval needed).'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Your leave request (2 Nov 2026 – 6 Nov 2026) was rejected.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Gus Test cancelled leave (2 Nov 2026 – 6 Nov 2026).'),
-    ).toBeInTheDocument();
+    const rows = await within(screen.getByRole('main')).findAllByRole('listitem');
+    // everything a row says, up to the time it came: nothing else may slip in
+    const said = rows.map((row) => {
+      const time = row.querySelector('time');
+      const texts = [...(time?.parentElement?.children ?? [])].filter((el) => el !== time);
+      return texts.map((el) => el.textContent.replace(/\s+/g, ' '));
+    });
+    expect(said).toEqual([
+      ['Dan Test asks for leave', '5 days · 2 – 6 Nov 2026'],
+      ['Eve Test is absent', '2 Nov 2026'],
+      ['Leave rejected', '2 – 6 Nov 2026'],
+      ['Gus Test cancelled leave', '2 – 6 Nov 2026'],
+    ]);
   });
 
   it('also appear in German', async () => {
@@ -1692,7 +1693,8 @@ describe('notifications about leave', () => {
       ),
     );
     await renderApp('/notifications');
-    expect(await screen.findByText(/Dan Test hat 4,5 Tage Urlaub beantragt/)).toBeInTheDocument();
+    expect(await screen.findByText('Dan Test beantragt Urlaub')).toBeInTheDocument();
+    expect(screen.getByText(/^4,5 Tage · /)).toBeInTheDocument();
   });
 });
 

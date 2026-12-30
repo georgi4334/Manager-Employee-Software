@@ -6,7 +6,7 @@ import {
   type CalendarEvent,
   type SystemRole,
 } from '@intime/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.service.js';
 import { RemindersService } from '../src/modules/notifications/delivery/reminders.service.js';
 import { testDbUrls } from './db-urls.js';
@@ -122,6 +122,10 @@ describe.skipIf(!urls)('event reminders over HTTP (real database)', () => {
       .put(`${api}/org/teams/${teamId}/members`)
       .send({ employeeIds: [dan.employeeId] });
     expect(add.status, JSON.stringify(add.body)).toBeLessThan(300);
+  });
+  // These sweeps run in 2031: without this they would also clean up the sign-ins the tests use (ADR 0002).
+  beforeEach(async () => {
+    await system.session.updateMany({ data: { expiresAt: at('2040-01-01T00:00:00Z') } });
   });
   afterAll(async () => {
     await system.tenant.deleteMany();

@@ -75,10 +75,9 @@ items**, whatever their permissions; everybody else gets `404`. Templates are re
 
 - `/checklists` (guard `checklist.view`) with sections (ADR 0037): **My to-dos** (open items assigned to me, and
   HR-group items for HR), **People** (checklists in scope, filter by kind and status; start one), **Templates**
-  (`checklist.manage_templates`). `/checklists/:id`: header with the person, kind, date and a progress capsule, the
-  items as a dated track grouped by responsible with a checkbox, assignee and due date; manage actions inline.
-  `/checklists/templates/:id` and `/checklists/templates/new`: name, kind, default, items (title, responsible,
-  offset).
+  (`checklist.manage_templates`). `/checklists/:id`: header with the person, kind, date and a progress bar, the
+  items by due date with a checkbox, assignee and due date (see "Clearer due dates and step dialogs" below).
+  `/checklists/templates/:id`: name, kind, default, items (title, responsible, offset); a new template is a dialog (see below).
 - "Waiting for me" (ADR 0038) gets a sixth kind: my open checklist items, with a "Mark done" button.
 - Menu entry "Checklists" in the People group.
 
@@ -105,7 +104,25 @@ items**, whatever their permissions; everybody else gets `404`. Templates are re
 
 - A "Checklists" card on the employee profile lists the onboarding and offboarding checklists about that person
   (`GET /checklists?employeeId=…&status=all`, so the API's `checklist.view` scope decides): kind, status, progress
-  (the shared `Capsule`) and a link to each. It shows nothing when there are none or the call is refused.
+  (the shared `ProgressBar`) and a link to each. It shows nothing when there are none or the call is refused.
+
+### Clearer due dates and step dialogs (2026-12-30)
+
+- Every open step shows its due date twice: as a calendar leaf (`DueTile`: red once it has passed, amber when it is near) and in
+  words (`DueBadge`: "3 days late", "Due today", "Due tomorrow", "Due in 5 days"), with the full date written beside it. "My to-dos"
+  are separate cards, earliest first, with the tick button in front; the title opens the checklist. Checklist cards do not move on
+  hover, only their background changes.
+- The head of a checklist is one card: person, template and date, kind and status, the overdue count, the progress bar and, for
+  people who may manage it, **Add a step** and **Cancel checklist** at the top.
+- Starting a checklist (`StartForm`), adding and editing a step (`ItemForm`) and the question before cancelling (`CancelDialog`) are
+  dialogs that stay open while they send (ADR 0033). A message names the person or the step.
+- A template card (`TemplateCard`) shows a tile in the colour of its kind, whether it starts automatically, how many steps it has and
+  how long they run ("5 days before – 90 days after"). Which steps is left to the editor, which the card opens.
+- **New template** is a dialog on the Templates tab (`TemplateForm`; the old address leads to the tab). It offers the usual steps of
+  the kind as one-tap buttons (`SUGGESTED_STEPS`, with who and when filled in; a second tap removes the step). A step
+  (`TemplateStep`) is one line that opens for writing, Enter goes on to the next one, and empty steps do not count. A new template
+  needs at least one step (a rule of the form only). Changing a template stays a page with the same form, plus the order of the steps.
+- "When" is a choice (days before, on the day, days after) and a number, never a sign to type; the API still stores `offset_days`.
 
 ## Consequences
 

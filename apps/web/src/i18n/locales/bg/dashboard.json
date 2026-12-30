@@ -286,13 +286,6 @@
       "unread_one": "{{count}} непрочетено",
       "unread_other": "{{count}} непрочетени",
       "allRead": "Всичко е прочетено",
-      "markAllRead": "Маркирай всички като прочетени",
-      "unreadItem": "Непрочетено",
-      "group": {
-        "today": "Днес",
-        "yesterday": "Вчера",
-        "earlier": "По-рано"
-      },
       "byArea": "По области, последните 14 дни",
       "area": {
         "leave": "Отсъствия",

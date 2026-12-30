@@ -286,13 +286,6 @@
       "unread_one": "{{count}} unread",
       "unread_other": "{{count}} unread",
       "allRead": "All read",
-      "markAllRead": "Mark all read",
-      "unreadItem": "Unread",
-      "group": {
-        "today": "Today",
-        "yesterday": "Yesterday",
-        "earlier": "Earlier"
-      },
       "byArea": "By area, last 14 days",
       "area": {
         "leave": "Leave",

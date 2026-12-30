@@ -5,6 +5,7 @@
   "retry": "Erneut versuchen",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "dismiss": "Meldung schließen",
   "tabs": {
     "label": "Bereiche",
     "mine": "Meine Aufgaben",
@@ -25,15 +26,18 @@
     "manager": "Ihre Führungskraft",
     "hr": "HR"
   },
-  "state": {
-    "done": "Erledigt",
-    "overdue": "Überfällig",
-    "due_soon": "Bald fällig",
-    "open": "Offen"
+  "dueIn": {
+    "late_one": "{{count}} Tag überfällig",
+    "late_other": "{{count}} Tage überfällig",
+    "today": "Heute fällig",
+    "tomorrow": "Morgen fällig",
+    "days_one": "In {{count}} Tag fällig",
+    "days_other": "In {{count}} Tagen fällig"
   },
   "hrGroup": "HR-Gruppe",
   "due": "Fällig am {{date}}",
   "progress": "{{done}} von {{total}} erledigt",
+  "progressOf": "Fortschritt der Checkliste für {{name}}",
   "overdue_one": "{{count}} überfällig",
   "overdue_other": "{{count}} überfällig",
   "anchor": {
@@ -47,8 +51,7 @@
   "mine": {
     "empty": "Nichts wartet auf Sie.",
     "of": "{{kind}} von {{name}}",
-    "forHr": "für HR",
-    "open": "Checkliste öffnen"
+    "forHr": "für HR"
   },
   "filters": {
     "kind": "Art",
@@ -64,7 +67,8 @@
     "anchorDate": "Eintritts- oder Austrittsdatum",
     "anchorHint": "Leer: das Eintritts- oder Austrittsdatum, sonst heute.",
     "submit": "Starten",
-    "noTemplates": "Es gibt noch keine Vorlagen. HR legt sie unter „Vorlagen“ an."
+    "noTemplates": "Es gibt noch keine Vorlagen. HR legt sie unter „Vorlagen“ an.",
+    "started": "Checkliste für {{name}} gestartet."
   },
   "detail": {
     "back": "Checklisten",
@@ -75,6 +79,9 @@
     "doneBy": "Erledigt von {{name}} am {{date}}",
     "doneOn": "Erledigt am {{date}}",
     "add": "Schritt hinzufügen",
+    "editTitle": "Schritt bearbeiten",
+    "added": "„{{title}}“ wurde hinzugefügt.",
+    "saved": "„{{title}}“ wurde gespeichert.",
     "title": "Titel",
     "description": "Details (optional)",
     "responsible": "Wer erledigt es",
@@ -84,7 +91,8 @@
     "edit": "„{{title}}“ bearbeiten",
     "remove": "„{{title}}“ entfernen",
     "cancelChecklist": "Checkliste abbrechen",
-    "confirmCancel": "Diese Checkliste abbrechen? Ihre Schritte können dann nicht mehr abgehakt werden.",
+    "confirmTitle": "Diese Checkliste abbrechen?",
+    "confirmCancel": "Ihre Schritte können dann nicht mehr abgehakt werden.",
     "yesCancel": "Ja, abbrechen",
     "keep": "Behalten",
     "cancelled": "Diese Checkliste wurde am {{date}} abgebrochen.",
@@ -94,9 +102,35 @@
     "empty": "Noch keine Vorlagen.",
     "new": "Neue Vorlage",
     "default": "Startet automatisch",
-    "defaultHint": "Eine automatische Vorlage startet für jede neue Person (Eintritt) oder jede austretende Person (Austritt). Eine pro Art.",
+    "defaultHint": {
+      "onboarding": "Startet für jede neue Person. Das kann nur eine Eintrittsvorlage.",
+      "offboarding": "Startet für jede Person, die austritt. Das kann nur eine Austrittsvorlage."
+    },
     "steps_one": "{{count}} Schritt",
-    "steps_other": "{{count}} Schritte"
+    "steps_other": "{{count}} Schritte",
+    "onDay": "Am Tag selbst",
+    "before_one": "{{count}} Tag davor",
+    "before_other": "{{count}} Tage davor",
+    "after_one": "{{count}} Tag danach",
+    "after_other": "{{count}} Tage danach",
+    "span": "{{from}} – {{to}}",
+    "created": "„{{name}}“ wurde erstellt.",
+    "suggested": "Übliche Schritte",
+    "suggest": {
+      "laptop": "Laptop vorbereiten",
+      "contract": "Vertrag unterschrieben zurückgeben",
+      "accounts": "Konten anlegen",
+      "welcome": "Willkommenstreffen",
+      "handbook": "Handbuch lesen",
+      "dataProtection": "Datenschutzschulung",
+      "firstMonth": "Gespräch nach einem Monat",
+      "handover": "Offene Arbeit übergeben",
+      "exitInterview": "Austrittsgespräch",
+      "farewell": "Abschied vom Team",
+      "returnEquipment": "Laptop und Ausweis zurückgeben",
+      "closeAccounts": "Konten schließen",
+      "finalDocuments": "Abschlussunterlagen senden"
+    }
   },
   "editor": {
     "newTitle": "Neue Vorlage",
@@ -109,15 +143,24 @@
     "steps": "Schritte",
     "stepTitle": "Schritt {{n}}",
     "addStep": "Schritt hinzufügen",
-    "offset": "Tage ab dem Datum",
-    "offsetHint": "Jeder Schritt ist eine Anzahl Tage nach dem Eintritts- oder Austrittsdatum fällig; negative Zahlen liegen davor.",
     "moveUp": "„{{title}}“ nach oben",
     "moveDown": "„{{title}}“ nach unten",
     "remove": "„{{title}}“ entfernen",
     "save": "Vorlage speichern",
     "delete": "Vorlage löschen",
-    "confirmDelete": "Diese Vorlage löschen? Laufende Checklisten behalten ihre Schritte.",
-    "yesDelete": "Ja, löschen"
+    "confirmDelete": "Laufende Checklisten behalten ihre Schritte.",
+    "yesDelete": "Ja, löschen",
+    "create": "Vorlage erstellen",
+    "deleteTitle": "Diese Vorlage löschen?",
+    "when": "Wann",
+    "whenBefore": "Tage davor",
+    "whenAfter": "Tage danach",
+    "days": "Anzahl der Tage",
+    "daysFrom": {
+      "onboarding": "Die Tage zählen ab dem Eintrittsdatum der Person.",
+      "offboarding": "Die Tage zählen ab dem Austrittsdatum der Person."
+    },
+    "pickSteps": "Tippen Sie auf übliche Schritte oder fügen Sie eigene hinzu."
   },
   "rule": {
     "open": "Diese Person hat bereits eine offene Checkliste dieser Art.",

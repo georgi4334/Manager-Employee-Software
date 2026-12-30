@@ -1,4 +1,4 @@
-import { createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router';
 import { AcceptInvitationPage } from '@/features/auth/AcceptInvitationPage';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
@@ -159,7 +159,11 @@ export const routes: RouteObject[] = [
           {
             element: <RequirePermission permission="checklist.manage_templates" />,
             children: [
-              { path: 'checklists/templates/new', element: <TemplateEditorPage /> },
+              // A new template is a dialog on the Templates tab; the old address leads there.
+              {
+                path: 'checklists/templates/new',
+                element: <Navigate to="/checklists?tab=templates" replace />,
+              },
               { path: 'checklists/templates/:id', element: <TemplateEditorPage /> },
             ],
           },

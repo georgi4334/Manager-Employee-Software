@@ -112,6 +112,65 @@ describe('parseEnv', () => {
     );
   });
 
+  it('sends no alerts without a DSN and refuses one outside the EU region', () => {
+    expect(parseEnv(production).SENTRY).toBeNull();
+    const dsn = `https://${'a'.repeat(32)}@o1.ingest.de.sentry.io/2`;
+    expect(parseEnv({ ...production, SENTRY_DSN: dsn }).SENTRY).toMatchObject({ projectId: '2' });
+    expect(() => parseEnv({ ...production, SENTRY_DSN: dsn.replace('.de.', '.us.') })).toThrow(
+      /SENTRY_DSN/,
+    );
+  });
+
+  it('names the release from the commit and ignores anything else', () => {
+    expect(parseEnv(production).RELEASE).toBeNull();
+    const commit = '4def67c0123456789012345678901234567890ab';
+    expect(parseEnv({ ...production, RENDER_GIT_COMMIT: commit }).RELEASE).toBe(commit);
+    expect(parseEnv({ ...production, RENDER_GIT_COMMIT: 'main branch' }).RELEASE).toBeNull();
+  });
+
+  describe('backups', () => {
+    const backup = {
+      BACKUP_S3_ENDPOINT: 'https://account.eu.r2.cloudflarestorage.com/',
+      BACKUP_S3_BUCKET: 'intime-backups',
+      BACKUP_S3_ACCESS_KEY_ID: 'id',
+      BACKUP_S3_SECRET_ACCESS_KEY: 'storage-secret',
+      // The example key of the age documentation.
+      BACKUP_AGE_RECIPIENT: 'age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p',
+    };
+
+    it('are off by default and on with all settings', () => {
+      expect(parseEnv(production).BACKUP).toBeNull();
+      expect(parseEnv({ ...production, ...backup }).BACKUP).toEqual({
+        endpoint: 'https://account.eu.r2.cloudflarestorage.com',
+        bucket: 'intime-backups',
+        region: 'auto',
+        accessKeyId: 'id',
+        secretAccessKey: 'storage-secret',
+        recipient: backup.BACKUP_AGE_RECIPIENT,
+      });
+    });
+
+    it.each(Object.keys(backup))('need every setting: %s missing', (key) => {
+      expect(() => parseEnv({ ...production, ...backup, [key]: undefined })).toThrow(
+        /BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET.*together, or none/,
+      );
+    });
+
+    it.each([
+      ['BACKUP_S3_ENDPOINT', 'https://account.r2.cloudflarestorage.com'],
+      ['BACKUP_S3_BUCKET', 'Not A Bucket'],
+      ['BACKUP_AGE_RECIPIENT', 'age1nonsense'],
+    ])('refuse a wrong %s without showing the secret', (key, value) => {
+      expect.assertions(2);
+      try {
+        parseEnv({ ...production, ...backup, [key]: value });
+      } catch (error) {
+        expect((error as Error).message).toContain(key);
+        expect((error as Error).message).not.toContain('storage-secret');
+      }
+    });
+  });
+
   it('trusts one proxy hop by default and validates the hop count', () => {
     expect(parseEnv(production).TRUST_PROXY_HOPS).toBe(1);
     expect(parseEnv({ ...production, TRUST_PROXY_HOPS: '2' }).TRUST_PROXY_HOPS).toBe(2);

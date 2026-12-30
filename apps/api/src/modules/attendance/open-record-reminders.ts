@@ -13,8 +13,9 @@ export interface OpenRecordReminder {
 
 /**
  * Forgotten check-outs (docs/adr/0017-integrations.md): a record still open 12 hours after check-in is claimed once
- * through `reminded_at`, and its owner is told the day when they are active and have an account. Returns how many
- * records were claimed.
+ * through `reminded_at`, and its owner is told the day when they are active and have an account. A record whose auto
+ * check-out is due is left out: it closes by itself, even if that failed in this sweep. Returns how many records were
+ * claimed.
  */
 export async function remindOpenRecords(
   tx: TenantTx,
@@ -26,6 +27,7 @@ export async function remindOpenRecords(
       checkOutAt: null,
       remindedAt: null,
       checkInAt: { lte: new Date(now.getTime() - OPEN_ATTENDANCE_REMINDER_HOURS * HOUR_MS) },
+      OR: [{ autoCheckoutAt: null }, { autoCheckoutAt: { gt: now } }],
     },
     select: { id: true, workDate: true, employee: { select: { userId: true, status: true } } },
     orderBy: { checkInAt: 'asc' },

@@ -1,5 +1,6 @@
 {
   "title": "Organization",
+  "dismiss": "Close the message",
   "tabs": {
     "label": "Organization views",
     "chart": "Chart",
@@ -30,6 +31,11 @@
   },
   "departments": {
     "add": "Add department",
+    "newTitle": "New department",
+    "editTitle": "Edit department",
+    "created": "{{name}} created.",
+    "saved": "{{name}} saved.",
+    "deleted": "{{name}} deleted.",
     "empty": "No departments yet.",
     "head": "Head: {{name}}",
     "counts_one": "{{count}} employee",
@@ -41,15 +47,27 @@
   },
   "teams": {
     "add": "Add team",
+    "newTitle": "New team",
+    "editTitle": "Edit team",
+    "created": "{{name}} created.",
+    "saved": "{{name}} saved.",
+    "deleted": "{{name}} deleted.",
     "empty": "No teams yet.",
     "lead": "Lead: {{name}}",
     "members": "Members",
     "noMembers": "No members yet.",
     "list": "Teams",
-    "addMember": "Add member",
     "addMemberAction": "Add",
     "removeMember": "Remove {{name}}",
-    "chooseMember": "Choose an employee"
+    "membersOf": "Members of {{name}}",
+    "addMembers": "Add members",
+    "addMembersTo": "Add members to {{name}}",
+    "searchPeople": "Search by name",
+    "people": "People",
+    "addSelected_one": "Add {{count}} person",
+    "addSelected_other": "Add {{count}} people",
+    "noMatch": "Nobody with this name.",
+    "everyone": "Everyone is already in this team."
   },
   "fields": {
     "name": "Name",

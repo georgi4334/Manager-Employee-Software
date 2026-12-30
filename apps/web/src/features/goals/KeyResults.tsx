@@ -19,7 +19,7 @@ import {
   type KeyResultFormValues,
 } from './forms';
 import { useAddKeyResult, useRemoveKeyResult, useUpdateKeyResult } from './hooks';
-import { ProgressBar } from './ProgressBar';
+import { ProgressBar } from '@/shared/ui/progress-bar';
 import { useGoalErrors } from './use-goal-errors';
 
 function KeyResultRow({

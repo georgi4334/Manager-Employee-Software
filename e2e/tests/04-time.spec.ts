@@ -85,6 +85,9 @@ test('the employee is told and sees the approved week locked', async ({ page }) 
   await expect(page.getByText(/approved and locked/)).toBeVisible();
   await page.goto('/notifications');
   await expect(
-    page.getByText(/Your timesheet for the week of .* was approved\./).first(),
+    page
+      .getByRole('main')
+      .getByRole('button', { name: /Timesheet approved.*Week of/ })
+      .first(),
   ).toBeVisible();
 });

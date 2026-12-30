@@ -12,6 +12,8 @@ import { redactUrl } from './common/logging/redact-url.js';
 import { APP_CONFIG, AppConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { ActivityModule } from './infrastructure/activity/activity.module.js';
+import { Alerts } from './infrastructure/alerts/alerts.js';
+import { AlertsModule } from './infrastructure/alerts/alerts.module.js';
 import { MailModule } from './infrastructure/mail/mail.module.js';
 import { PrismaModule } from './infrastructure/prisma/prisma.module.js';
 import { TenancyModule } from './infrastructure/tenancy/tenancy.module.js';
@@ -28,6 +30,7 @@ import { OneOnOnesModule } from './modules/one-on-ones/one-on-ones.module.js';
 import { ChecklistsModule } from './modules/checklists/checklists.module.js';
 import { CompensationModule } from './modules/compensation/compensation.module.js';
 import { SchedulesModule } from './modules/schedules/schedules.module.js';
+import { BackupModule } from './modules/backup/backup.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { CapacityModule } from './modules/capacity/capacity.module.js';
@@ -51,11 +54,19 @@ const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
 @Module({
   imports: [
     AppConfigModule,
+    AlertsModule,
     LoggerModule.forRootAsync({
-      inject: [APP_CONFIG],
-      useFactory: (env: Env) => ({
+      inject: [APP_CONFIG, Alerts],
+      useFactory: (env: Env, alerts: Alerts) => ({
         pinoHttp: {
           level: env.LOG_LEVEL,
+          // Every logged error becomes an alert, in one place (docs/adr/0048-backups-and-error-alerts.md).
+          hooks: {
+            logMethod(args, method, level) {
+              alerts.fromLog(args, level);
+              method.apply(this, args);
+            },
+          },
           transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
           // Accept a well-formed id from a proxy/client, otherwise generate one; always echo it back.
           genReqId: (req, res) => {
@@ -125,6 +136,7 @@ const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
     SkillsModule,
     ReviewsModule,
     ChecklistsModule,
+    BackupModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

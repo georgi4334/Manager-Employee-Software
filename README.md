@@ -214,6 +214,8 @@ Settings for the API live in `apps/api/.env` (copy from `.env.example`; the API 
 | `GOOGLE_CLIENT_ID` …     | (empty: off)               | Optional Google sign-in (client id, secret and redirect URL)                |
 | `REMINDERS_TOKEN`        | (empty: hook off)          | Secret for the hourly reminder hook called by an external scheduler         |
 | `AI_KEY_ENCRYPTION_KEY`  | (empty: no stored keys)    | Encrypts the AI keys people save                                            |
+| `SENTRY_DSN`             | (empty: off)               | Error alerts through Sentry (EU region)                                     |
+| `BACKUP_…`               | (empty: off)               | Daily encrypted database backups (storage and public key, all five)         |
 | `CORS_ORIGINS`           | `http://localhost:5173`    | Browser origins allowed to call the API                                     |
 | `SWAGGER_ENABLED`        | `true` (off in production) | Interactive API docs at `/api/docs`                                         |
 

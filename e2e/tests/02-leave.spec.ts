@@ -61,7 +61,7 @@ test('a leave request goes from the employee to the approver and back', async ({
   await eva.goto('/leave');
   await expect(eva.getByText('Approved').first()).toBeVisible();
   await eva.goto('/notifications');
-  await expect(eva.getByText(/was approved/)).toBeVisible();
+  await expect(eva.getByRole('main').getByText('Leave approved').first()).toBeVisible();
 });
 
 test('people without the permission see no approvals, and unknown pages are not found', async ({

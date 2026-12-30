@@ -1,47 +1,44 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  CHECKLIST_RESPONSIBLES,
-  checklistProgress,
-  type ChecklistDetail,
-  type ChecklistItem,
-} from '@intime/contracts';
+import type { ChecklistDetail, ChecklistItem } from '@intime/contracts';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
+import { EmployeeAvatar } from '@/features/employees/EmployeeAvatar';
 import { isApiError } from '@/shared/api/api-error';
-import { useChart } from '@/features/organization/hooks';
+import { cn } from '@/shared/lib/cn';
 import { formatDate, formatDay } from '@/shared/lib/format';
+import { useItemDialog } from '@/shared/lib/use-item-dialog';
 import { Alert } from '@/shared/ui/alert';
 import { BackLink } from '@/shared/ui/back-link';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
-import { Field } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
-import { Capsule } from '@/shared/ui/progress';
-import { Select } from '@/shared/ui/select';
+import { LateBadge } from '@/shared/ui/late-badge';
+import { Modal } from '@/shared/ui/modal';
 import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
-import { Textarea } from '@/shared/ui/textarea';
-import { itemFormSchema, toCreateItem, toUpdateItem, type ItemFormValues } from './forms';
+import { BottomToast } from '@/shared/ui/toast';
+import { CancelDialog } from './CancelDialog';
+import { useChecklist, useDeleteItem, useTickItem } from './hooks';
+import { ItemForm } from './ItemForm';
 import {
-  useAddItem,
-  useCancelChecklist,
-  useChecklist,
-  useDeleteItem,
-  useTickItem,
-  useUpdateItem,
-} from './hooks';
-import { KindPill, StateChip, StatusPill, TickButton, itemState, useToday } from './ui';
+  ChecklistProgress,
+  DueBadge,
+  DueTile,
+  KindPill,
+  StatusPill,
+  TickButton,
+  useToday,
+} from './ui';
 import { useChecklistErrors } from './use-checklist-errors';
 
 /** One checklist: the steps by due date, ticked by whoever does them (docs/adr/0040-onboarding-checklists.md). */
 export function ChecklistDetailPage() {
   const { id = '' } = useParams();
-  const { t, i18n } = useTranslation('checklists');
-  const language = i18n.resolvedLanguage ?? 'en';
+  const { t } = useTranslation('checklists');
   const errors = useChecklistErrors();
   const query = useChecklist(id);
+  const step = useItemDialog<ChecklistItem>();
+  const [cancelling, setCancelling] = useState(false);
+  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
 
   if (query.isPending)
     return (
@@ -66,50 +63,131 @@ export function ChecklistDetailPage() {
         )}
       </div>
     );
-  const c = query.data;
-  const progress = checklistProgress(c.items);
+  const checklist = query.data;
+  const name = `${checklist.employee.firstName} ${checklist.employee.lastName}`;
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-3xl space-y-4">
       <BackLink to="/checklists">{t('detail.back')}</BackLink>
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <KindPill kind={c.kind} />
-          <StatusPill status={c.status} />
-        </div>
-        <h1 className="break-words text-2xl font-semibold">
-          {c.employee.firstName} {c.employee.lastName}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {c.name} · {t(`anchor.${c.kind}`, { date: formatDay(c.anchorDate, language) })}
-        </p>
-        <Capsule
-          size="lg"
-          percent={progress.percent}
-          tone={c.status === 'done' ? 'success' : 'primary'}
-          inside={`${progress.percent} %`}
-          after={t('progress', { done: progress.done, total: progress.total })}
+      <Header
+        checklist={checklist}
+        name={name}
+        onAdd={() => step.show()}
+        onCancel={() => setCancelling(true)}
+      />
+      <Steps checklist={checklist} onEdit={step.show} />
+      <Modal
+        open={step.open}
+        onClose={step.close}
+        title={t(step.item ? 'detail.editTitle' : 'detail.add')}
+        subtitle={step.item?.title ?? name}
+      >
+        <ItemForm
+          key={step.stamp}
+          checklistId={checklist.id}
+          item={step.item}
+          onCancel={step.close}
+          onSaved={(title) => {
+            step.close();
+            setToast({
+              text: t(step.item ? 'detail.saved' : 'detail.added', { title }),
+              stamp: Date.now(),
+            });
+          }}
         />
-        {c.status === 'cancelled' && c.cancelledAt && (
-          <Alert tone="info">
-            {t('detail.cancelled', { date: formatDate(c.cancelledAt, language) })}
-          </Alert>
-        )}
-        {c.status === 'done' && <Alert tone="success">{t('detail.completed')}</Alert>}
-      </header>
-      <Steps checklist={c} />
-      {c.canManage && <ManageActions checklist={c} />}
+      </Modal>
+      <CancelDialog
+        open={cancelling}
+        checklistId={checklist.id}
+        subtitle={name}
+        onClose={() => setCancelling(false)}
+      />
+      <BottomToast
+        message={toast?.text ?? null}
+        stamp={toast?.stamp ?? 0}
+        dismissLabel={t('dismiss')}
+        onDismiss={() => setToast(null)}
+      />
     </div>
   );
 }
 
-function Steps({ checklist }: { checklist: ChecklistDetail }) {
+/** Who and what it is about, how far it is, and what may be done with it. */
+function Header({
+  checklist: c,
+  name,
+  onAdd,
+  onCancel,
+}: {
+  checklist: ChecklistDetail;
+  name: string;
+  onAdd: () => void;
+  onCancel: () => void;
+}) {
+  const { t, i18n } = useTranslation('checklists');
+  const language = i18n.resolvedLanguage ?? 'en';
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <EmployeeAvatar
+            firstName={c.employee.firstName}
+            lastName={c.employee.lastName}
+            className="size-12 text-base"
+          />
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="break-words text-2xl font-semibold leading-tight">{name}</h1>
+            <p className="break-words text-sm">
+              {c.name} · {t(`anchor.${c.kind}`, { date: formatDay(c.anchorDate, language) })}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <KindPill kind={c.kind} />
+              <StatusPill status={c.status} />
+              {c.status === 'open' && c.overdue > 0 && (
+                <LateBadge>{t('overdue', { count: c.overdue })}</LateBadge>
+              )}
+            </div>
+          </div>
+        </div>
+        {c.canManage && (
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button aria-haspopup="dialog" onClick={onAdd}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t('detail.add')}
+            </Button>
+            {c.status === 'open' && (
+              <Button variant="secondary" aria-haspopup="dialog" onClick={onCancel}>
+                {t('detail.cancelChecklist')}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="border-t border-border pt-4">
+        <ChecklistProgress checklist={c} />
+      </div>
+      {c.status === 'cancelled' && c.cancelledAt && (
+        <Alert tone="info">
+          {t('detail.cancelled', { date: formatDate(c.cancelledAt, language) })}
+        </Alert>
+      )}
+      {c.status === 'done' && <Alert tone="success">{t('detail.completed')}</Alert>}
+    </Card>
+  );
+}
+
+function Steps({
+  checklist,
+  onEdit,
+}: {
+  checklist: ChecklistDetail;
+  onEdit: (item: ChecklistItem) => void;
+}) {
   const { t, i18n } = useTranslation('checklists');
   const language = i18n.resolvedLanguage ?? 'en';
   const errors = useChecklistErrors();
   const today = useToday();
   const tick = useTickItem();
   const remove = useDeleteItem(checklist.id);
-  const [editing, setEditing] = useState<string | null>(null);
   const [said, setSaid] = useState('');
   const items = [...checklist.items].sort(
     (a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title),
@@ -130,33 +208,27 @@ function Steps({ checklist }: { checklist: ChecklistDetail }) {
         <p className="text-sm text-muted-foreground">{t('detail.empty')}</p>
       ) : (
         <ul aria-labelledby="checklist-steps" className="divide-y divide-border rounded-xl glass">
-          {items.map((item) =>
-            editing === item.id ? (
-              <li key={item.id} className="p-3 sm:p-4">
-                <ItemForm checklistId={checklist.id} item={item} onDone={() => setEditing(null)} />
-              </li>
-            ) : (
-              <StepRow
-                key={item.id}
-                item={item}
-                language={language}
-                state={itemState(item, today)}
-                manage={checklist.canManage}
-                busy={tick.isPending || remove.isPending}
-                onTick={() =>
-                  tick.mutate(
-                    { checklistId: checklist.id, itemId: item.id, done: !item.done },
-                    {
-                      onSuccess: () =>
-                        setSaid(t(item.done ? 'unticked' : 'ticked', { title: item.title })),
-                    },
-                  )
-                }
-                onEdit={() => setEditing(item.id)}
-                onRemove={() => remove.mutate(item.id)}
-              />
-            ),
-          )}
+          {items.map((item) => (
+            <StepRow
+              key={item.id}
+              item={item}
+              language={language}
+              today={today}
+              manage={checklist.canManage}
+              busy={tick.isPending || remove.isPending}
+              onTick={() =>
+                tick.mutate(
+                  { checklistId: checklist.id, itemId: item.id, done: !item.done },
+                  {
+                    onSuccess: () =>
+                      setSaid(t(item.done ? 'unticked' : 'ticked', { title: item.title })),
+                  },
+                )
+              }
+              onEdit={() => onEdit(item)}
+              onRemove={() => remove.mutate(item.id)}
+            />
+          ))}
         </ul>
       )}
     </section>
@@ -166,7 +238,7 @@ function Steps({ checklist }: { checklist: ChecklistDetail }) {
 function StepRow({
   item,
   language,
-  state,
+  today,
   manage,
   busy,
   onTick,
@@ -175,7 +247,7 @@ function StepRow({
 }: {
   item: ChecklistItem;
   language: string;
-  state: ReturnType<typeof itemState>;
+  today: string;
   manage: boolean;
   busy: boolean;
   onTick: () => void;
@@ -185,213 +257,69 @@ function StepRow({
   const { t } = useTranslation('checklists');
   const who = item.assignee ? `${item.assignee.firstName} ${item.assignee.lastName}` : t('hrGroup');
   return (
-    <li className="flex items-start gap-2 p-3 sm:px-4">
+    <li className="flex items-start gap-2 p-3 sm:gap-3 sm:p-4">
       <TickButton
         title={item.title}
         done={item.done}
         disabled={busy || !item.canTick}
         onToggle={onTick}
+        className="mt-1.5"
       />
-      <div className="min-w-0 flex-1 space-y-0.5 py-1.5">
-        <p
-          className={
-            item.done
-              ? 'break-words font-semibold leading-snug text-muted-foreground line-through'
-              : 'break-words font-semibold leading-snug'
-          }
-        >
-          {item.title}
-        </p>
-        {item.description && (
-          <p className="break-words text-sm text-muted-foreground">{item.description}</p>
-        )}
-        <p className="break-words text-sm text-muted-foreground">
-          {t(`responsible.${item.responsible}`)} · {who} ·{' '}
-          {t('due', { date: formatDay(item.dueDate, language) })}
-        </p>
-        {item.done && item.doneAt && (
-          <p className="text-xs text-muted-foreground">
-            {item.doneBy
-              ? t('detail.doneBy', {
-                  name: `${item.doneBy.firstName} ${item.doneBy.lastName}`,
-                  date: formatDate(item.doneAt, language),
-                })
-              : t('detail.doneOn', { date: formatDate(item.doneAt, language) })}
+      <DueTile item={item} today={today} />
+      <div className="min-w-0 flex-1 space-y-1 sm:flex sm:items-start sm:justify-between sm:gap-3 sm:space-y-0">
+        <div className="min-w-0 space-y-0.5">
+          <p
+            className={cn(
+              'break-words font-semibold leading-snug',
+              item.done && 'text-muted-foreground line-through',
+            )}
+          >
+            {item.title}
           </p>
-        )}
-      </div>
-      <div className="flex flex-col items-end gap-1 py-1.5">
-        <StateChip state={state} />
-        {manage && (
-          <div className="flex">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('detail.edit', { title: item.title })}
-              onClick={onEdit}
-            >
-              <Pencil className="size-4" aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('detail.remove', { title: item.title })}
-              disabled={busy}
-              onClick={onRemove}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        )}
-      </div>
-    </li>
-  );
-}
-
-function ItemForm({
-  checklistId,
-  item,
-  onDone,
-}: {
-  checklistId: string;
-  item?: ChecklistItem;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation('checklists');
-  const { t: tv } = useTranslation('errors');
-  const errors = useChecklistErrors();
-  const chart = useChart();
-  const add = useAddItem(checklistId);
-  const update = useUpdateItem(checklistId);
-  const today = useToday();
-  const form = useForm<ItemFormValues>({
-    resolver: zodResolver(itemFormSchema),
-    defaultValues: item
-      ? {
-          title: item.title,
-          description: item.description ?? '',
-          responsible: item.responsible,
-          dueDate: item.dueDate,
-          assigneeEmployeeId: item.assignee?.id ?? '',
-        }
-      : { title: '', description: '', responsible: 'hr', dueDate: today, assigneeEmployeeId: '' },
-  });
-  const err = (key?: string) =>
-    key ? tv(`validation.${key}` as 'validation.required') : undefined;
-  const people = [...(chart.data?.nodes ?? [])].sort(
-    (a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName),
-  );
-  const mutation = item ? update : add;
-  const fe = form.formState.errors;
-
-  return (
-    <form
-      noValidate
-      className="grid gap-3 sm:grid-cols-2"
-      aria-label={item ? t('detail.edit', { title: item.title }) : t('detail.add')}
-      onSubmit={form.handleSubmit((values) =>
-        item
-          ? update.mutate({ itemId: item.id, body: toUpdateItem(values) }, { onSuccess: onDone })
-          : add.mutate(toCreateItem(values), { onSuccess: onDone }),
-      )}
-    >
-      <div className="sm:col-span-2">
-        <Field label={t('detail.title')} error={err(fe.title?.message)}>
-          {(p) => <Input {...p} {...form.register('title')} />}
-        </Field>
-      </div>
-      <div className="sm:col-span-2">
-        <Field label={t('detail.description')} error={err(fe.description?.message)}>
-          {(p) => <Textarea {...p} rows={2} {...form.register('description')} />}
-        </Field>
-      </div>
-      <Field label={t('detail.responsible')}>
-        {(p) => (
-          <Select {...p} {...form.register('responsible')}>
-            {CHECKLIST_RESPONSIBLES.map((r) => (
-              <option key={r} value={r}>
-                {t(`responsible.${r}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field label={t('detail.dueDate')} error={err(fe.dueDate?.message)}>
-        {(p) => <Input {...p} type="date" {...form.register('dueDate')} />}
-      </Field>
-      <div className="sm:col-span-2">
-        <Field label={t('detail.assignee')}>
-          {(p) => (
-            <Select {...p} {...form.register('assigneeEmployeeId')}>
-              <option value="">{item ? t('hrGroup') : t('detail.assigneeAuto')}</option>
-              {people.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.firstName} {n.lastName}
-                </option>
-              ))}
-            </Select>
+          {item.description && (
+            <p className="break-words text-sm text-muted-foreground">{item.description}</p>
           )}
-        </Field>
-      </div>
-      {mutation.isError && (
-        <div className="sm:col-span-2">
-          <Alert tone="danger">{errors.apiError(mutation.error)}</Alert>
+          <p className="break-words text-sm text-muted-foreground">
+            {t(`responsible.${item.responsible}`)} · {who} ·{' '}
+            {t('due', { date: formatDay(item.dueDate, language) })}
+          </p>
+          {item.done && item.doneAt && (
+            <p className="text-xs text-muted-foreground">
+              {item.doneBy
+                ? t('detail.doneBy', {
+                    name: `${item.doneBy.firstName} ${item.doneBy.lastName}`,
+                    date: formatDate(item.doneAt, language),
+                  })
+                : t('detail.doneOn', { date: formatDate(item.doneAt, language) })}
+            </p>
+          )}
         </div>
-      )}
-      <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <Button type="submit" disabled={mutation.isPending}>
-          {t('save')}
-        </Button>
-        <Button type="button" variant="secondary" onClick={onDone}>
-          {t('cancel')}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function ManageActions({ checklist }: { checklist: ChecklistDetail }) {
-  const { t } = useTranslation('checklists');
-  const errors = useChecklistErrors();
-  const cancel = useCancelChecklist(checklist.id);
-  const [adding, setAdding] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  return (
-    <div className="space-y-3">
-      {adding ? (
-        <Card className="space-y-3">
-          <h2 className="text-base font-semibold">{t('detail.add')}</h2>
-          <ItemForm checklistId={checklist.id} onDone={() => setAdding(false)} />
-        </Card>
-      ) : (
-        <Button variant="secondary" onClick={() => setAdding(true)}>
-          <Plus className="size-4" aria-hidden="true" />
-          {t('detail.add')}
-        </Button>
-      )}
-      {checklist.status === 'open' &&
-        (confirming ? (
-          <Card className="space-y-3">
-            <p className="font-medium">{t('detail.confirmCancel')}</p>
-            {cancel.isError && <Alert tone="danger">{errors.apiError(cancel.error)}</Alert>}
-            <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-1 sm:flex-col sm:items-end">
+          <DueBadge item={item} today={today} />
+          {manage && (
+            <div className="flex">
               <Button
-                variant="danger"
-                disabled={cancel.isPending}
-                onClick={() => cancel.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+                variant="ghost"
+                size="icon"
+                aria-haspopup="dialog"
+                aria-label={t('detail.edit', { title: item.title })}
+                onClick={onEdit}
               >
-                {t('detail.yesCancel')}
+                <Pencil className="size-4" aria-hidden="true" />
               </Button>
-              <Button variant="secondary" onClick={() => setConfirming(false)}>
-                {t('detail.keep')}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('detail.remove', { title: item.title })}
+                disabled={busy}
+                onClick={onRemove}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
               </Button>
             </div>
-          </Card>
-        ) : (
-          <Button variant="ghost" className="text-danger" onClick={() => setConfirming(true)}>
-            {t('detail.cancelChecklist')}
-          </Button>
-        ))}
-    </div>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }

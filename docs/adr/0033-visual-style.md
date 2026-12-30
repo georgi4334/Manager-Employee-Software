@@ -100,10 +100,9 @@ All are decoration: the numbers, the target and the state are always written nex
   marker or runs past it **striped** (`.bar-overflow`, in the fill colour), so "over" never relies on colour alone. The track ends a
   quarter past the target (`targetScale`); bars that are compared share one `scale`. Used for capacity (planned against available,
   per person and per day), project budgets in time reports and the attendance presence list.
-- **Glass capsule** (`Capsule`): a frosted tube (`.capsule`, tokens `--capsule-*`) with a liquid fill (`.capsule-fill`, highlight on
-  top) and the value inside it when it fits, else right after it. For the one number a card is about: checklist progress. Goals
-  and key results use a slim flat bar with the percentage beside it instead (ADR 0019).
-  Solid fill with reduced transparency. Not for long lists.
+- **Flat bar** (`ProgressBar` in `shared/ui/progress-bar.tsx`): a slim flat bar with the percentage beside it, coloured by state
+  (orange while running, green when done, grey when cancelled). For how far one thing is from finished: goals, key results and
+  checklists. It replaced the frosted "glass capsule", which only checklists still used and which looked like a different app.
 - **Milestone track** (`MilestoneTrack` in `shared/ui/milestone-track.tsx`): dated points evenly spaced on a line with a **Today**
   pin that moves with the days between its two neighbours (`milestonePosition`). Points are done (filled green), late (red ring,
   with a note), next (orange ring) or upcoming; each states it in words (`common:milestone.*`). Side by side from `sm` for up to six
@@ -172,3 +171,10 @@ the close button do nothing until the answer is there (a request gives up after 
   the keyboard.
 - A hidden (`sr-only`) radio or checkbox sits in a `relative` label; otherwise a scrolling dialog cannot bring the focused choice
   into view.
+
+## Update: due dates as calendar leaves
+
+`DateTile` (`shared/ui/date-tile.tsx`) takes a `tone`: `neutral`, `accent` (today, scheduled), `warning` (a due date that is near)
+and `danger` (a due date that has passed). It colours the month strip and the edge. The tile is decoration, so the date is always
+written beside it and the distance is said in words ("3 days late" as `LateBadge`, "Due today", "Due in 5 days"). First used by the
+checklist steps (ADR 0040).

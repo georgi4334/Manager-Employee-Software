@@ -1,5 +1,6 @@
 {
   "title": "Организация",
+  "dismiss": "Затвори съобщението",
   "tabs": {
     "label": "Изгледи на организацията",
     "chart": "Схема",
@@ -30,6 +31,11 @@
   },
   "departments": {
     "add": "Добавяне на отдел",
+    "newTitle": "Нов отдел",
+    "editTitle": "Редактиране на отдел",
+    "created": "Отделът {{name}} е създаден.",
+    "saved": "Отделът {{name}} е запазен.",
+    "deleted": "Отделът {{name}} е изтрит.",
     "empty": "Все още няма отдели.",
     "head": "Ръководител: {{name}}",
     "counts_one": "{{count}} служител",
@@ -41,15 +47,27 @@
   },
   "teams": {
     "add": "Добавяне на екип",
+    "newTitle": "Нов екип",
+    "editTitle": "Редактиране на екип",
+    "created": "Екипът {{name}} е създаден.",
+    "saved": "Екипът {{name}} е запазен.",
+    "deleted": "Екипът {{name}} е изтрит.",
     "empty": "Все още няма екипи.",
     "lead": "Водещ: {{name}}",
     "members": "Членове",
     "noMembers": "Все още няма членове.",
     "list": "Екипи",
-    "addMember": "Добавяне на член",
     "addMemberAction": "Добави",
     "removeMember": "Премахване на {{name}}",
-    "chooseMember": "Изберете служител"
+    "membersOf": "Членове на {{name}}",
+    "addMembers": "Добавяне на членове",
+    "addMembersTo": "Добавяне на членове към {{name}}",
+    "searchPeople": "Търсене по име",
+    "people": "Хора",
+    "addSelected_one": "Добави {{count}} човек",
+    "addSelected_other": "Добави {{count}} души",
+    "noMatch": "Няма човек с това име.",
+    "everyone": "Всички вече са в този екип."
   },
   "fields": {
     "name": "Име",

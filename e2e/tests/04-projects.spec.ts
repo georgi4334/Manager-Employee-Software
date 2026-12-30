@@ -101,5 +101,10 @@ test('the employee sees her projects, is told, and cannot change anything', asyn
   await expect(page.getByText('Over-allocated')).toBeVisible();
 
   await page.goto('/notifications');
-  await expect(page.getByText(/You were added to the project/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('button', { name: /Added to a project/ })
+      .first(),
+  ).toBeVisible();
 });

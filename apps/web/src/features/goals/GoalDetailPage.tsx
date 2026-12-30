@@ -17,7 +17,7 @@ import { toneOf } from './GoalCard';
 import { GoalForm } from './GoalForm';
 import { useCheckIn, useDeleteGoal, useGoal } from './hooks';
 import { KeyResults } from './KeyResults';
-import { ProgressBar } from './ProgressBar';
+import { ProgressBar } from '@/shared/ui/progress-bar';
 import { useGoalErrors } from './use-goal-errors';
 import { BackLink } from '@/shared/ui/back-link';
 

@@ -111,6 +111,46 @@ describe('OutboxWorker.runOnce', () => {
     // One pass for the original run, one more because of the nudge.
     expect(processor.claim).toHaveBeenCalledTimes(2);
   });
+
+  it('gives the extra round a later time, so what was queued during the run is due', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T09:00:00Z') });
+    try {
+      const { worker, processor } = build();
+      const start = new Date('2026-10-23T10:00:00Z');
+      processor.claim.mockImplementationOnce(async () => {
+        await Promise.resolve(); // like a real query: the run has begun
+        vi.setSystemTime(new Date('2026-12-30T09:00:02Z'));
+        void worker.runOnce();
+        return [];
+      });
+      await worker.runOnce(start);
+      expect(processor.claim.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
+        start,
+        new Date('2026-10-23T10:00:02Z'),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never loses a nudge that arrives while a run is ending', async () => {
+    // The nudge lands a little later each time: during the last step, right after it, and once the run is over.
+    for (let delay = 0; delay < 12; delay++) {
+      const { worker, processor, reminders } = build();
+      let nudged: Promise<unknown> | undefined;
+      reminders.run.mockImplementationOnce(async () => {
+        void (async () => {
+          for (let i = 0; i < delay; i++) await Promise.resolve();
+          nudged = worker.runOnce();
+        })();
+        return { attendance: 0, timers: 0, events: 0, checklists: 0, autoCheckouts: 0 };
+      });
+      await worker.runOnce();
+      await vi.waitFor(() => expect(nudged).toBeDefined());
+      await nudged;
+      expect(processor.claim, `nudge after ${delay} ticks`).toHaveBeenCalledTimes(2);
+    }
+  });
 });
 
 describe('OutboxWorker.wake', () => {

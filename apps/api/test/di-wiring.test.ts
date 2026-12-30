@@ -116,13 +116,20 @@ describe('dependency injection matches the module map', () => {
   it('runs the registrations: every sweep step, sweep job and employee hook is there', () => {
     const sweep = app.get(SweepRegistry);
     expect(sweep.list().map((step) => step.name)).toEqual(
-      expect.arrayContaining(['autoCheckouts', 'attendance', 'timers', 'events', 'checklists']),
+      expect.arrayContaining([
+        'autoCheckouts',
+        'attendance',
+        'timers',
+        'events',
+        'checklists',
+        'signIns',
+      ]),
     );
-    expect(sweep.list()).toHaveLength(5);
+    expect(sweep.list()).toHaveLength(6);
     // Attendance closes auto check-outs before it reminds about open records (ADR 0009).
     const names = sweep.list().map((step) => step.name);
     expect(names.indexOf('autoCheckouts')).toBeLessThan(names.indexOf('attendance'));
-    expect(sweep.listJobs().map((job) => job.name)).toEqual(['erased']);
+    expect(sweep.listJobs().map((job) => job.name)).toEqual(['erased', 'backups']);
     expect([...app.get(EmployeeLifecycle).names()].sort()).toEqual([
       'checklists',
       'goals',

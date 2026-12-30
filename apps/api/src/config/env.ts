@@ -1,8 +1,23 @@
 import { z } from 'zod';
+import {
+  ageRecipientProblem,
+  backupEndpointProblem,
+  type BackupSettings,
+} from './backup-settings.js';
+import { parseSentryDsn } from './sentry-dsn.js';
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/, message: 'must be a postgres:// URL' });
+
+/** What a backup needs; all of them or none. */
+const BACKUP_KEYS = [
+  'BACKUP_S3_ENDPOINT',
+  'BACKUP_S3_BUCKET',
+  'BACKUP_S3_ACCESS_KEY_ID',
+  'BACKUP_S3_SECRET_ACCESS_KEY',
+  'BACKUP_AGE_RECIPIENT',
+] as const;
 
 const envSchema = z
   .object({
@@ -75,6 +90,37 @@ const envSchema = z
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URL: z.url().optional(),
+    /**
+     * Error alerts (docs/adr/0048): the DSN of a Sentry project in the EU region. Off without it. Events carry the
+     * error type, its place in the code and the request id, never personal data.
+     */
+    SENTRY_DSN: z
+      .string()
+      .optional()
+      .refine((value) => !value || parseSentryDsn(value) !== null, {
+        message:
+          'must be a Sentry DSN of the EU region (https://<key>@o<id>.ingest.de.sentry.io/<project>)',
+      }),
+    /** The released commit, set by Render: names the release in error alerts and backups. */
+    RENDER_GIT_COMMIT: z
+      .string()
+      .regex(/^[0-9a-f]{7,40}$/)
+      .optional()
+      .catch(undefined),
+    /**
+     * Daily encrypted database backups in S3-compatible storage in the EU (docs/adr/0048): the first five together or
+     * none. Off without them.
+     */
+    BACKUP_S3_ENDPOINT: z.string().min(1).optional(),
+    BACKUP_S3_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a bucket name')
+      .optional(),
+    BACKUP_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    BACKUP_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    /** Public key from backup:keygen (age1...). The private key never goes to the server. */
+    BACKUP_AGE_RECIPIENT: z.string().min(1).optional(),
+    BACKUP_S3_REGION: z.string().min(1).default('auto'),
   })
   .superRefine((env, ctx) => {
     const google = [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URL];
@@ -85,6 +131,24 @@ const envSchema = z
         message:
           'set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URL together, or none',
       });
+    }
+    const backup = BACKUP_KEYS.map((key) => env[key]);
+    if (backup.some(Boolean) && !backup.every(Boolean)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BACKUP_S3_ENDPOINT'],
+        message: `set ${BACKUP_KEYS.join(', ')} together, or none`,
+      });
+    }
+    const problems = {
+      BACKUP_S3_ENDPOINT:
+        env.BACKUP_S3_ENDPOINT &&
+        backupEndpointProblem(env.BACKUP_S3_ENDPOINT, env.NODE_ENV === 'production'),
+      BACKUP_AGE_RECIPIENT:
+        env.BACKUP_AGE_RECIPIENT && ageRecipientProblem(env.BACKUP_AGE_RECIPIENT),
+    };
+    for (const [key, message] of Object.entries(problems)) {
+      if (message) ctx.addIssue({ code: 'custom', path: [key], message });
     }
     if (env.MAIL_TRANSPORT === 'resend') {
       for (const key of ['RESEND_API_KEY', 'MAIL_FROM'] as const) {
@@ -134,6 +198,23 @@ const envSchema = z
             clientSecret: env.GOOGLE_CLIENT_SECRET,
             redirectUrl: env.GOOGLE_REDIRECT_URL,
           }
+        : null,
+    SENTRY: parseSentryDsn(env.SENTRY_DSN),
+    RELEASE: env.RENDER_GIT_COMMIT ?? null,
+    BACKUP:
+      env.BACKUP_S3_ENDPOINT &&
+      env.BACKUP_S3_BUCKET &&
+      env.BACKUP_S3_ACCESS_KEY_ID &&
+      env.BACKUP_S3_SECRET_ACCESS_KEY &&
+      env.BACKUP_AGE_RECIPIENT
+        ? ({
+            endpoint: new URL(env.BACKUP_S3_ENDPOINT).origin,
+            bucket: env.BACKUP_S3_BUCKET,
+            region: env.BACKUP_S3_REGION,
+            accessKeyId: env.BACKUP_S3_ACCESS_KEY_ID,
+            secretAccessKey: env.BACKUP_S3_SECRET_ACCESS_KEY,
+            recipient: env.BACKUP_AGE_RECIPIENT,
+          } satisfies BackupSettings)
         : null,
   }));
 

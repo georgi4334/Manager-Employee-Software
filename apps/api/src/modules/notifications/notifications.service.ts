@@ -75,8 +75,16 @@ export class NotificationsService {
     return tx.notification.count({ where: { ...this.inbox(actor), readAt: null } });
   }
 
-  /** Idempotent. Somebody else's (or a missing) notification is "not found", never "forbidden". */
   markRead(actor: RequestAuth, id: string): Promise<void> {
+    return this.setRead(actor, id, true);
+  }
+
+  markUnread(actor: RequestAuth, id: string): Promise<void> {
+    return this.setRead(actor, id, false);
+  }
+
+  /** Idempotent. Somebody else's (or a missing) notification is "not found", never "forbidden". */
+  private setRead(actor: RequestAuth, id: string, read: boolean): Promise<void> {
     return this.db.tx(async (tx) => {
       const mine = await tx.notification.findFirst({
         where: { id, ...this.inbox(actor) },
@@ -84,8 +92,8 @@ export class NotificationsService {
       });
       if (!mine) throw new AppException('NOT_FOUND', { message: 'Notification not found' });
       await tx.notification.updateMany({
-        where: { id, readAt: null },
-        data: { readAt: new Date() },
+        where: { id, readAt: read ? null : { not: null } },
+        data: { readAt: read ? new Date() : null },
       });
     });
   }

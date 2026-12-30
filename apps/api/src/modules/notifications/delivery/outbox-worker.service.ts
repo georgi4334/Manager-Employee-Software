@@ -77,23 +77,30 @@ export class OutboxWorker implements OnApplicationBootstrap, OnModuleDestroy {
 
   /**
    * One pass: events, then emails, then (at most hourly) retention. Passes never overlap: a request that
-   * arrives while one is running makes it go around once more.
+   * arrives while one is running makes it go around once more, at a later time, so what was queued in the
+   * meantime is due.
    */
-  runOnce(now = new Date()): Promise<RunStats> {
+  runOnce(from = new Date()): Promise<RunStats> {
     if (this.running) {
       this.rerun = true;
       return this.running;
     }
+    const startedAt = Date.now();
     this.running = (async () => {
-      let stats: RunStats;
-      do {
-        this.rerun = false;
-        stats = await this.pass(now);
-      } while (this.rerun && !this.stopped);
-      return stats;
-    })().finally(() => {
-      this.running = undefined;
-    });
+      try {
+        let now = from;
+        let stats: RunStats;
+        do {
+          this.rerun = false;
+          stats = await this.pass(now);
+          now = new Date(from.getTime() + (Date.now() - startedAt));
+        } while (this.rerun && !this.stopped);
+        return stats;
+      } finally {
+        // In the same tick as the last look at `rerun`: a request in between would be lost.
+        this.running = undefined;
+      }
+    })();
     return this.running;
   }
 
