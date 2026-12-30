@@ -15,12 +15,13 @@ import {
   zonedToUtc,
   type SystemRole,
 } from '@intime/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.service.js';
 import { TenantContext, type TenantTx } from '../src/infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../src/infrastructure/tenancy/tenant-db.service.js';
 import { OutboxWorker } from '../src/modules/notifications/delivery/outbox-worker.service.js';
 import { RemindersService } from '../src/modules/notifications/delivery/reminders.service.js';
+import { SweepRegistry } from '../src/modules/notifications/sweep.js';
 import { testDbUrls } from './db-urls.js';
 import { createTestApp, testEnv } from './helpers.js';
 import { httpWorkspaceHelpers, type Member, type Workspace } from './support/http-workspace.js';
@@ -697,7 +698,7 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
     const stored = (id: string) =>
       system.attendanceRecord.findUniqueOrThrow({
         where: { id },
-        select: { checkOutAt: true, autoCheckoutAt: true },
+        select: { checkOutAt: true, autoCheckoutAt: true, remindedAt: true },
       });
 
     it.runIf(workday)(
@@ -788,6 +789,29 @@ describe.skipIf(!urls)('attendance over HTTP (real database)', () => {
       );
       expect(notices).toHaveLength(1);
       expect(notices[0]!.params).toMatchObject({ time: utcToZoned(due, ZONE).time });
+    });
+
+    it('is not reported as forgotten when closing it failed in this sweep', async () => {
+      const person = await onboard(acme, 'autol');
+      const due = hoursAgo(5);
+      const row = await insertRecord(person.employeeId, hoursAgo(13), null, {
+        autoCheckoutAt: due,
+      });
+      const closing = app
+        .get(SweepRegistry)
+        .list()
+        .find((step) => step.name === 'autoCheckouts')!;
+      const spy = vi.spyOn(closing, 'run').mockRejectedValue(new Error('db down'));
+      try {
+        await app.get(RemindersService).run();
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await stored(row.id)).toMatchObject({ checkOutAt: null, remindedAt: null });
+      // the next sweep closes it at its moment
+      await app.get(RemindersService).run();
+      expect((await stored(row.id)).checkOutAt?.toISOString()).toBe(due.toISOString());
+      expect((await notesOf(person)).some((n) => n.type === 'attendance.reminder')).toBe(false);
     });
 
     it('settles a due record of somebody else before lists and presence show it', async () => {

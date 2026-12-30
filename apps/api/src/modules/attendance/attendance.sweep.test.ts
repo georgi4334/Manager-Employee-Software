@@ -100,6 +100,8 @@ describe('AttendanceSweep', () => {
             checkInAt: {
               lte: new Date(NOW.getTime() - OPEN_ATTENDANCE_REMINDER_HOURS * 3_600_000),
             },
+            // One whose auto check-out is due closes by itself: nobody forgot it.
+            OR: [{ autoCheckoutAt: null }, { autoCheckoutAt: { gt: NOW } }],
           },
         }),
       );

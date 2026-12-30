@@ -1,10 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { apiErrorBodySchema, employeeSchema, todayIn } from '@intime/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.service.js';
 import { OutboxWorker } from '../src/modules/notifications/delivery/outbox-worker.service.js';
 import { RemindersService } from '../src/modules/notifications/delivery/reminders.service.js';
+import { SweepRegistry } from '../src/modules/notifications/sweep.js';
 import { testDbUrls } from './db-urls.js';
 import { createTestApp, testEnv } from './helpers.js';
 import { httpWorkspaceHelpers, type Member, type Workspace } from './support/http-workspace.js';
@@ -227,6 +228,50 @@ describe.skipIf(!urls)('reminders over HTTP (real database)', () => {
         'time.timer_reminder',
       ]);
     });
+  });
+
+  describe('a step that fails', () => {
+    it('costs only its own work: the other reminders of that workspace still arrive', async () => {
+      const p = await onboard(acme);
+      await openRecord(acme, p, 13);
+      await timer(acme, p, 12);
+      const steps = app.get(SweepRegistry).list();
+      const broken = steps.find((step) => step.name === 'attendance')!;
+      const spy = vi.spyOn(broken, 'run').mockImplementation(async (tx) => {
+        // A real database error: PostgreSQL refuses everything else in this transaction.
+        await tx.$executeRaw`SELECT 1 / 0`;
+        return 1;
+      });
+      try {
+        const stats = await reminders().run(now());
+        expect(stats.attendance).toBe(0);
+        expect(stats.timers).toBeGreaterThanOrEqual(1);
+        expect((await notesOf(p)).map((n) => n.type)).toEqual(['time.timer_reminder']);
+      } finally {
+        spy.mockRestore();
+      }
+      // Nothing was lost: the next run makes up for it.
+      await reminders().run(now());
+      expect((await notesOf(p)).map((n) => n.type).sort()).toEqual([
+        'attendance.reminder',
+        'time.timer_reminder',
+      ]);
+    });
+  });
+
+  it('the worker delivers what its own sweep found in the same run', async () => {
+    const p = await onboard(acme);
+    await openRecord(acme, p, 13);
+    const fresh = await createTestApp({ env }); // its first run includes the hourly sweep
+    try {
+      await fresh.get(OutboxWorker).runOnce();
+      const found = await system.notification.findMany({
+        where: { recipientUserId: p.id, type: 'attendance.reminder' },
+      });
+      expect(found).toHaveLength(1);
+    } finally {
+      await fresh.close();
+    }
   });
 
   describe('the hook for the external scheduler', () => {

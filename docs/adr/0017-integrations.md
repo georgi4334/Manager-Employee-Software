@@ -69,9 +69,11 @@ The sweep itself knows no feature (ADR 0047). Each module registers its timed wo
 | `events`        | `CalendarSweep` (calendar)     | event reminders (ADR 0029)                                    |
 | `checklists`    | `ChecklistsSweep` (checklists) | reminders of checklist steps due today or tomorrow (ADR 0040) |
 
-- For every workspace the sweep runs all steps in one transaction (RLS applies), in the order they were registered. A
-  module that needs an order between its own steps registers them in that order: attendance closes auto check-outs
-  before it reminds about open records, so a record that closed by itself is never reported.
+- For every workspace the sweep runs the steps in the order they were registered, **each in a transaction of its own**
+  (RLS applies; update, 2026-12-30: one transaction for all of them let a single failing step undo the others every
+  hour). A module that wants an order between its own steps registers them in that order, but a step must not rely on an
+  earlier one having worked: attendance closes auto check-outs before it reminds about open records, and the reminder
+  itself leaves out records whose auto check-out is due, so one that closes by itself is never reported.
 - A step gets the workspace's `tenantId`, `now`, `zone()` and `queue(type, params)`. `queue` validates the event like
   `OutboxService` and inserts it in the same transaction (the sweep cannot use `OutboxService`, see above).
 - A step's count appears under its name in the stats and in the hook's answer, which therefore still lists
@@ -81,7 +83,8 @@ The sweep itself knows no feature (ADR 0047). Each module registers its timed wo
   own pace. The only job is `erased`, the automatic erasure of former employees (`RetentionSweep` in privacy,
   ADR 0027): it lists the workspaces itself, checks each once a day and erases every person in a transaction of its
   own. Steps and jobs share one set of names; a failing job is logged and counts `0`, the rest of the sweep stands.
-- A failing step rolls back its workspace's run, like any other failure there; the other workspaces go on.
+- A failing step is logged with its name and workspace, rolled back alone and counts `0` there; the other steps and
+  workspaces go on, and the next sweep makes up for it.
 - When the sweep did anything, the worker goes round once more to deliver what it queued.
 
 Notification params carry the date only. The e-mail never carries details (ADR 0004).

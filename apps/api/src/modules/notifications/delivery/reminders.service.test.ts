@@ -89,7 +89,13 @@ describe('RemindersService (the sweep)', () => {
     });
   });
 
-  it('refuses an event with wrong params, and with it the run of that workspace', async () => {
+  it('gives every step a transaction of its own', async () => {
+    const { service, db } = build([step('timers', async () => 1), step('events', async () => 1)]);
+    await service.run(NOW);
+    expect(db.tx).toHaveBeenCalledTimes(4);
+  });
+
+  it('refuses an event with wrong params, and with it that step', async () => {
     const careless = step('autoCheckouts', async (_tx, workspace) => {
       await workspace.queue('attendance.auto_checked_out', {
         ...notice,
@@ -102,14 +108,15 @@ describe('RemindersService (the sweep)', () => {
     expect(tx.outboxEvent.createMany).not.toHaveBeenCalled();
   });
 
-  it('a failing step costs its own workspace, and only that one', async () => {
-    const steady = step('timers', async () => 1);
+  it('a failing step costs only its own work in that workspace', async () => {
+    const before = step('timers', async () => 1);
     const flaky = step('events', async (_tx, workspace) => {
       if (workspace.tenantId === 't1') throw new Error('db down');
       return 1;
     });
-    const { service } = build([steady, flaky]);
-    expect(await service.run(NOW)).toEqual({ timers: 1, events: 1 });
+    const after = step('checklists', async () => 1);
+    const { service } = build([before, flaky, after]);
+    expect(await service.run(NOW)).toEqual({ timers: 2, events: 1, checklists: 2 });
   });
 
   it('runs each job once, after the steps of every workspace, and counts it under its name', async () => {
@@ -140,9 +147,9 @@ describe('RemindersService (the sweep)', () => {
     expect(fine.run).toHaveBeenCalledWith(NOW);
   });
 
-  it('carries on with the other workspaces when a transaction cannot start', async () => {
-    const { service, db } = build([step('timers', async () => 1)]);
+  it('carries on with the other steps and workspaces when a transaction cannot start', async () => {
+    const { service, db } = build([step('timers', async () => 1), step('events', async () => 1)]);
     db.tx.mockRejectedValueOnce(new Error('db down'));
-    expect(await service.run(NOW)).toEqual({ timers: 1 });
+    expect(await service.run(NOW)).toEqual({ timers: 1, events: 2 });
   });
 });

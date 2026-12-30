@@ -38,12 +38,8 @@ export class RemindersService {
     );
     const tenants = await this.system.tenant.findMany({ select: { id: true } });
     for (const { id } of tenants) {
-      try {
-        const done = await this.context.run(id, () => this.forTenant(id, now, steps));
-        for (const [name, count] of Object.entries(done)) stats[name] = (stats[name] ?? 0) + count;
-      } catch (error) {
-        this.logger.error({ err: error, tenantId: id }, 'Reminders failed for a workspace');
-      }
+      const done = await this.context.run(id, () => this.forTenant(id, now, steps));
+      for (const [name, count] of Object.entries(done)) stats[name] = (stats[name] ?? 0) + count;
     }
     // A failing job costs only its own count.
     for (const job of jobs) {
@@ -69,31 +65,40 @@ export class RemindersService {
     await tx.outboxEvent.createMany({ data: [{ type, params: parsed }] });
   }
 
-  /** All steps of one workspace in one transaction: a failing step rolls back this workspace's run, the others go on. */
-  private forTenant(
+  /**
+   * The steps of one workspace in order, each in a transaction of its own: a failing one is logged and rolled back
+   * alone, what the others did stands, and the next sweep makes up for it.
+   */
+  private async forTenant(
     tenantId: string,
     now: Date,
     steps: readonly SweepStep[],
   ): Promise<ReminderStats> {
-    return this.db.tx(async (tx) => {
-      let timeZone: string | undefined;
-      const lookUpZone = async () => {
-        const tenant = await tx.tenant.findUnique({
-          where: { id: tenantId },
-          select: { defaultTimezone: true },
-        });
-        return tenant?.defaultTimezone ?? 'UTC';
-      };
-      const workspace: SweepWorkspace = {
-        tenantId,
-        now,
-        zone: async () => (timeZone ??= await lookUpZone()),
-        queue: <T extends EventType>(type: T, params: EventParams<T>) =>
-          this.queue(tx, type, params),
-      };
-      const done: ReminderStats = {};
-      for (const step of steps) done[step.name] = await step.run(tx, workspace);
-      return done;
+    let timeZone: string | undefined;
+    const lookUpZone = async (tx: TenantTx) => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { defaultTimezone: true },
+      });
+      return tenant?.defaultTimezone ?? 'UTC';
+    };
+    const workspaceIn = (tx: TenantTx): SweepWorkspace => ({
+      tenantId,
+      now,
+      zone: async () => (timeZone ??= await lookUpZone(tx)),
+      queue: <T extends EventType>(type: T, params: EventParams<T>) => this.queue(tx, type, params),
     });
+    const done: ReminderStats = {};
+    for (const step of steps) {
+      try {
+        done[step.name] = await this.db.tx((tx) => step.run(tx, workspaceIn(tx)));
+      } catch (error) {
+        this.logger.error(
+          { err: error, tenantId, step: step.name },
+          'A sweep step failed for a workspace',
+        );
+      }
+    }
+    return done;
   }
 }
