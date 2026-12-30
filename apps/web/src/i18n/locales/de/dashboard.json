@@ -286,13 +286,6 @@
       "unread_one": "{{count}} ungelesen",
       "unread_other": "{{count}} ungelesen",
       "allRead": "Alles gelesen",
-      "markAllRead": "Alle als gelesen markieren",
-      "unreadItem": "Ungelesen",
-      "group": {
-        "today": "Heute",
-        "yesterday": "Gestern",
-        "earlier": "Früher"
-      },
       "byArea": "Nach Bereich, letzte 14 Tage",
       "area": {
         "leave": "Abwesenheit",

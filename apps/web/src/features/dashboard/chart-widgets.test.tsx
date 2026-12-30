@@ -616,7 +616,7 @@ describe('dashboard widgets with better views', () => {
       .find((b) => b.textContent?.includes('Unread'))!;
     await user.click(unread);
     await waitFor(() => expect(reads).toContain(uuid(1)));
-    await user.click(within(feed).getByRole('button', { name: 'Mark all read' }));
+    await user.click(within(feed).getByRole('button', { name: 'Read all' }));
     await waitFor(() => expect(reads).toContain('all'));
   });
 });

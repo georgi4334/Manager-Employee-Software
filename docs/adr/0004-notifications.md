@@ -72,10 +72,27 @@ undefined type, and parameters are validated when published.
 ### 7. API and web
 
 `GET /notifications` (newest first, cursor), `GET /notifications/unread-count`,
-`POST /notifications/:id/read`, `POST /notifications/read-all`, `GET/PUT /notifications/preferences`.
+`POST /notifications/:id/read`, `POST /notifications/:id/unread`, `POST /notifications/read-all`,
+`GET/PUT /notifications/preferences`.
 Inbox routes are `@Authenticated()` and always scoped to the caller; preferences need
 `notification.manage_own_prefs`. The web bell polls the unread count every 60 s while the tab is visible
 (and on focus) — robust against a sleeping server; server-sent events can replace it later without API changes.
+
+**How a notification looks (update, 2026-12-30).** One row design (`NotificationList`) in the bell's drop-down, on
+`/notifications` and on the dashboard card, grouped into Today / Yesterday / Earlier:
+
+- An **icon** for the area, a **headline** that says what happened and how it turned out ("Leave approved"), at
+  most **one detail** (dates, a task's reference, a project's name) and the **date and time** it came, in the
+  person's time zone. No sentences. The tile's colour repeats the outcome (green, red, amber for reminders, soft
+  orange otherwise) and never carries it alone.
+- A **dot** at the end of the row switches read and unread, both ways, without opening anything. Opening a
+  notification marks it read. An **All / Unread** filter sits above the list.
+- What a person marks unread themselves raises the count but is not news: the bell does not ring and no message
+  appears (`useArrivals`).
+- **Links go to the item itself** where the parameters name one (`notificationHref`: checklist, goal, 1:1, project,
+  released review, task, the day in the calendar). The web app works it out, so notifications sent earlier profit
+  too; parameters that do not match the catalog fall back to the stored `link`, and every link still passes
+  `safeRedirectPath`.
 
 ### 8. Retention (GDPR)
 

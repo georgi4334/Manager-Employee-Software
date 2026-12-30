@@ -1,38 +1,39 @@
 import { Settings } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { formatDate } from '@/shared/lib/format';
-import { cn } from '@/shared/lib/cn';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { useMessages } from '@/features/auth/messages';
-import { useMarkAllRead, useNotifications, useOpenNotification } from './hooks';
-import { NotificationText } from './NotificationText';
+import type { NotificationFilter } from './api';
+import { useNotificationActions, useNotifications, useUnreadCount } from './hooks';
+import { MarkAllReadButton } from './MarkAllReadButton';
+import {
+  NotificationEmpty,
+  NotificationFilterTabs,
+  NotificationList,
+  NotificationListSkeleton,
+} from './NotificationList';
 
 export function NotificationsPage() {
-  const { t, i18n } = useTranslation(['notifications', 'common']);
+  const { t } = useTranslation(['notifications', 'common']);
   const messages = useMessages();
-  const query = useNotifications();
-  const { open, markRead } = useOpenNotification();
-  const markAllRead = useMarkAllRead();
+  const [filter, setFilter] = useState<NotificationFilter>('all');
+  const query = useNotifications(filter);
+  const counted = useUnreadCount();
+  const actions = useNotificationActions();
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const unread = query.data?.pages[0]?.unreadCount ?? 0;
-  const language = i18n.resolvedLanguage ?? 'en';
+  // While the other filter is loading, the bell's count keeps the number in place.
+  const unread = query.data?.pages[0]?.unreadCount ?? counted.data ?? 0;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            disabled={unread === 0 || markAllRead.isPending}
-            onClick={() => markAllRead.mutate()}
-          >
-            {t('markAllRead')}
-          </Button>
+          <MarkAllReadButton unread={unread} actions={actions} />
           <Button asChild variant="ghost" size="icon">
             <Link to="/notifications/settings" aria-label={t('settings')} title={t('settings')}>
               <Settings className="size-5" aria-hidden="true" />
@@ -41,68 +42,19 @@ export function NotificationsPage() {
         </div>
       </div>
 
-      {(markRead.isError || markAllRead.isError) && (
-        <Alert tone="danger">{messages.apiError(markRead.error ?? markAllRead.error)}</Alert>
-      )}
+      <NotificationFilterTabs value={filter} unread={unread} onChange={setFilter} />
 
-      {query.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('common:loading')}
-        </p>
-      )}
-
-      {query.isError && (
+      {query.isError ? (
         <Card className="space-y-3 text-center">
           <Alert tone="danger">{messages.apiError(query.error)}</Alert>
           <Button onClick={() => void query.refetch()}>{t('common:retry')}</Button>
         </Card>
-      )}
-
-      {query.isSuccess && items.length === 0 && (
-        <Card>
-          <p className="text-center text-sm text-muted-foreground">{t('empty')}</p>
+      ) : (
+        <Card className="p-2 md:p-3">
+          {query.isPending && <NotificationListSkeleton rows={6} />}
+          {query.isSuccess && items.length === 0 && <NotificationEmpty filter={filter} />}
+          {items.length > 0 && <NotificationList items={items} actions={actions} />}
         </Card>
-      )}
-
-      {items.length > 0 && (
-        <ul className="space-y-2" aria-label={t('title')}>
-          {items.map((item) => {
-            const isUnread = item.readAt === null;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => open(item)}
-                  className={cn(
-                    'flex min-h-14 w-full items-start gap-3 rounded-xl glass p-4 text-left',
-                    isUnread ? 'bg-accent text-accent-foreground' : 'glass-hover',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'mt-1.5 size-2.5 shrink-0 rounded-full',
-                      isUnread ? 'bg-primary' : 'bg-transparent',
-                    )}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <NotificationText type={item.type} params={item.params} onAccent={isUnread} />
-                    <time
-                      dateTime={item.createdAt}
-                      className={cn('mt-1 block text-xs', !isUnread && 'text-muted-foreground')}
-                    >
-                      {formatDate(item.createdAt, language, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
-                    </time>
-                  </span>
-                  {isUnread && <span className="sr-only">{t('unread')}</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       )}
 
       {query.hasNextPage && (

@@ -9,13 +9,11 @@ import {
   Archive,
   Award,
   Bell,
-  CalendarCheck,
   CalendarDays,
   CalendarOff,
   ChartColumn,
   CircleAlert,
   CircleCheck,
-  ClipboardList,
   ClipboardCheck,
   Clock,
   Gauge,
@@ -30,7 +28,6 @@ import {
   Timer,
   TriangleAlert,
   Briefcase,
-  UserCog,
   UserCheck,
   Users,
   type LucideIcon,
@@ -50,18 +47,10 @@ import { CountUp } from '@/shared/ui/count-up';
 import { countByKind, countLate, INBOX_KINDS, useInbox } from '@/features/inbox/use-inbox';
 import { useBalances, useLeaveRequests, useLeaveTypes } from '@/features/leave/hooks';
 import { useTypeName } from '@/features/leave/names';
-import { NotificationText } from '@/features/notifications/NotificationText';
-import {
-  countByArea,
-  groupByDay,
-  notificationArea,
-  type NotificationArea,
-} from '@/features/notifications/feed';
-import {
-  useMarkAllRead,
-  useNotifications,
-  useOpenNotification,
-} from '@/features/notifications/hooks';
+import { countByArea } from '@/features/notifications/feed';
+import { useNotificationActions, useNotifications } from '@/features/notifications/hooks';
+import { MarkAllReadButton } from '@/features/notifications/MarkAllReadButton';
+import { NotificationList } from '@/features/notifications/NotificationList';
 import { useMeetings } from '@/features/one-on-ones/hooks';
 import { useDepartments, useTeams } from '@/features/organization/hooks';
 import { useProjects } from '@/features/projects/hooks';
@@ -83,8 +72,7 @@ import { useWidgetSpan } from './grid';
 import { cn } from '@/shared/lib/cn';
 import { useViewedAt } from '@/shared/lib/use-viewed-at';
 import { LateBadge } from '@/shared/ui/late-badge';
-import { formatDate, formatDay, formatNumber, formatRelative } from '@/shared/lib/format';
-import { Button } from '@/shared/ui/button';
+import { formatDay, formatNumber } from '@/shared/lib/format';
 import { byDueDate, dueChip, shares, slotOf } from './chart-data';
 import { HBars, Legend, SegmentBar } from './charts';
 import { Bars, Meter, Muted, Pill, Row, Rows, WidgetCard } from './ui';
@@ -94,7 +82,6 @@ import {
   useDashboardAnalytics,
   useLang,
   useTaskTotal,
-  useTimeZone,
   useToday,
 } from './widget-parts';
 
@@ -879,22 +866,6 @@ function OrganizationCard() {
   );
 }
 
-const AREA_ICON: Record<NotificationArea, LucideIcon> = {
-  leave: CalendarOff,
-  attendance: Clock,
-  time: Timer,
-  timesheet: CalendarCheck,
-  task: ListChecks,
-  project: Briefcase,
-  calendar: CalendarDays,
-  goal: Target,
-  review: ClipboardCheck,
-  feedback: MessageSquareText,
-  one_on_one: MessagesSquare,
-  checklist: ClipboardList,
-  account: UserCog,
-  other: Bell,
-};
 const NOTIFICATIONS_BY_SPAN = { 1: 4, 2: 6, 3: 10, 4: 10 } as const;
 
 /** The latest notifications as a feed: by day, unread first in weight, opened (and marked read) in place. */
@@ -903,15 +874,12 @@ const wideSpan = (span: number) => span >= 3;
 function NotificationsCard() {
   const { t, language } = useLang();
   const span = useWidgetSpan();
-  const today = useToday();
-  const zone = useTimeZone();
   const query = useNotifications();
-  const { open } = useOpenNotification();
-  const markAll = useMarkAllRead();
+  const actions = useNotificationActions();
   const page = query.data?.pages[0];
   const all = page?.items ?? [];
   const unread = page?.unreadCount ?? 0;
-  const groups = groupByDay(all.slice(0, NOTIFICATIONS_BY_SPAN[span]), today, zone);
+  const shown = all.slice(0, NOTIFICATIONS_BY_SPAN[span]);
   // the start of the 14 days is taken once, when the card opens
   const [since] = useState(() => new Date(Date.now() - 14 * 24 * 3600 * 1000));
   const areas = wideSpan(span) ? countByArea(all, since) : [];
@@ -933,70 +901,11 @@ function NotificationsCard() {
                 )}
               </p>
               {unread > 0 && (
-                <Button
-                  variant="ghost"
-                  disabled={markAll.isPending}
-                  onClick={() => markAll.mutate()}
-                >
-                  {t('widgets.notifications.markAllRead')}
-                </Button>
+                <MarkAllReadButton variant="ghost" unread={unread} actions={actions} />
               )}
             </div>
             <div className={cn(wideSpan(span) && 'grid gap-6 md:grid-cols-[2fr_1fr]')}>
-              <div className="space-y-3">
-                {groups.map(({ group, items }) => (
-                  <section key={group} className="space-y-1">
-                    <h3 className="text-xs font-semibold text-muted-foreground">
-                      {t(`widgets.notifications.group.${group}`)}
-                    </h3>
-                    <ul className="space-y-1">
-                      {items.map((n) => {
-                        const Icon = AREA_ICON[notificationArea(n.type)];
-                        const isUnread = n.readAt === null;
-                        return (
-                          <li key={n.id}>
-                            <button
-                              type="button"
-                              onClick={() => open(n)}
-                              className="glass-hover flex min-h-11 w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left text-sm"
-                            >
-                              <span
-                                aria-hidden="true"
-                                className={cn(
-                                  'mt-2 size-2 shrink-0 rounded-full',
-                                  isUnread ? 'bg-primary' : 'bg-transparent',
-                                )}
-                              />
-                              <Icon
-                                aria-hidden="true"
-                                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                              />
-                              <span className={cn('min-w-0 flex-1', isUnread && 'font-medium')}>
-                                <NotificationText type={n.type} params={n.params} />
-                                <time
-                                  dateTime={n.createdAt}
-                                  title={formatDate(n.createdAt, language, {
-                                    dateStyle: 'medium',
-                                    timeStyle: 'short',
-                                  })}
-                                  className="mt-0.5 block text-xs font-normal text-muted-foreground"
-                                >
-                                  {formatRelative(n.createdAt, language)}
-                                </time>
-                              </span>
-                              {isUnread && (
-                                <span className="sr-only">
-                                  {t('widgets.notifications.unreadItem')}
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </section>
-                ))}
-              </div>
+              <NotificationList items={shown} actions={actions} heading="h3" />
               {areas.length > 0 && (
                 <section className="space-y-2">
                   <h3 className="text-xs font-semibold text-muted-foreground">

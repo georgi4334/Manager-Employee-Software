@@ -46,7 +46,12 @@ test('the employee sees her task, is told, moves it and cannot change more', asy
   await expect(list.getByLabel('Status of WEB-1-1')).toHaveValue('in_progress');
 
   await page.goto('/notifications');
-  await expect(page.getByText('You were given the task WEB-1-1.').first()).toBeVisible();
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('button', { name: /New task for you.*WEB-1-1/ })
+      .first(),
+  ).toBeVisible();
 });
 
 test('the administrator sees the move on the board', async ({ page }) => {

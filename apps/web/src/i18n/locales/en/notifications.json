@@ -2,15 +2,31 @@
   "title": "Notifications",
   "bell_one": "Notifications, {{count}} unread",
   "bell_other": "Notifications, {{count}} unread",
-  "markAllRead": "Mark all as read",
+  "markAllRead": "Read all",
+  "markAllReadHint": "Mark all as read",
   "seeAll": "See all notifications",
   "markRead": "Mark as read",
-  "unreadCount_one": "{{count}} unread",
-  "unreadCount_other": "{{count}} unread",
+  "markUnread": "Mark as unread",
   "settings": "Notification settings",
   "empty": "You have no notifications yet.",
+  "emptyUnread": "You’re all caught up.",
   "loadMore": "Show older",
   "unread": "Unread",
+  "filter": {
+    "label": "Filter notifications",
+    "all": "All",
+    "unread": "Unread",
+    "unreadNumber": "Unread {{number}}"
+  },
+  "group": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlier": "Earlier"
+  },
+  "when": {
+    "today": "Today, {{time}}",
+    "yesterday": "Yesterday, {{time}}"
+  },
   "settingsTitle": "Notification settings",
   "settingsIntro": "Choose how you want to hear about things. Some notices are required and cannot be switched off.",
   "backToInbox": "Back to notifications",
@@ -23,54 +39,49 @@
   "types": {
     "account": {
       "roles_changed": {
-        "title": "Your roles were changed",
-        "text": "Your roles are now: {{roles}}.",
+        "title": "Your roles changed",
         "settingsTitle": "Changes to your roles",
         "settingsHelp": "When an administrator changes your roles or permissions."
       }
     },
     "leave": {
       "requested": {
-        "title": "Leave request",
-        "text_one": "{{name}} requested {{days}} day of leave ({{from}} – {{to}}).",
-        "text_other": "{{name}} requested {{days}} days of leave ({{from}} – {{to}}).",
-        "textAuto": "{{name}} is absent from {{from}} to {{to}} (no approval needed).",
+        "title": "{{name}} asks for leave",
+        "titleAuto": "{{name}} is absent",
+        "detail_one": "{{days}} day · {{range}}",
+        "detail_other": "{{days}} days · {{range}}",
         "settingsTitle": "Leave requests to decide",
         "settingsHelp": "When somebody asks you to approve leave, or a colleague of yours reports an absence."
       },
       "decided": {
-        "title": "Leave request decided",
-        "textApproved": "Your leave request ({{from}} – {{to}}) was approved.",
-        "textRejected": "Your leave request ({{from}} – {{to}}) was rejected.",
+        "titleApproved": "Leave approved",
+        "titleRejected": "Leave rejected",
         "settingsTitle": "Decisions on your leave",
         "settingsHelp": "When your leave request is approved or rejected."
       },
       "cancelled": {
-        "title": "Leave cancelled",
-        "textEmployee": "{{name}} cancelled leave ({{from}} – {{to}}).",
-        "textApprover": "Your leave ({{from}} – {{to}}) was cancelled by an approver.",
+        "titleEmployee": "{{name}} cancelled leave",
+        "titleApprover": "Your leave was cancelled",
         "settingsTitle": "Cancelled leave",
         "settingsHelp": "When approved leave is cancelled."
       }
     },
     "attendance": {
       "corrected": {
-        "title": "Attendance corrected",
-        "textCreated": "A time record on {{date}} was added for you.",
-        "textUpdated": "Your time record on {{date}} was changed.",
-        "textDeleted": "Your time record on {{date}} was removed.",
+        "titleCreated": "Time record added",
+        "titleUpdated": "Time record changed",
+        "titleDeleted": "Time record removed",
         "settingsTitle": "Corrections to your attendance",
         "settingsHelp": "When a manager or HR adds, changes or removes one of your time records."
       },
       "reminder": {
         "title": "Check-in still open",
-        "text": "Your check-in on {{date}} was never closed. Check out or correct it.",
         "settingsTitle": "Forgotten check-outs",
         "settingsHelp": "When a check-in stays open for 12 hours."
       },
       "auto_checked_out": {
         "title": "Checked out automatically",
-        "text": "Your 8 hours on {{date}} were done at {{time}}, so you were checked out as you chose.",
+        "detail": "{{date}}, {{time}}",
         "settingsTitle": "Automatic check-outs",
         "settingsHelp": "When your record checks out by itself at the end of your 8 hours."
       }
@@ -78,24 +89,22 @@
     "project": {
       "assigned": {
         "title": "Added to a project",
-        "text": "You were added to the project “{{projectName}}”.",
         "settingsTitle": "Added to projects",
         "settingsHelp": "When somebody puts you on a project."
       }
     },
     "task": {
       "assigned": {
-        "title": "Task assigned",
-        "text": "You were given the task {{taskKey}}.",
+        "title": "New task for you",
         "settingsTitle": "Tasks assigned to you",
         "settingsHelp": "When somebody gives you a task."
       }
     },
     "timesheet": {
       "decided": {
-        "title": "Timesheet decided",
-        "textApproved": "Your timesheet for the week of {{week}} was approved.",
-        "textRejected": "Your timesheet for the week of {{week}} was sent back. You can change it and submit it again.",
+        "titleApproved": "Timesheet approved",
+        "titleRejected": "Timesheet sent back",
+        "detail": "Week of {{week}}",
         "settingsTitle": "Decisions on your timesheets",
         "settingsHelp": "When a manager approves or sends back one of your weeks."
       }
@@ -103,99 +112,87 @@
     "time": {
       "timer_reminder": {
         "title": "Timer still running",
-        "text": "A timer you started on {{date}} is still running. Stop it or correct the entry.",
+        "detail": "Since {{date}}",
         "settingsTitle": "Timers left running",
         "settingsHelp": "When a timer keeps running for 10 hours."
       }
     },
     "goal": {
       "assigned": {
-        "title": "Goal set",
-        "text": "A goal was set for you.",
+        "title": "New goal for you",
         "settingsTitle": "Goals set for you",
         "settingsHelp": "When somebody sets a goal for you."
       }
     },
     "one_on_one": {
       "changed": {
-        "title": "1:1 meeting",
-        "textScheduled": "A 1:1 meeting was scheduled for {{date}}.",
-        "textRescheduled": "A 1:1 meeting was moved to {{date}}.",
-        "textCancelled": "The 1:1 meeting of {{date}} was cancelled.",
+        "titleScheduled": "1:1 meeting scheduled",
+        "titleRescheduled": "1:1 meeting moved",
+        "titleCancelled": "1:1 meeting cancelled",
         "settingsTitle": "Changes to your 1:1 meetings",
         "settingsHelp": "When the other person schedules, moves or cancels a 1:1."
       }
     },
     "feedback": {
       "received": {
-        "title": "New feedback",
-        "text": "You received feedback. Open it to read it.",
+        "title": "New feedback for you",
         "settingsTitle": "Feedback you receive",
         "settingsHelp": "When a colleague gives you feedback."
       }
     },
     "review": {
       "cycle_opened": {
-        "title": "Review cycle opened",
-        "text": "A performance review cycle opened. Your review is waiting.",
+        "title": "Your review is waiting",
         "settingsTitle": "Review cycles",
         "settingsHelp": "When a review cycle opens for you."
       },
       "released": {
-        "title": "Review released",
-        "text": "Your performance review was released. You can read it now.",
+        "title": "Your review result is ready",
         "settingsTitle": "Released reviews",
         "settingsHelp": "When your performance review result is released."
       }
     },
     "calendar": {
       "invited": {
-        "title": "Event invitation",
-        "text": "You were invited to an event on {{date}}.",
+        "title": "Invitation to an event",
         "settingsTitle": "Invitations to events",
         "settingsHelp": "When somebody invites you to an event."
       },
       "response": {
-        "title": "Answer to your event",
-        "textAccepted": "A guest accepted your event of {{date}}.",
-        "textDeclined": "A guest declined your event of {{date}}.",
-        "textTentative": "A guest answered “maybe” to your event of {{date}}.",
+        "titleAccepted": "A guest accepted",
+        "titleDeclined": "A guest declined",
+        "titleTentative": "A guest answered “maybe”",
         "settingsTitle": "Answers to your events",
         "settingsHelp": "When a guest answers an invitation of yours."
       },
       "changed": {
-        "title": "Event changed",
-        "textUpdated": "An event you were invited to on {{date}} was changed.",
-        "textCancelled": "The event of {{date}} you were invited to was cancelled.",
+        "titleUpdated": "Event changed",
+        "titleCancelled": "Event cancelled",
         "settingsTitle": "Changes to events you are invited to",
         "settingsHelp": "When the organizer changes or cancels an event."
       },
       "reminder": {
         "title": "Event starting soon",
-        "text": "An event starts on {{date}}.",
         "settingsTitle": "Event reminders",
         "settingsHelp": "An event of yours or your team starts soon (reminders go out with the hourly check)."
       }
     },
     "checklist": {
       "assigned": {
-        "title": "Checklist items for you",
-        "text_one": "{{count}} checklist item was given to you.",
-        "text_other": "{{count}} checklist items were given to you.",
+        "title_one": "{{count}} checklist step for you",
+        "title_other": "{{count}} checklist steps for you",
         "settingsTitle": "Checklist items given to you",
         "settingsHelp": "When onboarding or offboarding steps are assigned to you."
       },
       "due": {
-        "title": "A checklist step is due soon",
-        "text": "A checklist step of yours is due on {{date}}.",
+        "title": "Checklist step due",
         "settingsTitle": "Checklist steps due soon",
         "settingsHelp": "The day before and on the day a step assigned to you is due."
       }
     }
   },
   "unknown": {
-    "title": "New notification",
-    "text": "Open the app to see the details."
+    "title": "New notification"
   },
   "toast_one": "You have a new notification",
   "toast_other": "You have {{count}} new notifications",

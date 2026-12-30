@@ -2,15 +2,31 @@
   "title": "Benachrichtigungen",
   "bell_one": "Benachrichtigungen, {{count}} ungelesen",
   "bell_other": "Benachrichtigungen, {{count}} ungelesen",
-  "markAllRead": "Alle als gelesen markieren",
+  "markAllRead": "Alle gelesen",
+  "markAllReadHint": "Alle als gelesen markieren",
   "seeAll": "Alle Benachrichtigungen anzeigen",
   "markRead": "Als gelesen markieren",
-  "unreadCount_one": "{{count}} ungelesen",
-  "unreadCount_other": "{{count}} ungelesen",
+  "markUnread": "Als ungelesen markieren",
   "settings": "Benachrichtigungseinstellungen",
   "empty": "Sie haben noch keine Benachrichtigungen.",
+  "emptyUnread": "Sie haben alles gelesen.",
   "loadMore": "Ältere anzeigen",
   "unread": "Ungelesen",
+  "filter": {
+    "label": "Benachrichtigungen filtern",
+    "all": "Alle",
+    "unread": "Ungelesen",
+    "unreadNumber": "Ungelesen {{number}}"
+  },
+  "group": {
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "earlier": "Früher"
+  },
+  "when": {
+    "today": "Heute, {{time}}",
+    "yesterday": "Gestern, {{time}}"
+  },
   "settingsTitle": "Benachrichtigungseinstellungen",
   "settingsIntro": "Legen Sie fest, wie Sie informiert werden möchten. Manche Hinweise sind verpflichtend und lassen sich nicht abschalten.",
   "backToInbox": "Zurück zu den Benachrichtigungen",
@@ -24,53 +40,48 @@
     "account": {
       "roles_changed": {
         "title": "Ihre Rollen wurden geändert",
-        "text": "Ihre Rollen sind jetzt: {{roles}}.",
         "settingsTitle": "Änderungen an Ihren Rollen",
         "settingsHelp": "Wenn eine Administration Ihre Rollen oder Berechtigungen ändert."
       }
     },
     "leave": {
       "requested": {
-        "title": "Urlaubsantrag",
-        "text_one": "{{name}} hat {{days}} Tag Urlaub beantragt ({{from}} – {{to}}).",
-        "text_other": "{{name}} hat {{days}} Tage Urlaub beantragt ({{from}} – {{to}}).",
-        "textAuto": "{{name}} ist vom {{from}} bis {{to}} abwesend (keine Genehmigung nötig).",
+        "title": "{{name}} beantragt Urlaub",
+        "titleAuto": "{{name}} ist abwesend",
+        "detail_one": "{{days}} Tag · {{range}}",
+        "detail_other": "{{days}} Tage · {{range}}",
         "settingsTitle": "Zu entscheidende Urlaubsanträge",
         "settingsHelp": "Wenn Sie Urlaub genehmigen sollen oder eine Person aus Ihrem Team eine Abwesenheit meldet."
       },
       "decided": {
-        "title": "Entscheidung zum Urlaubsantrag",
-        "textApproved": "Ihr Urlaubsantrag ({{from}} – {{to}}) wurde genehmigt.",
-        "textRejected": "Ihr Urlaubsantrag ({{from}} – {{to}}) wurde abgelehnt.",
+        "titleApproved": "Urlaub genehmigt",
+        "titleRejected": "Urlaub abgelehnt",
         "settingsTitle": "Entscheidungen zu Ihrem Urlaub",
         "settingsHelp": "Wenn Ihr Urlaubsantrag genehmigt oder abgelehnt wird."
       },
       "cancelled": {
-        "title": "Urlaub storniert",
-        "textEmployee": "{{name}} hat Urlaub storniert ({{from}} – {{to}}).",
-        "textApprover": "Ihr Urlaub ({{from}} – {{to}}) wurde von einer genehmigenden Person storniert.",
+        "titleEmployee": "{{name}} hat Urlaub storniert",
+        "titleApprover": "Ihr Urlaub wurde storniert",
         "settingsTitle": "Stornierter Urlaub",
         "settingsHelp": "Wenn genehmigter Urlaub storniert wird."
       }
     },
     "attendance": {
       "corrected": {
-        "title": "Anwesenheit korrigiert",
-        "textCreated": "Für den {{date}} wurde ein Zeiteintrag für Sie hinzugefügt.",
-        "textUpdated": "Ihr Zeiteintrag vom {{date}} wurde geändert.",
-        "textDeleted": "Ihr Zeiteintrag vom {{date}} wurde entfernt.",
+        "titleCreated": "Zeiteintrag hinzugefügt",
+        "titleUpdated": "Zeiteintrag geändert",
+        "titleDeleted": "Zeiteintrag entfernt",
         "settingsTitle": "Korrekturen Ihrer Anwesenheit",
         "settingsHelp": "Wenn eine Führungskraft oder HR einen Ihrer Zeiteinträge hinzufügt, ändert oder entfernt."
       },
       "reminder": {
         "title": "Anmeldung noch offen",
-        "text": "Ihre Anmeldung vom {{date}} wurde nie beendet. Melden Sie sich ab oder korrigieren Sie sie.",
         "settingsTitle": "Vergessene Abmeldungen",
         "settingsHelp": "Wenn eine Anmeldung 12 Stunden offen bleibt."
       },
       "auto_checked_out": {
         "title": "Automatisch abgemeldet",
-        "text": "Ihre 8 Stunden am {{date}} waren um {{time}} erreicht, daher wurden Sie wie gewählt abgemeldet.",
+        "detail": "{{date}}, {{time}}",
         "settingsTitle": "Automatische Abmeldungen",
         "settingsHelp": "Wenn Ihr Eintrag am Ende Ihrer 8 Stunden von selbst endet."
       }
@@ -78,24 +89,22 @@
     "project": {
       "assigned": {
         "title": "Einem Projekt zugeordnet",
-        "text": "Sie wurden dem Projekt „{{projectName}}“ zugeordnet.",
         "settingsTitle": "Projektzuordnungen",
         "settingsHelp": "Wenn jemand Sie einem Projekt zuordnet."
       }
     },
     "task": {
       "assigned": {
-        "title": "Aufgabe zugewiesen",
-        "text": "Ihnen wurde die Aufgabe {{taskKey}} zugewiesen.",
+        "title": "Neue Aufgabe für Sie",
         "settingsTitle": "Ihnen zugewiesene Aufgaben",
         "settingsHelp": "Wenn Ihnen jemand eine Aufgabe zuweist."
       }
     },
     "timesheet": {
       "decided": {
-        "title": "Zeitnachweis entschieden",
-        "textApproved": "Ihr Zeitnachweis für die Woche ab {{week}} wurde genehmigt.",
-        "textRejected": "Ihr Zeitnachweis für die Woche ab {{week}} wurde zurückgegeben. Sie können ihn ändern und erneut einreichen.",
+        "titleApproved": "Zeitnachweis genehmigt",
+        "titleRejected": "Zeitnachweis zurückgegeben",
+        "detail": "Woche ab {{week}}",
         "settingsTitle": "Entscheidungen zu Ihren Zeitnachweisen",
         "settingsHelp": "Wenn jemand eine Ihrer Wochen genehmigt oder zurückgibt."
       }
@@ -103,47 +112,42 @@
     "time": {
       "timer_reminder": {
         "title": "Timer läuft noch",
-        "text": "Ein Timer, den Sie am {{date}} gestartet haben, läuft noch. Stoppen Sie ihn oder korrigieren Sie den Eintrag.",
+        "detail": "Seit {{date}}",
         "settingsTitle": "Weiterlaufende Timer",
         "settingsHelp": "Wenn ein Timer 10 Stunden lang läuft."
       }
     },
     "goal": {
       "assigned": {
-        "title": "Ziel gesetzt",
-        "text": "Ihnen wurde ein Ziel gesetzt.",
+        "title": "Neues Ziel für Sie",
         "settingsTitle": "Ihnen gesetzte Ziele",
         "settingsHelp": "Wenn Ihnen jemand ein Ziel setzt."
       }
     },
     "one_on_one": {
       "changed": {
-        "title": "1:1-Gespräch",
-        "textScheduled": "Ein 1:1-Gespräch wurde für den {{date}} angesetzt.",
-        "textRescheduled": "Ein 1:1-Gespräch wurde auf den {{date}} verschoben.",
-        "textCancelled": "Das 1:1-Gespräch vom {{date}} wurde abgesagt.",
+        "titleScheduled": "1:1-Gespräch angesetzt",
+        "titleRescheduled": "1:1-Gespräch verschoben",
+        "titleCancelled": "1:1-Gespräch abgesagt",
         "settingsTitle": "Änderungen an Ihren 1:1-Gesprächen",
         "settingsHelp": "Wenn die andere Person ein 1:1 ansetzt, verschiebt oder absagt."
       }
     },
     "feedback": {
       "received": {
-        "title": "Neues Feedback",
-        "text": "Sie haben Feedback erhalten. Öffnen Sie es, um es zu lesen.",
+        "title": "Neues Feedback für Sie",
         "settingsTitle": "Feedback, das Sie erhalten",
         "settingsHelp": "Wenn Ihnen jemand Feedback gibt."
       }
     },
     "review": {
       "cycle_opened": {
-        "title": "Beurteilungsrunde eröffnet",
-        "text": "Eine Beurteilungsrunde hat begonnen. Ihre Beurteilung wartet.",
+        "title": "Ihre Beurteilung wartet",
         "settingsTitle": "Beurteilungsrunden",
         "settingsHelp": "Wenn eine Beurteilungsrunde für Sie beginnt."
       },
       "released": {
-        "title": "Beurteilung freigegeben",
-        "text": "Ihre Beurteilung wurde freigegeben. Sie können sie jetzt lesen.",
+        "title": "Ihr Beurteilungsergebnis ist da",
         "settingsTitle": "Freigegebene Beurteilungen",
         "settingsHelp": "Wenn das Ergebnis Ihrer Beurteilung freigegeben wird."
       }
@@ -151,51 +155,44 @@
     "calendar": {
       "invited": {
         "title": "Einladung zu einem Termin",
-        "text": "Sie wurden zu einem Termin am {{date}} eingeladen.",
         "settingsTitle": "Einladungen zu Terminen",
         "settingsHelp": "Wenn Sie jemand zu einem Termin einlädt."
       },
       "response": {
-        "title": "Antwort auf Ihren Termin",
-        "textAccepted": "Eine eingeladene Person hat Ihren Termin am {{date}} angenommen.",
-        "textDeclined": "Eine eingeladene Person hat Ihren Termin am {{date}} abgelehnt.",
-        "textTentative": "Eine eingeladene Person hat auf Ihren Termin am {{date}} mit „vielleicht“ geantwortet.",
+        "titleAccepted": "Ein Gast hat zugesagt",
+        "titleDeclined": "Ein Gast hat abgesagt",
+        "titleTentative": "Ein Gast kommt vielleicht",
         "settingsTitle": "Antworten auf Ihre Termine",
         "settingsHelp": "Wenn jemand auf eine Ihrer Einladungen antwortet."
       },
       "changed": {
-        "title": "Termin geändert",
-        "textUpdated": "Ein Termin am {{date}}, zu dem Sie eingeladen sind, wurde geändert.",
-        "textCancelled": "Der Termin am {{date}}, zu dem Sie eingeladen waren, wurde abgesagt.",
+        "titleUpdated": "Termin geändert",
+        "titleCancelled": "Termin abgesagt",
         "settingsTitle": "Änderungen an Terminen, zu denen Sie eingeladen sind",
         "settingsHelp": "Wenn die einladende Person einen Termin ändert oder absagt."
       },
       "reminder": {
         "title": "Termin beginnt bald",
-        "text": "Ein Termin beginnt am {{date}}.",
         "settingsTitle": "Terminerinnerungen",
         "settingsHelp": "Ein Termin von Ihnen oder Ihrem Team beginnt bald (Erinnerungen werden mit der stündlichen Prüfung versendet)."
       }
     },
     "checklist": {
       "assigned": {
-        "title": "Checklisten-Aufgaben für Sie",
-        "text_one": "Ihnen wurde {{count}} Checklisten-Aufgabe zugewiesen.",
-        "text_other": "Ihnen wurden {{count}} Checklisten-Aufgaben zugewiesen.",
+        "title_one": "{{count}} Checklisten-Aufgabe für Sie",
+        "title_other": "{{count}} Checklisten-Aufgaben für Sie",
         "settingsTitle": "Ihnen zugewiesene Checklisten-Aufgaben",
         "settingsHelp": "Wenn Ihnen Schritte beim Ein- oder Austritt zugewiesen werden."
       },
       "due": {
-        "title": "Eine Checklisten-Aufgabe ist bald fällig",
-        "text": "Eine Ihrer Checklisten-Aufgaben ist am {{date}} fällig.",
+        "title": "Checklisten-Aufgabe fällig",
         "settingsTitle": "Bald fällige Checklisten-Aufgaben",
         "settingsHelp": "Am Vortag und am Tag, an dem eine Ihnen zugewiesene Aufgabe fällig ist."
       }
     }
   },
   "unknown": {
-    "title": "Neue Benachrichtigung",
-    "text": "Öffnen Sie die App, um die Details zu sehen."
+    "title": "Neue Benachrichtigung"
   },
   "toast_one": "Sie haben eine neue Benachrichtigung",
   "toast_other": "Sie haben {{count}} neue Benachrichtigungen",
