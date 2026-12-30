@@ -5,6 +5,7 @@ import { AccessTokenService } from './access-token.service.js';
 import { AuthTokenService } from './auth-token.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { AuthSweep } from './auth.sweep.js';
 import { GoogleAuthService } from './google-auth.service.js';
 import { GOOGLE_OIDC, GoogleOidcClient } from './google-oidc.client.js';
 import { InvitationService } from './invitation.service.js';
@@ -18,6 +19,7 @@ import { SessionService } from './session.service.js';
   providers: [
     AccessTokenService,
     AuthService,
+    AuthSweep,
     AuthTokenService,
     GoogleAuthService,
     InvitationService,

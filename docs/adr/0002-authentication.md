@@ -64,6 +64,20 @@ immediately (disabled employee, password reset) and survive the free-tier cold s
 - Password reset: `forgot` always answers 202 (no account enumeration); `reset` sets the new password and
   revokes every session of that user.
 
+### Clean-up of ended sign-ins (update, 2026-12-30)
+
+Every refresh adds a `refresh_token` row, and nothing but an erasure ever deleted sessions, tokens or links. They are
+personal data (who signed in when) with no use once they ended, so the hourly sweep (ADR 0017, step `signIns`,
+registered by `AuthSweep`) deletes them in every workspace, inside the tenant and at most 500 of each per run:
+
+- sessions that expired or were ended (sign-out, password reset, theft) **more than 7 days ago**, with all their refresh
+  tokens (`ON DELETE CASCADE`);
+- one-time links that expired or were used more than 7 days ago.
+
+The 7 days leave time to look into a sign-out nobody expected. Nothing changes for the person: an ended session or link
+is refused with the same answer whether its row is still there or not. A **live** session keeps all its refresh tokens,
+used ones too, because one that comes back is how a theft is noticed; its rows are bounded by the 30-day lifetime.
+
 ### Google sign-in
 
 - Authorization Code flow with PKCE, `state` and `nonce`, implemented with `jose` (verifies Google's
