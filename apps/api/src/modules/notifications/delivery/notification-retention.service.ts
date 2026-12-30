@@ -5,6 +5,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const RETENTION = {
   readNotificationDays: 90,
   unreadNotificationDays: 180,
+  /** Whatever its state: switching between read and unread restarts the clock above, but never beyond this. */
+  notificationDays: 270,
   doneEventDays: 30,
   deadEventDays: 90,
 } as const;
@@ -22,6 +24,7 @@ export class NotificationRetention {
         OR: [
           { readAt: { lt: before(RETENTION.readNotificationDays) } },
           { readAt: null, createdAt: { lt: before(RETENTION.unreadNotificationDays) } },
+          { createdAt: { lt: before(RETENTION.notificationDays) } },
         ],
         // Never delete an email that is still waiting to be sent.
         NOT: { emailStatus: { in: ['pending', 'sending'] } },

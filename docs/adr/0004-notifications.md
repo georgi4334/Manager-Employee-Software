@@ -96,7 +96,8 @@ Inbox routes are `@Authenticated()` and always scoped to the caller; preferences
 
 ### 8. Retention (GDPR)
 
-During sweeps (at most hourly): read notifications older than 90 days and unread ones older than 180 days,
+During sweeps (at most hourly): notifications read more than 90 days ago, unread ones older than 180 days and,
+because read and unread can be switched, any older than 270 days (90 + 180, the longest it could take before),
 finished outbox events older than 30 days, dead events older than 90 days are deleted.
 
 ## Consequences
