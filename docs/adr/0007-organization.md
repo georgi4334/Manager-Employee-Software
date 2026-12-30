@@ -96,4 +96,5 @@ shows direct reports, the size of their branch and the department; "View profile
 under each manager opens or closes the branch, and Expand all / Collapse all act on the whole chart. On wider screens
 the direct reports sit side by side below their manager with connecting lines and the chart scrolls sideways inside
 its own frame when it is wide; on phones the same cards are stacked and indented, so the page itself never scrolls
-sideways. The data is unchanged (`GET /org/chart`, `buildChartTree`).
+sideways. From `xl` the chart takes 95% of the room beside the menu, so less of it has to be scrolled; the title, the
+tabs, Departments and Teams keep the narrower page width. The data is unchanged (`GET /org/chart`, `buildChartTree`).
