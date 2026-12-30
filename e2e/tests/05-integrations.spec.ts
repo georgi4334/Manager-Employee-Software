@@ -66,6 +66,8 @@ test('the reminder hook answers only to the right token', async ({ request }) =>
     events: expect.any(Number),
     checklists: expect.any(Number),
     autoCheckouts: expect.any(Number),
+    signIns: expect.any(Number),
     erased: expect.any(Number),
+    backups: expect.any(Number),
   });
 });
