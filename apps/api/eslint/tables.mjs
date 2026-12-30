@@ -198,6 +198,10 @@ export const TABLES = {
     reads: ['app_user', 'holiday', 'leave_type', 'review_cycle', 'team'],
     writes: [
       'attendance_record',
+      'checklist',
+      'checklist_item',
+      'checklist_template',
+      'checklist_template_item',
       'employee',
       'goal',
       'leave_approval',

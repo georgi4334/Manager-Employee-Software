@@ -18,6 +18,7 @@ import { SystemPrismaService } from '../../infrastructure/prisma/system-prisma.s
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { staleCheckOut } from './demo-seed.attendance.js';
+import { seedDemoChecklists } from './demo-seed.checklists.js';
 import { demoSeedRefusal } from './demo-seed.guard.js';
 
 /**
@@ -112,6 +113,8 @@ export interface DemoSeedResult {
   goals: number;
   reviews: number;
   assignments: number;
+  checklistTemplates: number;
+  checklists: number;
 }
 
 @Injectable()
@@ -165,6 +168,8 @@ export class DemoSeedService {
       goals: 0,
       reviews: 0,
       assignments: 0,
+      checklistTemplates: 0,
+      checklists: 0,
     };
 
     const people = await tx.employee.findMany({
@@ -704,6 +709,10 @@ export class DemoSeedService {
         result.reviews++;
       }
     }
+
+    const checklists = await seedDemoChecklists(tx, { today, zone, people, admin });
+    result.checklistTemplates = checklists.templates;
+    result.checklists = checklists.checklists;
 
     return result;
   }
