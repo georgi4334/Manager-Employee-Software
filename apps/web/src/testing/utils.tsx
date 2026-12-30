@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within, type RenderResult } from '@testing-library/react';
+import { act, render, screen, waitFor, within, type RenderResult } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { AppProvider } from '@/app/provider';
@@ -20,7 +20,16 @@ export interface RenderAppOptions {
   entries?: (string | { pathname: string; state?: unknown })[];
 }
 
-/** Renders the whole app at a path and waits until the first requests (who is signed in) are done. */
+/** Waits until no request is running, also none that the page of the last answer starts a moment later. */
+export async function settled(client: QueryClient) {
+  do {
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    // The page hears of an answer, and starts its own requests, a task later: let that happen before believing the 0.
+    await act(() => new Promise<void>((done) => void setImmediate(done)));
+  } while (client.isFetching() > 0);
+}
+
+/** Renders the whole app at a path and waits until the page has loaded what it needs. */
 export async function renderApp(
   path = '/',
   { client = createQueryClient(), entries }: RenderAppOptions = {},
@@ -31,7 +40,7 @@ export async function renderApp(
       <RouterProvider router={router} />
     </AppProvider>,
   );
-  await waitFor(() => expect(client.isFetching()).toBe(0));
+  await settled(client);
   return { ...result, client, router };
 }
 
