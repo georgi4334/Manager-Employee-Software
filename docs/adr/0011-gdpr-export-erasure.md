@@ -65,6 +65,9 @@ the erased person's requests where they are the approver's own free text on that
 ## Consequences
 
 - One new permission (`gdpr.export_employee`, HR + Admin) and one nullable column (`employee.erased_at`, expand-only).
+- Backups (ADR 0048, update 2026-12-30): an erased person stays in the encrypted daily backups made before the erasure, for
+  at most 30 days, then the file is deleted. Nothing reads backups except a restore, after which erasures made since that
+  backup are repeated (runbook). A new table with personal data needs no entry there: a backup takes every table.
 - `SystemPrismaService` is now also allowed in `modules/privacy/erasure.service.ts` (lint allowlist), nowhere else.
 - Retention of operational data (attendance and leave after the statutory period, audit after N years) is **not**
   automated yet: periods differ per country and need the owner's decision before anything is deleted automatically.

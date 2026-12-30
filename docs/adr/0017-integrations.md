@@ -82,9 +82,9 @@ The sweep itself knows no feature (ADR 0047). Each module registers its timed wo
   and unique.
 - Work that does not fit one workspace's transaction is a **job** (`SweepRegistry.registerJob({ name, run(now) })`):
   it runs once per sweep, after the steps of every workspace, with its own connections and transactions, and keeps its
-  own pace. The only job is `erased`, the automatic erasure of former employees (`RetentionSweep` in privacy,
-  ADR 0027): it lists the workspaces itself, checks each once a day and erases every person in a transaction of its
-  own. Steps and jobs share one set of names; a failing job is logged and counts `0`, the rest of the sweep stands.
+  own pace. The jobs are `erased`, the automatic erasure of former employees (`RetentionSweep` in privacy,
+  ADR 0027), which lists the workspaces itself, checks each once a day and erases every person in a transaction of its
+  own, and `backups`, the daily encrypted backup of the whole database (`BackupSweep` in backup, ADR 0048). Steps and jobs share one set of names; a failing job is logged and counts `0`, the rest of the sweep stands.
 - A failing step is logged with its name and workspace, rolled back alone and counts `0` there; the other steps and
   workspaces go on, and the next sweep makes up for it.
 - When the sweep did anything, the worker goes round once more to deliver what it queued.
