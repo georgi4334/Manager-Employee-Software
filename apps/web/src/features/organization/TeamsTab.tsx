@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { usePermission } from '@/features/auth/permissions';
 import { EmployeeAvatar } from '@/features/employees/EmployeeAvatar';
+import { useItemDialog } from '@/shared/lib/use-item-dialog';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -18,7 +19,6 @@ import { DeleteDialog } from './DeleteDialog';
 import { useChart, useDeleteTeam, useDepartments, useSetTeamMembers, useTeams } from './hooks';
 import { usePersonName } from './PersonSelect';
 import { TeamForm } from './TeamForm';
-import { useItemDialog } from './use-item-dialog';
 import { useOrgErrors } from './use-org-errors';
 
 export function TeamsTab() {

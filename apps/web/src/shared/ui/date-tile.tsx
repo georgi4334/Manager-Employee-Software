@@ -2,8 +2,26 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/cn';
 import { formatDay } from '@/shared/lib/format';
 
+/** `accent` = the one that matters (today, scheduled); `warning` / `danger` = a due date that is near or has passed. */
+export type DateTileTone = 'neutral' | 'accent' | 'warning' | 'danger';
+
+const TONE: Record<DateTileTone, { edge: string; month: string }> = {
+  neutral: { edge: 'border-border', month: 'bg-secondary text-secondary-foreground' },
+  accent: { edge: 'border-accent-foreground/40', month: 'bg-accent text-accent-foreground' },
+  warning: { edge: 'border-warning', month: 'bg-warning text-warning-foreground' },
+  danger: { edge: 'border-danger', month: 'bg-danger text-danger-foreground' },
+};
+
 /** A small calendar leaf: month, day and weekday. Decoration: the date is always written next to it as text. */
-export function DateTile({ date, tinted = false }: { date: string; tinted?: boolean }) {
+export function DateTile({
+  date,
+  tinted = false,
+  tone = tinted ? 'accent' : 'neutral',
+}: {
+  date: string;
+  tinted?: boolean;
+  tone?: DateTileTone;
+}) {
   const { i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? 'en';
   const part = (options: Intl.DateTimeFormatOptions) => formatDay(date, language, options);
@@ -12,13 +30,13 @@ export function DateTile({ date, tinted = false }: { date: string; tinted?: bool
       aria-hidden="true"
       className={cn(
         'w-12 shrink-0 overflow-hidden rounded-lg border bg-surface text-center',
-        tinted ? 'border-accent-foreground/40' : 'border-border',
+        TONE[tone].edge,
       )}
     >
       <p
         className={cn(
           'py-0.5 text-[0.65rem] font-semibold uppercase leading-none',
-          tinted ? 'bg-accent text-accent-foreground' : 'bg-secondary text-secondary-foreground',
+          TONE[tone].month,
         )}
       >
         {part({ month: 'short' })}

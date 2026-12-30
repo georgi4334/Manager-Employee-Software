@@ -17,8 +17,8 @@ import { Link } from 'react-router';
 import { cn } from '@/shared/lib/cn';
 import { LateBadge } from '@/shared/ui/late-badge';
 import { formatDay } from '@/shared/lib/format';
+import { ProgressBar, type ProgressTone } from '@/shared/ui/progress-bar';
 import { initials } from '@/shared/ui/tiles';
-import { ProgressBar, type ProgressTone } from './ProgressBar';
 
 /** The same meaning per scope as in the calendar: personal orange, team blue, company green. */
 export const SCOPE_STYLE: Record<GoalScope, { icon: LucideIcon; text: string; tile: string }> = {

@@ -5,6 +5,7 @@
   "retry": "Try again",
   "save": "Save",
   "cancel": "Cancel",
+  "dismiss": "Close the message",
   "tabs": {
     "label": "Sections",
     "mine": "My to-dos",
@@ -25,15 +26,18 @@
     "manager": "Their manager",
     "hr": "HR"
   },
-  "state": {
-    "done": "Done",
-    "overdue": "Overdue",
-    "due_soon": "Due soon",
-    "open": "Open"
+  "dueIn": {
+    "late_one": "{{count}} day late",
+    "late_other": "{{count}} days late",
+    "today": "Due today",
+    "tomorrow": "Due tomorrow",
+    "days_one": "Due in {{count}} day",
+    "days_other": "Due in {{count}} days"
   },
   "hrGroup": "HR group",
   "due": "Due {{date}}",
   "progress": "{{done}} of {{total}} done",
+  "progressOf": "Progress of the checklist for {{name}}",
   "overdue_one": "{{count}} overdue",
   "overdue_other": "{{count}} overdue",
   "anchor": {
@@ -47,8 +51,7 @@
   "mine": {
     "empty": "Nothing is waiting for you.",
     "of": "{{kind}} of {{name}}",
-    "forHr": "for HR",
-    "open": "Open checklist"
+    "forHr": "for HR"
   },
   "filters": {
     "kind": "Kind",
@@ -75,6 +78,9 @@
     "doneBy": "Done by {{name}} on {{date}}",
     "doneOn": "Done on {{date}}",
     "add": "Add a step",
+    "editTitle": "Edit step",
+    "added": "“{{title}}” added.",
+    "saved": "“{{title}}” saved.",
     "title": "Title",
     "description": "Details (optional)",
     "responsible": "Who does it",
@@ -84,7 +90,8 @@
     "edit": "Edit “{{title}}”",
     "remove": "Remove “{{title}}”",
     "cancelChecklist": "Cancel checklist",
-    "confirmCancel": "Cancel this checklist? Its steps can no longer be ticked.",
+    "confirmTitle": "Cancel this checklist?",
+    "confirmCancel": "Its steps can no longer be ticked.",
     "yesCancel": "Yes, cancel it",
     "keep": "Keep it",
     "cancelled": "This checklist was cancelled on {{date}}.",

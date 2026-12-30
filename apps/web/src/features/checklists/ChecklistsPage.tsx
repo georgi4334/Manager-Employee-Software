@@ -15,15 +15,22 @@ import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { Capsule } from '@/shared/ui/progress';
 import { Select } from '@/shared/ui/select';
 import { SkeletonCard, SkeletonGroup } from '@/shared/ui/skeleton';
 import { TabContent, TabList } from '@/shared/ui/tabs';
-import { initials } from '@/shared/ui/tiles';
+import { Chip, initials } from '@/shared/ui/tiles';
 import { startFormSchema, toStartRequest, type StartFormValues } from './forms';
 import { PAGE_SIZE } from './api';
 import { useChecklists, useMyItems, useStartChecklist, useTemplates, useTickItem } from './hooks';
-import { KindPill, StateChip, StatusPill, TickButton, itemState, useToday } from './ui';
+import {
+  ChecklistProgress,
+  DueBadge,
+  DueTile,
+  KindPill,
+  StatusPill,
+  TickButton,
+  useToday,
+} from './ui';
 import { useChecklistErrors } from './use-checklist-errors';
 
 type Tab = 'mine' | 'people' | 'templates';
@@ -99,12 +106,12 @@ function MineTab() {
       {items.length === 0 ? (
         <Empty text={t('mine.empty')} />
       ) : (
-        <ul aria-label={t('tabs.mine')} className="divide-y divide-border rounded-xl glass">
+        <ul aria-label={t('tabs.mine')} className="space-y-3">
           {items.map((item) => (
             <MyItemRow
               key={item.id}
               item={item}
-              state={itemState(item, today)}
+              today={today}
               language={language}
               busy={tick.isPending}
               onTick={() =>
@@ -123,13 +130,13 @@ function MineTab() {
 
 function MyItemRow({
   item,
-  state,
+  today,
   language,
   busy,
   onTick,
 }: {
   item: MyChecklistItem;
-  state: ReturnType<typeof itemState>;
+  today: string;
   language: string;
   busy: boolean;
   onTick: () => void;
@@ -137,27 +144,38 @@ function MyItemRow({
   const { t } = useTranslation('checklists');
   const who = item.checklist.employee;
   return (
-    <li className="flex items-start gap-2 p-3 sm:px-4">
-      <TickButton title={item.title} done={false} disabled={busy} onToggle={onTick} />
-      <div className="min-w-0 flex-1 py-1.5">
-        <p className="break-words font-semibold leading-snug">{item.title}</p>
-        <p className="break-words text-sm text-muted-foreground">
-          {t('mine.of', {
-            kind: t(`kind.${item.checklist.kind}`),
-            name: `${who.firstName} ${who.lastName}`,
-          })}{' '}
-          · {t('due', { date: formatDay(item.dueDate, language) })}
-          {!item.mine && <> · {t('mine.forHr')}</>}
-        </p>
-        <Link
-          to={`/checklists/${item.checklist.id}`}
-          className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
-        >
-          {t('mine.open')}
-        </Link>
-      </div>
-      <div className="py-2">
-        <StateChip state={state} />
+    <li className="relative flex items-start gap-2 rounded-xl glass glass-hover p-3 transition-transform duration-[var(--dur-fast)] ease-[var(--ease-ios)] motion-safe:hover:-translate-y-0.5 sm:gap-3 sm:p-4">
+      {/* Above the stretched link of the title, which makes the rest of the card open the checklist. */}
+      <TickButton
+        title={item.title}
+        done={false}
+        disabled={busy}
+        onToggle={onTick}
+        className="relative z-10 mt-1.5"
+      />
+      <DueTile item={item} today={today} />
+      <div className="min-w-0 flex-1 space-y-2 sm:flex sm:items-start sm:justify-between sm:gap-3 sm:space-y-0">
+        <div className="min-w-0 space-y-1">
+          <Link
+            to={`/checklists/${item.checklist.id}`}
+            className="block break-words text-base font-semibold leading-snug after:absolute after:inset-0 after:content-['']"
+          >
+            {item.title}
+          </Link>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="min-w-0 break-words">
+              {t('mine.of', {
+                kind: t(`kind.${item.checklist.kind}`),
+                name: `${who.firstName} ${who.lastName}`,
+              })}
+            </span>
+            {!item.mine && <Chip>{t('mine.forHr')}</Chip>}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-col sm:items-end">
+          <DueBadge item={item} today={today} />
+          <span className="text-sm font-medium">{formatDay(item.dueDate, language)}</span>
+        </div>
       </div>
     </li>
   );
@@ -234,7 +252,6 @@ function PeopleTab() {
       ) : (
         <ul aria-label={t('tabs.people')} className="grid gap-3 sm:grid-cols-2">
           {query.data.items.map((c) => {
-            const percent = c.total === 0 ? 0 : Math.round((c.done / c.total) * 100);
             return (
               <li key={c.id} className="relative space-y-3 rounded-xl glass glass-hover p-4">
                 <div className="flex items-start gap-3">
@@ -262,13 +279,7 @@ function PeopleTab() {
                   <StatusPill status={c.status} />
                   {c.overdue > 0 && <LateBadge>{t('overdue', { count: c.overdue })}</LateBadge>}
                 </div>
-                <Capsule
-                  size="sm"
-                  percent={percent}
-                  tone={c.status === 'done' ? 'success' : 'primary'}
-                  inside={`${percent} %`}
-                  after={t('progress', { done: c.done, total: c.total })}
-                />
+                <ChecklistProgress checklist={c} />
               </li>
             );
           })}

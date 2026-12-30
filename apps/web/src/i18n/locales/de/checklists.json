@@ -5,6 +5,7 @@
   "retry": "Erneut versuchen",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "dismiss": "Meldung schließen",
   "tabs": {
     "label": "Bereiche",
     "mine": "Meine Aufgaben",
@@ -25,15 +26,18 @@
     "manager": "Ihre Führungskraft",
     "hr": "HR"
   },
-  "state": {
-    "done": "Erledigt",
-    "overdue": "Überfällig",
-    "due_soon": "Bald fällig",
-    "open": "Offen"
+  "dueIn": {
+    "late_one": "{{count}} Tag überfällig",
+    "late_other": "{{count}} Tage überfällig",
+    "today": "Heute fällig",
+    "tomorrow": "Morgen fällig",
+    "days_one": "In {{count}} Tag fällig",
+    "days_other": "In {{count}} Tagen fällig"
   },
   "hrGroup": "HR-Gruppe",
   "due": "Fällig am {{date}}",
   "progress": "{{done}} von {{total}} erledigt",
+  "progressOf": "Fortschritt der Checkliste für {{name}}",
   "overdue_one": "{{count}} überfällig",
   "overdue_other": "{{count}} überfällig",
   "anchor": {
@@ -47,8 +51,7 @@
   "mine": {
     "empty": "Nichts wartet auf Sie.",
     "of": "{{kind}} von {{name}}",
-    "forHr": "für HR",
-    "open": "Checkliste öffnen"
+    "forHr": "für HR"
   },
   "filters": {
     "kind": "Art",
@@ -75,6 +78,9 @@
     "doneBy": "Erledigt von {{name}} am {{date}}",
     "doneOn": "Erledigt am {{date}}",
     "add": "Schritt hinzufügen",
+    "editTitle": "Schritt bearbeiten",
+    "added": "„{{title}}“ wurde hinzugefügt.",
+    "saved": "„{{title}}“ wurde gespeichert.",
     "title": "Titel",
     "description": "Details (optional)",
     "responsible": "Wer erledigt es",
@@ -84,7 +90,8 @@
     "edit": "„{{title}}“ bearbeiten",
     "remove": "„{{title}}“ entfernen",
     "cancelChecklist": "Checkliste abbrechen",
-    "confirmCancel": "Diese Checkliste abbrechen? Ihre Schritte können dann nicht mehr abgehakt werden.",
+    "confirmTitle": "Diese Checkliste abbrechen?",
+    "confirmCancel": "Ihre Schritte können dann nicht mehr abgehakt werden.",
     "yesCancel": "Ja, abbrechen",
     "keep": "Behalten",
     "cancelled": "Diese Checkliste wurde am {{date}} abgebrochen.",

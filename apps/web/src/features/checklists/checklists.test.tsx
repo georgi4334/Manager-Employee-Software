@@ -19,7 +19,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/tests/server';
-import { renderApp } from '@/tests/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/tests/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const EVA = { id: uuid(1), firstName: 'Eva', lastName: 'Martin' };
@@ -203,7 +203,12 @@ describe('checklists page', () => {
     const list = await main().findByRole('list', { name: 'My to-dos' });
     const row = within(list).getByText('Order a laptop').closest('li')!;
     expect(row).toHaveTextContent('Onboarding of Eva Martin');
-    expect(row).toHaveTextContent('Overdue');
+    expect(row).toHaveTextContent('1 day late');
+    // the title opens the checklist
+    expect(within(row).getByRole('link', { name: 'Order a laptop' })).toHaveAttribute(
+      'href',
+      `/checklists/${uuid(50)}`,
+    );
     expect(within(list).getByText('Badge photo').closest('li')).toHaveTextContent('for HR');
     await userEvent
       .setup()
@@ -211,6 +216,18 @@ describe('checklists page', () => {
     await waitFor(() => expect(calls.ticks).toHaveLength(1));
     expect(calls.ticks[0]!.url).toContain(`/checklists/${uuid(50)}/items/${uuid(109)}/done`);
     expect(calls.ticks[0]!.body).toEqual({ done: true });
+  });
+
+  it('says how far away each due date is, in words', async () => {
+    const due = (n: number, days: number) =>
+      mine({ id: uuid(120 + n), title: `Due ${n}`, dueDate: addDays(today, days) });
+    serve({ mine: [due(1, -3), due(2, 0), due(3, 1), due(4, 3), due(5, 40)] });
+    await renderApp('/checklists');
+    const list = await main().findByRole('list', { name: 'My to-dos' });
+    const rows = within(list).getAllByRole('listitem');
+    const words = ['3 days late', 'Due today', 'Due tomorrow', 'Due in 3 days', 'Due in 40 days'];
+    expect(rows).toHaveLength(words.length);
+    words.forEach((text, i) => expect(rows[i]).toHaveTextContent(text));
   });
 
   it('says so when nothing waits', async () => {
@@ -227,6 +244,9 @@ describe('checklists page', () => {
     const card = within(list).getByRole('link', { name: 'Eva Martin' }).closest('li')!;
     expect(card).toHaveTextContent('1 of 4 done');
     expect(card).toHaveTextContent('2 overdue');
+    expect(
+      within(card).getByRole('progressbar', { name: 'Progress of the checklist for Eva Martin' }),
+    ).toHaveAttribute('aria-valuenow', '25');
     expect(within(list).getByRole('link', { name: 'Eva Martin' })).toHaveAttribute(
       'href',
       `/checklists/${uuid(50)}`,
@@ -331,15 +351,17 @@ describe('checklist page', () => {
       await main().findByRole('heading', { level: 1, name: 'Eva Martin' }),
     ).toBeInTheDocument();
     expect(main().getByText('1 of 3 done')).toBeInTheDocument();
+    expect(main().getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
+    expect(main().getByText('1 overdue')).toBeInTheDocument();
     const steps = within(main().getByRole('list', { name: 'Steps' })).getAllByRole('listitem');
-    expect(steps.map((s) => s.querySelector('p')?.textContent)).toEqual([
-      'Sign the contract',
-      'Welcome lunch',
-      'Read the handbook',
+    expect(steps.map((s) => within(s).getByRole('checkbox').getAttribute('aria-label'))).toEqual([
+      'Mark “Sign the contract” as done',
+      'Mark “Welcome lunch” as done',
+      'Mark “Read the handbook” as not done',
     ]);
     expect(steps[0]).toHaveTextContent('HR group');
-    expect(steps[0]).toHaveTextContent('Overdue');
-    expect(steps[1]).toHaveTextContent('Due soon');
+    expect(steps[0]).toHaveTextContent('2 days late');
+    expect(steps[1]).toHaveTextContent('Due today');
     expect(steps[2]).toHaveTextContent('Done by Eva Martin');
     expect(within(steps[2]!).getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
   });
@@ -372,39 +394,90 @@ describe('checklist page', () => {
     expect(main().queryByRole('button', { name: 'Cancel checklist' })).toBeNull();
   });
 
-  it('adds and changes a step, and cancels the checklist after asking', async () => {
+  it('adds a step in a dialog after validation, which stays open while it sends', async () => {
+    server.use(...signedInHandlers(userWithRole('manager')));
+    const calls = serve();
+    const saving = holdRequest();
+    server.use(
+      http.post(`${API}/checklists/:id/items`, async ({ request }) => {
+        calls.posts.push({ url: request.url, body: await request.json() });
+        await saving.held;
+        return HttpResponse.json(detail(), { status: 201 });
+      }),
+    );
+    await renderApp(`/checklists/${uuid(50)}`);
+    const user = userEvent.setup();
+    await user.click(await main().findByRole('button', { name: 'Add a step' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Add a step' }));
+    expect(dialog.getByLabelText('Title')).toHaveFocus();
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByText('This field is required.')).toBeInTheDocument();
+    expect(calls.posts).toEqual([]);
+
+    await user.type(dialog.getByLabelText('Title'), 'Team intro');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await expectDialogLocked(user, 'Cancel');
+    saving.release();
+    expect(await screen.findByText('“Team intro” added.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.posts.map((p) => p.body)).toEqual([
+      { title: 'Team intro', description: null, responsible: 'hr', dueDate: today },
+    ]);
+  });
+
+  it('changes a step in a dialog, and shows why a change was refused', async () => {
+    server.use(...signedInHandlers(userWithRole('manager')));
+    const calls = serve();
+    server.use(
+      http.patch(
+        `${API}/checklists/:id/items/:itemId`,
+        () => errorResponse('CONFLICT', 409, { params: { field: 'status' } }),
+        { once: true },
+      ),
+    );
+    await renderApp(`/checklists/${uuid(50)}`);
+    const user = userEvent.setup();
+    await user.click(await main().findByRole('button', { name: 'Edit “Welcome lunch”' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit step' }));
+    expect(dialog.getByLabelText('Title')).toHaveValue('Welcome lunch');
+    await user.selectOptions(dialog.getByLabelText('Assignee'), EVA.id);
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByText('This checklist was cancelled.')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('“Welcome lunch” saved.')).toBeInTheDocument();
+    expect(calls.patches.at(-1)?.body).toMatchObject({ assigneeEmployeeId: EVA.id });
+  });
+
+  it('cancels the checklist only after asking', async () => {
     server.use(...signedInHandlers(userWithRole('manager')));
     const calls = serve();
     await renderApp(`/checklists/${uuid(50)}`);
     const user = userEvent.setup();
-    await user.click(await main().findByRole('button', { name: 'Add a step' }));
-    const form = main().getByRole('form', { name: 'Add a step' });
-    await user.type(within(form).getByLabelText('Title'), 'Team intro');
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(calls.posts.at(-1)?.body).toEqual({
-        title: 'Team intro',
-        description: null,
-        responsible: 'hr',
-        dueDate: today,
-      }),
-    );
-
-    await user.click(main().getByRole('button', { name: 'Edit “Welcome lunch”' }));
-    const edit = main().getByRole('form', { name: 'Edit “Welcome lunch”' });
-    await user.selectOptions(within(edit).getByLabelText('Assignee'), EVA.id);
-    await user.click(within(edit).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(calls.patches.at(-1)?.body).toMatchObject({ assigneeEmployeeId: EVA.id }),
-    );
-
+    await user.click(await main().findByRole('button', { name: 'Cancel checklist' }));
+    const dialog = () => within(screen.getByRole('dialog', { name: 'Cancel this checklist?' }));
+    await user.click(dialog().getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.posts).toEqual([]);
     await user.click(main().getByRole('button', { name: 'Cancel checklist' }));
-    expect(main().getByText(/Cancel this checklist\?/)).toBeInTheDocument();
-    await user.click(main().getByRole('button', { name: 'Keep it' }));
-    expect(calls.posts.some((p) => p.url.endsWith('/cancel'))).toBe(false);
-    await user.click(main().getByRole('button', { name: 'Cancel checklist' }));
-    await user.click(main().getByRole('button', { name: 'Yes, cancel it' }));
+    await user.click(dialog().getByRole('button', { name: 'Yes, cancel it' }));
     await waitFor(() => expect(calls.posts.some((p) => p.url.endsWith('/cancel'))).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('offers neither adding nor cancelling once it was cancelled', async () => {
+    server.use(...signedInHandlers(userWithRole('manager')));
+    serve({
+      detail: detail({
+        status: 'cancelled',
+        cancelledAt: '2026-11-03T08:00:00Z',
+        canManage: false,
+      }),
+    });
+    await renderApp(`/checklists/${uuid(50)}`);
+    expect(await main().findByText(/This checklist was cancelled on/)).toBeInTheDocument();
+    expect(main().queryByRole('button', { name: 'Add a step' })).toBeNull();
+    expect(main().queryByRole('button', { name: 'Cancel checklist' })).toBeNull();
+    expect(main().queryByText('1 overdue')).toBeNull();
   });
 
   it('says when a checklist is not there', async () => {

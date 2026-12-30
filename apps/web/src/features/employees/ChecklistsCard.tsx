@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { usePermission } from '@/features/auth/permissions';
 import { useChecklists } from '@/features/checklists/hooks';
-import { KindPill, StatusPill } from '@/features/checklists/ui';
+import { ChecklistProgress, KindPill, StatusPill } from '@/features/checklists/ui';
 import { formatDay } from '@/shared/lib/format';
 import { Card, CardTitle } from '@/shared/ui/card';
-import { Capsule } from '@/shared/ui/progress';
 import { SkeletonGroup, SkeletonLines } from '@/shared/ui/skeleton';
 
 /**
@@ -43,40 +42,28 @@ export function ChecklistsCard({ employee }: { employee: Employee }) {
         <p className="text-sm text-muted-foreground">{t('profileCard.intro')}</p>
       </div>
       <ul className="space-y-2" aria-label={t('profileCard.label', { name })}>
-        {items.map((c) => {
-          const percent = c.total === 0 ? 0 : Math.round((c.done / c.total) * 100);
-          return (
-            <li key={c.id}>
-              <Link
-                to={`/checklists/${c.id}`}
-                aria-label={t('profileCard.open', { name: c.name })}
-                className="glass glass-hover flex items-center gap-3 rounded-xl p-3"
-              >
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 font-medium">{c.name}</span>
-                    <KindPill kind={c.kind} />
-                    <StatusPill status={c.status} />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t(`anchor.${c.kind}`, { date: formatDay(c.anchorDate, language) })}
-                  </p>
-                  <Capsule
-                    size="sm"
-                    percent={percent}
-                    tone={c.status === 'done' ? 'success' : 'primary'}
-                    inside={`${percent} %`}
-                    after={t('progress', { done: c.done, total: c.total })}
-                  />
+        {items.map((c) => (
+          <li key={c.id}>
+            <Link
+              to={`/checklists/${c.id}`}
+              aria-label={t('profileCard.open', { name: c.name })}
+              className="glass glass-hover flex items-center gap-3 rounded-xl p-3"
+            >
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 font-medium">{c.name}</span>
+                  <KindPill kind={c.kind} />
+                  <StatusPill status={c.status} />
                 </div>
-                <ChevronRight
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
-            </li>
-          );
-        })}
+                <p className="text-xs text-muted-foreground">
+                  {t(`anchor.${c.kind}`, { date: formatDay(c.anchorDate, language) })}
+                </p>
+                <ChecklistProgress checklist={c} />
+              </div>
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
       </ul>
     </Card>
   );

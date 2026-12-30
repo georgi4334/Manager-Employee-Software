@@ -75,8 +75,8 @@ items**, whatever their permissions; everybody else gets `404`. Templates are re
 
 - `/checklists` (guard `checklist.view`) with sections (ADR 0037): **My to-dos** (open items assigned to me, and
   HR-group items for HR), **People** (checklists in scope, filter by kind and status; start one), **Templates**
-  (`checklist.manage_templates`). `/checklists/:id`: header with the person, kind, date and a progress capsule, the
-  items as a dated track grouped by responsible with a checkbox, assignee and due date; manage actions inline.
+  (`checklist.manage_templates`). `/checklists/:id`: header with the person, kind, date and a progress bar, the
+  items by due date with a checkbox, assignee and due date (see "Clearer due dates and step dialogs" below).
   `/checklists/templates/:id` and `/checklists/templates/new`: name, kind, default, items (title, responsible,
   offset).
 - "Waiting for me" (ADR 0038) gets a sixth kind: my open checklist items, with a "Mark done" button.
@@ -105,7 +105,17 @@ items**, whatever their permissions; everybody else gets `404`. Templates are re
 
 - A "Checklists" card on the employee profile lists the onboarding and offboarding checklists about that person
   (`GET /checklists?employeeId=…&status=all`, so the API's `checklist.view` scope decides): kind, status, progress
-  (the shared `Capsule`) and a link to each. It shows nothing when there are none or the call is refused.
+  (the shared `ProgressBar`) and a link to each. It shows nothing when there are none or the call is refused.
+
+### Clearer due dates and step dialogs (2026-12-30)
+
+- Every open step shows its due date twice: as a calendar leaf (`DueTile`: red once it has passed, amber when it is near) and in
+  words (`DueBadge`: "3 days late", "Due today", "Due tomorrow", "Due in 5 days"), with the full date written beside it. "My to-dos"
+  are separate cards, earliest first, with the tick button in front; the title opens the checklist.
+- The head of a checklist is one card: person, template and date, kind and status, the overdue count, the progress bar and, for
+  people who may manage it, **Add a step** and **Cancel checklist** at the top.
+- Adding and editing a step (`ItemForm`) and the question before cancelling (`CancelDialog`) are dialogs that stay open while they
+  send (ADR 0033). A message names the step that was added or saved.
 
 ## Consequences
 

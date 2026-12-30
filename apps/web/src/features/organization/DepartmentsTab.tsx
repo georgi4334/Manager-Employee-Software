@@ -3,6 +3,7 @@ import { Building2, CornerLeftUp, Network, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/features/auth/permissions';
+import { useItemDialog } from '@/shared/lib/use-item-dialog';
 import { Alert } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -15,7 +16,6 @@ import { DeleteDialog } from './DeleteDialog';
 import { DepartmentForm } from './DepartmentForm';
 import { useChart, useDeleteDepartment, useDepartments } from './hooks';
 import { usePersonName } from './PersonSelect';
-import { useItemDialog } from './use-item-dialog';
 import { useOrgErrors } from './use-org-errors';
 
 const GRID = 'grid gap-4 md:grid-cols-2';

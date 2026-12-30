@@ -11,8 +11,9 @@ const FILL: Record<ProgressTone, string> = {
 };
 
 /**
- * Goal and key-result progress (ADR 0019): a slim flat bar with the percentage beside it, so the fill is never the
- * only carrier of the information. The number has a fixed width, so bars under each other end at the same place.
+ * Progress of a goal, a key result or a checklist (ADR 0033): a slim flat bar with the percentage
+ * beside it, so the fill is never the only carrier of the information. The number has a fixed width,
+ * so bars under each other end at the same place.
  */
 export function ProgressBar({
   pct,
@@ -23,7 +24,7 @@ export function ProgressBar({
   label: string;
   tone?: ProgressTone;
 }) {
-  const { t } = useTranslation('goals');
+  const { t } = useTranslation('common');
   const value = Math.min(100, Math.max(0, pct));
   return (
     <div

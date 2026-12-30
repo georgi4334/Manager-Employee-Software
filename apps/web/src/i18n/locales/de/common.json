@@ -65,6 +65,7 @@
   "minute": "Minute",
   "datePlaceholder": "JJJJ-MM-TT",
   "timePlaceholder": "HH:MM",
+  "percent": "{{pct}} %",
   "late": "Überfällig",
   "milestone": {
     "done": "erledigt",
