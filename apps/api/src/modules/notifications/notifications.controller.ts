@@ -72,4 +72,15 @@ export class NotificationsController {
   ): Promise<void> {
     await this.notifications.markRead(actor, id);
   }
+
+  @Post(':id/unread')
+  @HttpCode(204)
+  @Authenticated()
+  @ApiOperation({ summary: 'Mark one notification as unread again' })
+  async unread(
+    @CurrentAuth() actor: RequestAuth,
+    @Param('id', new ZodValidationPipe(z.uuid())) id: string,
+  ): Promise<void> {
+    await this.notifications.markUnread(actor, id);
+  }
 }
