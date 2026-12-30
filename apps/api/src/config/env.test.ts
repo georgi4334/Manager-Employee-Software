@@ -112,6 +112,22 @@ describe('parseEnv', () => {
     );
   });
 
+  it('sends no alerts without a DSN and refuses one outside the EU region', () => {
+    expect(parseEnv(production).SENTRY).toBeNull();
+    const dsn = `https://${'a'.repeat(32)}@o1.ingest.de.sentry.io/2`;
+    expect(parseEnv({ ...production, SENTRY_DSN: dsn }).SENTRY).toMatchObject({ projectId: '2' });
+    expect(() => parseEnv({ ...production, SENTRY_DSN: dsn.replace('.de.', '.us.') })).toThrow(
+      /SENTRY_DSN/,
+    );
+  });
+
+  it('names the release from the commit and ignores anything else', () => {
+    expect(parseEnv(production).RELEASE).toBeNull();
+    const commit = '4def67c0123456789012345678901234567890ab';
+    expect(parseEnv({ ...production, RENDER_GIT_COMMIT: commit }).RELEASE).toBe(commit);
+    expect(parseEnv({ ...production, RENDER_GIT_COMMIT: 'main branch' }).RELEASE).toBeNull();
+  });
+
   it('trusts one proxy hop by default and validates the hop count', () => {
     expect(parseEnv(production).TRUST_PROXY_HOPS).toBe(1);
     expect(parseEnv({ ...production, TRUST_PROXY_HOPS: '2' }).TRUST_PROXY_HOPS).toBe(2);

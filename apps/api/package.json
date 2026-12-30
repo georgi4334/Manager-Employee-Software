@@ -17,7 +17,8 @@
     "tenant:create": "node --env-file-if-exists=.env dist/cli/create-tenant.js",
     "roles:sync": "node --env-file-if-exists=.env dist/cli/sync-roles.js",
     "roles:grant": "node --env-file-if-exists=.env dist/cli/grant-role.js",
-    "demo:seed": "node --env-file-if-exists=.env dist/cli/seed-demo.js"
+    "demo:seed": "node --env-file-if-exists=.env dist/cli/seed-demo.js",
+    "alerts:test": "node --env-file-if-exists=.env dist/cli/test-alert.js"
   },
   "dependencies": {
     "@intime/contracts": "workspace:*",

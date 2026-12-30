@@ -3,6 +3,12 @@ import type { ApiErrorBody } from '@intime/contracts';
 import type { Request, Response } from 'express';
 import { mapException } from '../errors/map-exception.js';
 
+/** The route's pattern (`GET /api/v1/employees/:id`), never the address with its values. */
+function routeOf(request: Request): string | undefined {
+  const path = (request.route as { path?: unknown } | undefined)?.path;
+  return typeof path === 'string' ? `${request.method} ${path}` : undefined;
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -17,7 +23,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (mapped.code === 'INTERNAL_ERROR') {
       // Unexpected: the full error goes to the logs only; the client gets the generic message.
-      this.logger.error({ err: exception, requestId }, 'Unhandled error');
+      this.logger.error({ err: exception, requestId, route: routeOf(request) }, 'Unhandled error');
     } else if (mapped.status >= 500) {
       this.logger.warn({ code: mapped.code, requestId }, mapped.message);
     }

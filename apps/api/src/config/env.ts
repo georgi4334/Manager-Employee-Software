@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseSentryDsn } from './sentry-dsn.js';
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -75,6 +76,23 @@ const envSchema = z
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URL: z.url().optional(),
+    /**
+     * Error alerts (docs/adr/0048): the DSN of a Sentry project in the EU region. Off without it. Events carry the
+     * error type, its place in the code and the request id, never personal data.
+     */
+    SENTRY_DSN: z
+      .string()
+      .optional()
+      .refine((value) => !value || parseSentryDsn(value) !== null, {
+        message:
+          'must be a Sentry DSN of the EU region (https://<key>@o<id>.ingest.de.sentry.io/<project>)',
+      }),
+    /** The released commit, set by Render: names the release in error alerts and backups. */
+    RENDER_GIT_COMMIT: z
+      .string()
+      .regex(/^[0-9a-f]{7,40}$/)
+      .optional()
+      .catch(undefined),
   })
   .superRefine((env, ctx) => {
     const google = [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URL];
@@ -135,6 +153,8 @@ const envSchema = z
             redirectUrl: env.GOOGLE_REDIRECT_URL,
           }
         : null,
+    SENTRY: parseSentryDsn(env.SENTRY_DSN),
+    RELEASE: env.RENDER_GIT_COMMIT ?? null,
   }));
 
 export type Env = z.output<typeof envSchema>;

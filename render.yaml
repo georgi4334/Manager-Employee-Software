@@ -44,6 +44,9 @@ services:
       # Optional: lets people store AI provider keys (docs/adr/0025-ai-assistant.md); openssl rand -base64 32.
       - key: AI_KEY_ENCRYPTION_KEY
         sync: false
+      # Error alerts (docs/adr/0048-backups-and-error-alerts.md):
+      - key: SENTRY_DSN
+        sync: false
       # Optional Google sign-in (all three or none):
       - key: GOOGLE_CLIENT_ID
         sync: false
