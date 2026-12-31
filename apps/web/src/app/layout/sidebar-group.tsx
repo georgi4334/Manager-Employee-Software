@@ -1,12 +1,8 @@
 import { ArrowUp, ArrowDown, type LucideIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  type NavGroup,
-  type MovableNavGroup,
-  MOVABLE_NAV_GROUPS,
-  type NavItem,
-} from '@/app/navigation/nav';
+import type { NavGroup, NavItem } from '@/app/navigation/nav';
+import { type MovableNavGroup, MOVABLE_NAV_GROUPS } from '@/app/navigation/nav-order';
 import { cn } from '@/utils/cn';
 import { Entry } from './sidebar-entry';
 

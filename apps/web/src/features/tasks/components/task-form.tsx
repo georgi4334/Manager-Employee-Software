@@ -1,27 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  addDays,
-  PROJECT_PRIORITIES,
-  TASK_STATUSES,
-  TASK_TYPES,
-  type ProjectSummary,
-  type Task,
-} from '@intime/contracts';
-import {
-  AlignLeft,
-  ArrowDown,
-  ArrowUp,
-  CircleDashed,
-  Clock,
-  Equal,
-  Flag,
-  Shapes,
-  type LucideIcon,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, PROJECT_PRIORITIES, type ProjectSummary, type Task } from '@intime/contracts';
+import { ArrowDown, ArrowUp, Equal, type LucideIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useProject } from '@/api/projects/get-project';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -30,13 +12,15 @@ import { useDialogBusy } from '@/components/ui/modal';
 import { QuickPick } from '@/components/ui/quick-pick';
 import { Segment, Segments } from '@/components/ui/segments';
 import { Select } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
+import { useExtraFields } from '@/hooks/use-extra-fields';
 import { useMessages } from '@/hooks/use-messages';
 import { useToday } from '@/hooks/use-today';
 import { cn } from '@/utils/cn';
 import { useCreateTask } from '../api/create-task';
 import { useUpdateTask } from '../api/update-task';
+import { useProjectChoices } from '../hooks/use-project-choices';
 import { useTaskErrors } from '../hooks/use-task-errors';
+import { usedExtras } from '../utils/extras';
 import {
   emptyTask,
   taskFormSchema,
@@ -45,6 +29,7 @@ import {
   valuesOfTask,
   type TaskFormValues,
 } from '../utils/forms';
+import { TaskExtraFields } from './task-extra-fields';
 
 const PRIORITY: Record<Task['priority'], { icon: LucideIcon; text: string }> = {
   low: { icon: ArrowDown, text: 'text-info' },
@@ -58,16 +43,6 @@ const DUE_IN = [
   ['tomorrow', 1],
   ['week', 7],
 ] as const;
-
-/** What most tasks do without; each opens with its button. */
-type Extra = 'description' | 'milestone' | 'estimate' | 'type' | 'status';
-const EXTRAS = [
-  ['description', AlignLeft],
-  ['milestone', Flag],
-  ['estimate', Clock],
-  ['type', Shapes],
-  ['status', CircleDashed],
-] as const satisfies readonly (readonly [Extra, LucideIcon])[];
 
 interface TaskFormProps {
   /** Editing this task; creating a new one when omitted. */
@@ -107,53 +82,11 @@ export function TaskForm({
     resolver: zodResolver(taskFormSchema),
     defaultValues: initial,
   });
-  const [extras, setExtras] = useState<ReadonlySet<Extra>>(
-    () =>
-      new Set<Extra>(
-        task
-          ? [
-              ...(task.description ? (['description'] as const) : []),
-              ...(task.milestone ? (['milestone'] as const) : []),
-              ...(task.estimateHours !== null ? (['estimate'] as const) : []),
-              'type',
-              'status',
-            ]
-          : [],
-      ),
-  );
-  // The field that was just asked for takes the focus.
-  const [asked, setAsked] = useState<Extra | null>(null);
   const element = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    // Clear of the docked buttons, which would cover the lower half of a tall field.
-    const field = asked && element.current?.querySelector(':focus');
-    if (field) field.scrollIntoView?.({ block: 'center' });
-  }, [asked]);
+  const extras = useExtraFields(element, () => usedExtras(task));
   const fieldErrors = form.formState.errors;
   const [projectId, dueDate] = useWatch({ control: form.control, name: ['projectId', 'dueDate'] });
-  const project = useProject(projectId);
-  const people = useMemo(() => {
-    const found = new Map<string, string>();
-    const detail = project.data;
-    if (detail?.lead) found.set(detail.lead.id, `${detail.lead.firstName} ${detail.lead.lastName}`);
-    for (const a of detail?.assignments ?? []) {
-      found.set(a.employee.id, `${a.employee.firstName} ${a.employee.lastName}`);
-    }
-    if (task?.assignee) {
-      found.set(task.assignee.id, `${task.assignee.firstName} ${task.assignee.lastName}`);
-    }
-    return [...found];
-  }, [project.data, task]);
-  const milestones = useMemo(() => {
-    const found = new Map((project.data?.milestones ?? []).map((m) => [m.id, m.title]));
-    if (task?.milestone) found.set(task.milestone.id, task.milestone.title);
-    return [...found];
-  }, [project.data, task]);
-  const shown = (extra: Extra) =>
-    extras.has(extra) && (extra !== 'milestone' || milestones.length > 0);
-  const offered = EXTRAS.filter(
-    ([extra]) => !extras.has(extra) && (extra !== 'milestone' || milestones.length > 0),
-  );
+  const { loaded, people, milestones } = useProjectChoices(projectId, task);
 
   const submit = form.handleSubmit((v) => {
     if (task) {
@@ -214,7 +147,7 @@ export function TaskForm({
         )}
         <Field
           label={t('form.assignee')}
-          hint={project.data && people.length === 0 ? t('form.nobody') : undefined}
+          hint={loaded && people.length === 0 ? t('form.nobody') : undefined}
         >
           {(field) => (
             <Select {...field} disabled={!projectId} {...form.register('assigneeEmployeeId')}>
@@ -271,105 +204,7 @@ export function TaskForm({
         </div>
       </div>
 
-      {shown('description') && (
-        <Field label={t('form.description')} error={messages.validation(fieldErrors.description)}>
-          {(field) => (
-            <Textarea
-              {...field}
-              maxLength={2000}
-              autoFocus={asked === 'description'}
-              {...form.register('description')}
-            />
-          )}
-        </Field>
-      )}
-      {(shown('milestone') || shown('estimate') || shown('type') || shown('status')) && (
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          {shown('milestone') && (
-            <Field label={t('form.milestone')}>
-              {(field) => (
-                <Select
-                  {...field}
-                  autoFocus={asked === 'milestone'}
-                  {...form.register('milestoneId')}
-                >
-                  <option value="">{t('form.noMilestone')}</option>
-                  {milestones.map(([id, title]) => (
-                    <option key={id} value={id}>
-                      {title}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-          {shown('estimate') && (
-            <Field
-              label={t('form.estimate')}
-              error={messages.validation(fieldErrors.estimateHours)}
-            >
-              {(field) => (
-                <Input
-                  {...field}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  autoFocus={asked === 'estimate'}
-                  {...form.register('estimateHours')}
-                />
-              )}
-            </Field>
-          )}
-          {shown('type') && (
-            <Field label={t('form.type')}>
-              {(field) => (
-                <Select {...field} autoFocus={asked === 'type'} {...form.register('type')}>
-                  {TASK_TYPES.map((v) => (
-                    <option key={v} value={v}>
-                      {t(`type.${v}`)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-          {shown('status') && (
-            <Field label={t('form.status')}>
-              {(field) => (
-                <Select {...field} autoFocus={asked === 'status'} {...form.register('status')}>
-                  {TASK_STATUSES.map((v) => (
-                    <option key={v} value={v}>
-                      {t(`status.${v}`)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-        </div>
-      )}
-
-      {offered.length > 0 && (
-        <div
-          role="group"
-          aria-label={t('form.more.label')}
-          className="flex flex-wrap gap-2 border-t border-border pt-4"
-        >
-          {offered.map(([extra, Icon]) => (
-            <Button
-              key={extra}
-              variant="secondary"
-              className="px-3"
-              onClick={() => {
-                setExtras(new Set([...extras, extra]));
-                setAsked(extra);
-              }}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              {t(`form.more.${extra}`)}
-            </Button>
-          ))}
-        </div>
-      )}
+      <TaskExtraFields form={form} milestones={milestones} extras={extras} />
       {mutation.isError && <Alert tone="danger">{errors.apiError(mutation.error)}</Alert>}
       {/* Always in sight: a long form scrolls behind it. */}
       <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-2 border-t border-border bg-surface p-4 md:rounded-b-xl">

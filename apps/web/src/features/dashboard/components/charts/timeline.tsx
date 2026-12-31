@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { cn } from '@/utils/cn';
-import { type DateRange, timelineSpans } from '../../utils/chart-data';
+import { type DateRange, timelineSpans } from '../../utils/timeline-data';
 import { SLOT_BG } from './colors';
 
 export interface TimelineLane {

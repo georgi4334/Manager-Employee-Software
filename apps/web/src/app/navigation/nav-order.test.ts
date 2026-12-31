@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NAV_ITEMS } from './nav';
 import {
   groupNavItems,
   isDefaultGroupOrder,
@@ -6,8 +7,7 @@ import {
   moveNavGroup,
   navGroupOrder,
   normalizeGroupOrder,
-  NAV_ITEMS,
-} from './nav';
+} from './nav-order';
 
 const DEFAULT = [...MOVABLE_NAV_GROUPS];
 

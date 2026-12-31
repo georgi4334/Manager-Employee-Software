@@ -1,12 +1,12 @@
 import { create } from 'zustand';
+import type { NavGroup } from './nav';
 import {
   isDefaultGroupOrder,
   MOVABLE_NAV_GROUPS,
   moveNavGroup,
   normalizeGroupOrder,
   type MovableNavGroup,
-  type NavGroup,
-} from './nav';
+} from './nav-order';
 
 export const NAV_ORDER_STORAGE_KEY = 'intime.navOrder';
 

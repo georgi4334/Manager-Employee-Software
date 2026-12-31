@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/utils/cn';
-import { pieArcs, ringPath } from '../../utils/chart-data';
+import { pieArcs, ringPath } from '../../utils/pie-arcs';
 
 export interface PieSlice {
   key: string;

@@ -140,7 +140,9 @@ Older ADRs name files by their old place. The new one follows from the rules abo
 - More, smaller files. The name of a request is the name of its file.
 - The script every visitor downloads fell from 1.33 MB to 0.71 MB (0.21 MB compressed), nearly all of it React, the
   router and the other libraries. Each page adds its own part on the first visit.
-- **Not done yet:** a dozen older files are still 330 to 490 lines long (the date picker, the search dialog, the event and
-  task forms, the leave settings, the calendar page). Each is one component; they are split when they are next changed.
+- The sixteen source files that were still longer than 300 lines (the date picker, the search dialog, the event and task
+  forms, the leave settings, the dashboard and calendar pages, …) were split on 2026-12-31 without a change for the
+  person using them. What draws became a component, state and handlers a hook, rules a pure function with tests. Test
+  files may be longer: the cases of one page stay together.
 - **Not done yet:** reporting browser errors. The API reports its own (ADR 0048); doing the same for the browser needs a
   decision on what may leave it, so it gets its own ADR.

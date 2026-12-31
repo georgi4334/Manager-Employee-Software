@@ -6,7 +6,7 @@ import { useCapacity } from '@/features/capacity/api/get-capacity';
 import { ChartValues } from '@/features/dashboard/components/charts/chart-values';
 import { MiniColumns } from '@/features/dashboard/components/charts/mini-columns';
 import { useWidgetSpan } from '@/features/dashboard/components/grid';
-import { workdayLoad } from '@/features/dashboard/utils/chart-data';
+import { workdayLoad } from '@/features/dashboard/utils/figure-data';
 import { useToday } from '@/hooks/use-today';
 import { formatDay, formatList } from '@/utils/format';
 import { Stat, fullName } from './stat-parts';
