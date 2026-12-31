@@ -1,13 +1,13 @@
 import { PanelLeftOpen, PanelLeftClose, ArrowUpDown, RotateCcw, Check } from 'lucide-react';
 import { useId, useState, useRef, useEffect, Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
+import { GROUP_LABEL } from '@/app/navigation/nav';
 import {
   groupNavItems,
   type MovableNavGroup,
   navGroupOrder,
-  GROUP_LABEL,
   isDefaultGroupOrder,
-} from '@/app/navigation/nav';
+} from '@/app/navigation/nav-order';
 import { useNavOrderStore } from '@/app/navigation/nav-order.store';
 import { useNavItems } from '@/app/navigation/use-nav-items';
 import { LogoMark, Logo } from '@/components/ui/logo';

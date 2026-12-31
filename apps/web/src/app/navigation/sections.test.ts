@@ -1,6 +1,7 @@
 import { mergeGrants, systemRoleGrants, type GrantedPermissions } from '@intime/contracts';
 import { describe, expect, it } from 'vitest';
-import { GROUP_LABEL, groupNavItems, NAV_GROUPS, NAV_ITEMS } from './nav';
+import { GROUP_LABEL, NAV_GROUPS, NAV_ITEMS } from './nav';
+import { groupNavItems } from './nav-order';
 import { PAGE_SECTIONS, sectionHref, visibleSections, type SectionPage } from './sections';
 
 const role = (r: 'admin' | 'hr' | 'manager' | 'employee') => mergeGrants([systemRoleGrants(r)]);
