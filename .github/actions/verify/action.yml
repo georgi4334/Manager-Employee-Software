@@ -1,0 +1,24 @@
+name: Verify
+description: Format, lint, types, all tests and the build. The job provides the test database and TEST_DATABASE_URL.
+
+# Used by CI and by the checks of a push to dev, so both check the same.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    - run: pnpm format:check
+      shell: bash
+    - run: pnpm lint
+      shell: bash
+    - run: pnpm typecheck
+      shell: bash
+    - run: pnpm test
+      shell: bash
+    - run: pnpm build
+      shell: bash
