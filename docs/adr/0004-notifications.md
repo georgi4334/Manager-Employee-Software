@@ -31,6 +31,11 @@ with exponential backoff (`available_at`) and a dead state after 5 attempts. Rea
 and queue; it fits Row Level Security and the existing roles; no extra schema, no extra privileged database role,
 fewer moving parts to run for free. Revisit pg-boss if scheduled/cron jobs at scale are needed.
 
+**Another version's events** (update, 2026-12-31): publishing checks type and parameters, so an event the worker cannot read was
+written by another version of the app, during a release or before a rollback. It goes back into the queue for a minute without
+using up an attempt, and only becomes dead after 7 days. The same goes for the email of an unknown notification type. Before,
+both were dropped at once ([ADR 0050](0050-safer-releases.md)).
+
 ### 3. The worker must not keep a free-tier database awake
 
 Polling every few seconds would stop the database from ever suspending and burn the free compute quota. So:

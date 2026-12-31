@@ -1,0 +1,19 @@
+name: The web app reaches the API
+description: Asks the API through the address visitors use; a visitor who is not signed in gets a 401.
+
+# Last in a release and in a rollback. Not part of release-web: on the way back the API is still the broken one then.
+inputs:
+  origin:
+    description: Public address of the web app
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: The web app reaches the API
+      shell: bash
+      run: |
+        status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 5 --retry-delay 10 --max-time 60 "$ORIGIN/api/v1/auth/me")
+        test "$status" = "401" || { echo "::error::expected 401 from /api/v1/auth/me through the proxy, got $status"; exit 1; }
+      env:
+        ORIGIN: ${{ inputs.origin }}

@@ -1,0 +1,49 @@
+name: Release the web app
+description: Publishes a built web app with its /api proxy function; done when visitors get this commit.
+
+# Used by every release and by a rollback, so the way back is tried out with each release.
+inputs:
+  commit:
+    description: The full commit
+    required: true
+  directory:
+    description: The folder of the web app, already built
+    required: true
+  origin:
+    description: Public address of the web app
+    required: true
+  project:
+    description: Name of the Cloudflare Pages project
+    required: true
+  api-token:
+    description: Cloudflare API token (secret)
+    required: true
+  account-id:
+    description: Cloudflare account id (secret)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Write the commit into the web app
+      shell: bash
+      run: echo "$COMMIT" > "$DIRECTORY/dist/release.txt"
+      env:
+        COMMIT: ${{ inputs.commit }}
+        DIRECTORY: ${{ inputs.directory }}
+    # API_ORIGIN, the address the proxy function calls, is a variable of the Pages project.
+    - name: Deploy web to Cloudflare Pages
+      uses: cloudflare/wrangler-action@v4
+      with:
+        apiToken: ${{ inputs.api-token }}
+        accountId: ${{ inputs.account-id }}
+        # The action installs the newest Wrangler otherwise, also a new major version.
+        wranglerVersion: '4'
+        workingDirectory: ${{ inputs.directory }}
+        command: pages deploy dist --project-name=${{ inputs.project }} --branch=main --commit-dirty=true
+    - name: Wait until the web app runs this commit
+      shell: bash
+      run: node scripts/release/wait-for-release.mjs "$ORIGIN/release.txt" "$COMMIT" 5
+      env:
+        ORIGIN: ${{ inputs.origin }}
+        COMMIT: ${{ inputs.commit }}

@@ -32,15 +32,18 @@ see the visitor's address and a client cannot forge it. `WEB_APP_URL` is the Pag
 
 ### Release order (on `main`, after CI is green)
 
-1. `prisma migrate deploy` as the table owner (`MIGRATION_DATABASE_URL`, only available to the pipeline).
-2. Trigger the Render deploy hook; the service builds, runs `roles:sync` (idempotent, keeps system-role grants in
-   line with the permission catalog) and starts.
-3. Deploy the web build and function to Pages.
-4. Smoke tests: `GET /health/ready` on the API (retries wake it), `GET /` and `GET /api/v1/auth/me` (expects 401)
-   on the web origin, which proves the proxy reaches the API.
+Since [ADR 0050](0050-safer-releases.md) every step waits for the one before:
+
+1. Only the newest commit of `main` with a green CI is released.
+2. `prisma migrate deploy` as the table owner (`MIGRATION_DATABASE_URL`, only available to the pipeline).
+3. The Render deploy hook, with the commit. The service builds, runs `roles:sync` (idempotent, keeps system-role grants in
+   line with the permission catalog) and starts. The pipeline waits until `GET /health/ready` names that commit.
+4. The web build and function go to Pages, with the commit in `/release.txt`.
+5. Checks on the web origin: `/release.txt` names the commit, and `GET /api/v1/auth/me` answers 401, which proves the proxy
+   reaches the API.
 
 Migrations run before the new code, so each migration must work with the **previous** release too (add columns/
-tables first, remove or tighten in a later release). The pipeline does nothing until the repository variable
+tables first, remove or tighten in a later release); a test checks each new one ([ADR 0050](0050-safer-releases.md)). The pipeline does nothing until the repository variable
 `DEPLOY_ENABLED` is `true`, so the repository stays green before accounts exist.
 
 ### Roles and secrets

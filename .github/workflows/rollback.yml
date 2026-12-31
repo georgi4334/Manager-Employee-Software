@@ -1,0 +1,78 @@
+name: Roll back
+
+# Brings back the release before the running one (docs/adr/0050-safer-releases.md); steps and limits in
+# docs/deployment.md, "Roll back". It never touches the database. The log is public, as in deploy.yml.
+on:
+  workflow_dispatch:
+
+# Never at the same time as a release.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # To see which releases there were.
+  actions: read
+
+jobs:
+  # Shown before the approval: from which release to which.
+  plan:
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Find the release to go back to
+        id: plan
+        run: node scripts/release/plan-rollback.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_ORIGIN: ${{ vars.API_ORIGIN }}
+
+  rollback:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      RELEASE: ${{ needs.plan.outputs.commit }}
+    steps:
+      # The tools come from main, the app from the earlier release.
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE }}
+          path: previous
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: previous/.nvmrc
+      - name: Build the web app of that release
+        working-directory: previous
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec turbo run build --filter=@intime/web
+
+      # The web app first: the newer API still accepts what the older web app sends, but not the other way round.
+      - name: Release the web app
+        uses: ./.github/actions/release-web
+        with:
+          commit: ${{ env.RELEASE }}
+          directory: previous/apps/web
+          origin: ${{ vars.WEB_ORIGIN }}
+          project: ${{ vars.CF_PAGES_PROJECT }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Release the API
+        uses: ./.github/actions/release-api
+        with:
+          commit: ${{ env.RELEASE }}
+          hook-url: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          origin: ${{ vars.API_ORIGIN }}
+      - name: The web app reaches the API
+        uses: ./.github/actions/check-web
+        with:
+          origin: ${{ vars.WEB_ORIGIN }}

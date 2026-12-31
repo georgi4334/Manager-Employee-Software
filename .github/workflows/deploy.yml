@@ -1,7 +1,8 @@
 name: Deploy
 
-# Runs after CI succeeded on main. Does nothing until the repository variable DEPLOY_ENABLED is "true"
-# (see docs/deployment.md for the one-time setup of accounts, secrets and variables).
+# Releases the newest commit of main after its CI is green (docs/adr/0050-safer-releases.md). Does nothing until the
+# repository variable DEPLOY_ENABLED is "true" (see docs/deployment.md for the one-time setup of accounts, secrets and
+# variables). The log is public: no step may print an address of the database, a secret or a row.
 on:
   workflow_run:
     workflows: [CI]
@@ -15,19 +16,42 @@ concurrency:
 
 permissions:
   contents: read
+  # To ask whether CI was green.
+  actions: read
 
 jobs:
   deploy:
-    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    # "branches: [main]" also matches a pull request from a fork whose branch is called main. Its code must never get here,
+    # so only CI runs of a push count: only this repository's own main is pushed to.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment: production
     env:
-      API_ORIGIN: ${{ vars.API_ORIGIN }}
-      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+      RELEASE: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
+      # Also for a run started by hand, repeated, or approved days later.
+      - name: It is the newest commit of main, and its CI is green
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$newest" != "$RELEASE" ]; then
+            echo "::error::main has moved on to ${newest:0:7}. Approve or start the release of that commit instead."
+            exit 1
+          fi
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE&branch=main&event=push&status=success" --jq .total_count)
+          if [ "$green" -lt 1 ]; then
+            echo "::error::CI is not green for ${RELEASE:0:7}. Wait for it, or fix it first."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.RELEASE }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -38,32 +62,29 @@ jobs:
 
       # 1. Database first. Migrations must stay compatible with the version still running (expand, then contract).
       - name: Apply database migrations
-        run: pnpm --filter @intime/api db:deploy
+        run: pnpm --filter @intime/api db:release
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
 
-      # 2. API: Render builds and starts the new version (roles are synced on start).
-      - name: Trigger API deploy
-        run: curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
-        env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-
-      # 3. Web: static files plus the /api proxy function. API_ORIGIN is a Pages runtime variable.
-      - name: Deploy web to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v4
+      # 2. API. If the new version never answers, the release stops here and the web app stays as it is.
+      - name: Release the API
+        uses: ./.github/actions/release-api
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # The action installs the newest Wrangler otherwise, also a new major version.
-          wranglerVersion: '4'
-          workingDirectory: apps/web
-          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main --commit-dirty=true
+          commit: ${{ env.RELEASE }}
+          hook-url: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          origin: ${{ vars.API_ORIGIN }}
 
-      # 4. Smoke tests. The first request may wake a sleeping API, so allow several minutes.
-      - name: API is ready
-        run: curl --fail --silent --show-error --retry 20 --retry-delay 15 --retry-all-errors --max-time 60 "$API_ORIGIN/health/ready"
-      - name: Web is served and proxies to the API
-        run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 10 --max-time 60 "$WEB_ORIGIN/" > /dev/null
-          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 5 --retry-delay 10 --max-time 60 "$WEB_ORIGIN/api/v1/auth/me")
-          test "$status" = "401" || { echo "expected 401 from /api/v1/auth/me through the proxy, got $status"; exit 1; }
+      # 3. Web: static files plus the /api proxy function, checked the way visitors get them.
+      - name: Release the web app
+        uses: ./.github/actions/release-web
+        with:
+          commit: ${{ env.RELEASE }}
+          directory: apps/web
+          origin: ${{ vars.WEB_ORIGIN }}
+          project: ${{ vars.CF_PAGES_PROJECT }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: The web app reaches the API
+        uses: ./.github/actions/check-web
+        with:
+          origin: ${{ vars.WEB_ORIGIN }}

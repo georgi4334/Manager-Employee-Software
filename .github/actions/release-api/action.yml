@@ -1,0 +1,31 @@
+name: Release the API
+description: Render builds and starts exactly this commit; done when the API says that it runs it.
+
+# Used by every release and by a rollback, so the way back is tried out with each release.
+inputs:
+  commit:
+    description: The full commit
+    required: true
+  hook-url:
+    description: Render's deploy hook (secret)
+    required: true
+  origin:
+    description: Public address of the API
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The hook only starts the deploy. If the new version never answers, the old one keeps running.
+    - name: Start the API deploy
+      shell: bash
+      run: curl --fail --silent --show-error --max-time 60 -X POST "$HOOK_URL&ref=$COMMIT" > /dev/null
+      env:
+        HOOK_URL: ${{ inputs.hook-url }}
+        COMMIT: ${{ inputs.commit }}
+    - name: Wait until the API runs this commit
+      shell: bash
+      run: node scripts/release/wait-for-release.mjs "$ORIGIN/health/ready" "$COMMIT" 30
+      env:
+        ORIGIN: ${{ inputs.origin }}
+        COMMIT: ${{ inputs.commit }}

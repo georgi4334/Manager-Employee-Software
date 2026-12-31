@@ -14,6 +14,9 @@ export const MAX_ATTEMPTS = 5;
 const LEASE_MS = 5 * 60 * 1000;
 const BACKOFF_BASE_MS = 30_000;
 const BACKOFF_MAX_MS = 60 * 60 * 1000;
+/** How soon and for how long something is tried again that only another version of the app understands. */
+export const OTHER_VERSION_WAIT_MS = 60_000;
+export const OTHER_VERSION_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface ClaimedEvent {
   id: string;
@@ -21,12 +24,23 @@ export interface ClaimedEvent {
   type: string;
   params: unknown;
   attempts: number;
+  createdAt: Date;
 }
 
-export type ProcessOutcome = 'done' | 'retry' | 'dead';
+export type ProcessOutcome = 'done' | 'retry' | 'wait' | 'dead';
 
-/** A problem that retrying cannot fix (unknown event type, invalid parameters). */
+/** A problem that retrying cannot fix. */
 class PermanentEventError extends Error {}
+
+/**
+ * An event this version cannot read. Publishing checks type and parameters, so another version wrote it: during a release
+ * the old and the new one share the queue, and after a rollback the events of the newer one are still in it. It is left
+ * for that version (docs/adr/0050-safer-releases.md).
+ */
+class OtherVersionError extends PermanentEventError {}
+
+export const mayWaitForOtherVersion = (createdAt: Date, now: Date): boolean =>
+  now.getTime() - createdAt.getTime() < OTHER_VERSION_LIMIT_MS;
 
 export const backoffMs = (attempts: number): number =>
   Math.min(BACKOFF_BASE_MS * 2 ** Math.max(0, attempts - 1), BACKOFF_MAX_MS);
@@ -58,7 +72,7 @@ export class NotificationProcessor {
           ORDER BY created_at, id
           LIMIT ${limit}
           FOR UPDATE SKIP LOCKED)
-      RETURNING id, tenant_id AS "tenantId", type, params, attempts`;
+      RETURNING id, tenant_id AS "tenantId", type, params, attempts, created_at AS "createdAt"`;
   }
 
   async process(event: ClaimedEvent, now: Date): Promise<ProcessOutcome> {
@@ -72,10 +86,10 @@ export class NotificationProcessor {
   }
 
   private async deliver(event: ClaimedEvent, now: Date): Promise<void> {
-    if (!isEventType(event.type)) throw new PermanentEventError(`Unknown event type ${event.type}`);
+    if (!isEventType(event.type)) throw new OtherVersionError(`Unknown event type ${event.type}`);
     const definition = EVENT_DEFINITIONS[event.type];
     const parsed = definition.params.safeParse(event.params);
-    if (!parsed.success) throw new PermanentEventError('Invalid event parameters');
+    if (!parsed.success) throw new OtherVersionError('Invalid event parameters');
     // Typed through the definition of this exact event type.
     const intents = (
       definition.notify as (params: unknown) => ReturnType<typeof definition.notify>
@@ -133,30 +147,43 @@ export class NotificationProcessor {
   }
 
   private async fail(event: ClaimedEvent, error: unknown, now: Date): Promise<ProcessOutcome> {
-    const permanent = error instanceof PermanentEventError;
-    const dead = permanent || event.attempts >= MAX_ATTEMPTS;
     // Never store anything but a short technical reason (no parameters, no personal data).
-    const reason = (error instanceof Error ? error.message : 'Unknown error').slice(0, 300);
-    this.logger.warn(
-      { eventId: event.id, type: event.type, attempts: event.attempts, dead },
-      'Outbox event failed',
-    );
+    const lastError = (error instanceof Error ? error.message : 'Unknown error').slice(0, 300);
+    const later = (ms: number) => ({
+      status: 'pending',
+      lockedUntil: null,
+      lastError,
+      availableAt: new Date(now.getTime() + ms),
+    });
+
+    let outcome: ProcessOutcome = 'retry';
+    let data: Prisma.OutboxEventUpdateInput = later(backoffMs(event.attempts));
+    if (error instanceof OtherVersionError && mayWaitForOtherVersion(event.createdAt, now)) {
+      // As if it had not been taken, so the other version has all its attempts.
+      outcome = 'wait';
+      data = { ...later(OTHER_VERSION_WAIT_MS), attempts: { decrement: 1 } };
+    } else if (error instanceof PermanentEventError || event.attempts >= MAX_ATTEMPTS) {
+      outcome = 'dead';
+      data = { status: 'dead', lockedUntil: null, lastError };
+    }
+
+    if (outcome !== 'wait') {
+      this.logger.warn(
+        {
+          eventId: event.id,
+          type: event.type,
+          attempts: event.attempts,
+          dead: outcome === 'dead',
+        },
+        'Outbox event failed',
+      );
+    }
     try {
-      await this.system.outboxEvent.update({
-        where: { id: event.id },
-        data: dead
-          ? { status: 'dead', lockedUntil: null, lastError: reason }
-          : {
-              status: 'pending',
-              lockedUntil: null,
-              lastError: reason,
-              availableAt: new Date(now.getTime() + backoffMs(event.attempts)),
-            },
-      });
+      await this.system.outboxEvent.update({ where: { id: event.id }, data });
     } catch (updateError) {
       // The lease will expire and the event will be claimed again.
       this.logger.error({ err: updateError, eventId: event.id }, 'Could not record outbox failure');
     }
-    return dead ? 'dead' : 'retry';
+    return outcome;
   }
 }
