@@ -143,6 +143,7 @@ Older ADRs name files by their old place. The new one follows from the rules abo
 - The sixteen source files that were still longer than 300 lines (the date picker, the search dialog, the event and task
   forms, the leave settings, the dashboard and calendar pages, …) were split on 2026-12-31 without a change for the
   person using them. What draws became a component, state and handlers a hook, rules a pure function with tests. Test
-  files may be longer: the cases of one page stay together.
+  files may be longer, up to about 1,000 lines; the three longest (calendar, leave, attendance) were split by topic and
+  share their sample data in `testing/<area>-fixtures.ts`.
 - **Not done yet:** reporting browser errors. The API reports its own (ADR 0048); doing the same for the browser needs a
   decision on what may leave it, so it gets its own ADR.
