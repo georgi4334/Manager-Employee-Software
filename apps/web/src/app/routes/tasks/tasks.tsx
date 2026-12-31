@@ -1,5 +1,5 @@
-import { TASK_STATUSES, TASK_TYPES, type Task } from '@intime/contracts';
-import { Plus, Search } from 'lucide-react';
+import type { Task } from '@intime/contracts';
+import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -10,17 +10,16 @@ import { useVisibleSections } from '@/app/navigation/sections';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
-import { Select } from '@/components/ui/select';
-import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { TabList, TabContent } from '@/components/ui/tabs';
 import { BottomToast } from '@/components/ui/toast';
 import { paths } from '@/config/paths';
 import { Board } from '@/features/tasks/components/board';
 import { DeleteTaskDialog } from '@/features/tasks/components/delete-task-dialog';
 import { TaskCard } from '@/features/tasks/components/task-card';
+import { TaskFilters } from '@/features/tasks/components/task-filters';
 import { TaskForm } from '@/features/tasks/components/task-form';
+import { TasksSkeleton } from '@/features/tasks/components/tasks-skeleton';
 import { useTaskErrors } from '@/features/tasks/hooks/use-task-errors';
 import { useSectionPage } from '@/hooks/use-section-page';
 import { usePermission } from '@/lib/authorization';
@@ -84,6 +83,15 @@ export default function TasksPage() {
     setParams(next, { replace: true });
   };
 
+  // The project is part of the address, where a new one starts on page 1 by itself.
+  const filter = (change: Partial<Pick<ListParams, 'projectId' | 'status' | 'type' | 'mine'>>) => {
+    if (change.projectId !== undefined) return setParam('project', change.projectId);
+    if (change.status) setStatus(change.status);
+    if (change.type) setType(change.type);
+    if (change.mine !== undefined) setMine(change.mine);
+    setPage(1);
+  };
+
   const projects = useProjects({ q: '', status: 'all', clientId: '', page: 1 });
   const query = useTasks({ projectId, mine, status, type, q, page });
   const data = query.data;
@@ -144,111 +152,16 @@ export default function TasksPage() {
         onChange={(name) => setParam('view', name === 'list' ? '' : name)}
       />
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2 lg:col-span-4">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            className="pl-9"
-            aria-label={t('search')}
-            placeholder={t('search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <Select
-          aria-label={t('filters.project')}
-          value={projectId}
-          onChange={(e) => setParam('project', e.target.value)}
-        >
-          <option value="">{t('filters.allProjects')}</option>
-          {(projects.data?.items ?? []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.code} · {p.name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label={t('filters.status')}
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as ListParams['status']);
-            setPage(1);
-          }}
-        >
-          <option value="all">{t('filters.allStatuses')}</option>
-          <option value="open">{t('filters.open')}</option>
-          {TASK_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label={t('filters.type')}
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value as ListParams['type']);
-            setPage(1);
-          }}
-        >
-          <option value="all">{t('filters.allTypes')}</option>
-          {TASK_TYPES.map((v) => (
-            <option key={v} value={v}>
-              {t(`type.${v}`)}
-            </option>
-          ))}
-        </Select>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={mine}
-            onChange={(e) => {
-              setMine(e.target.checked);
-              setPage(1);
-            }}
-          />
-          {t('filters.mine')}
-        </label>
-      </div>
+      <TaskFilters
+        search={search}
+        onSearch={setSearch}
+        projects={projects.data?.items ?? []}
+        value={{ projectId, status, type, mine }}
+        onChange={filter}
+      />
 
       <TabContent value={view}>
-        {query.isPending && (
-          <SkeletonGroup
-            label={t('loading')}
-            className={view === 'board' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-4' : 'space-y-2'}
-          >
-            {view === 'board'
-              ? Array.from({ length: 4 }, (_, n) => (
-                  <div key={n} className="space-y-4 rounded-xl glass p-3.5">
-                    <Skeleton className="h-5 w-20 rounded-full" />
-                    <Skeleton className="h-5 w-4/5" />
-                    <Skeleton className="h-1.5 w-full rounded-full" />
-                    <Skeleton className="h-4 w-24" />
-                    <div className="flex items-center gap-2 border-t border-border pt-3">
-                      <Skeleton className="size-7 shrink-0 rounded-full" />
-                      <Skeleton className="h-4 w-28" />
-                    </div>
-                  </div>
-                ))
-              : Array.from({ length: 3 }, (_, n) => (
-                  <div key={n} className="space-y-3 rounded-xl glass p-4">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="size-11 shrink-0 rounded-xl" />
-                      <div className="flex-1 space-y-2">
-                        <Skeleton className="h-4 w-3/5" />
-                        <Skeleton className="h-3 w-2/5" />
-                      </div>
-                    </div>
-                    <Skeleton className="h-6 w-full" />
-                  </div>
-                ))}
-          </SkeletonGroup>
-        )}
+        {query.isPending && <TasksSkeleton board={view === 'board'} />}
         {query.isError && (
           <Card className="space-y-3 text-center">
             <Alert tone="danger">{errors.apiError(query.error)}</Alert>
