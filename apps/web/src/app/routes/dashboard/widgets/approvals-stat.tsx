@@ -6,7 +6,7 @@ import { paths } from '@/config/paths';
 import { ChartValues } from '@/features/dashboard/components/charts/chart-values';
 import { MiniColumns } from '@/features/dashboard/components/charts/mini-columns';
 import { useWidgetSpan } from '@/features/dashboard/components/grid';
-import { approvalUrgency, WAIT_BUCKETS } from '@/features/dashboard/utils/chart-data';
+import { approvalUrgency, WAIT_BUCKETS } from '@/features/dashboard/utils/figure-data';
 import { useToday } from '@/hooks/use-today';
 import { formatDay, formatNumber } from '@/utils/format';
 import { Stat, fullName } from './stat-parts';

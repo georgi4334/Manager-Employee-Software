@@ -6,7 +6,8 @@ import { ChartValues } from '@/features/dashboard/components/charts/chart-values
 import { HBars } from '@/features/dashboard/components/charts/h-bars';
 import { MiniColumns } from '@/features/dashboard/components/charts/mini-columns';
 import { useWidgetSpan } from '@/features/dashboard/components/grid';
-import { shares, weekPace, OTHER_SLOT } from '@/features/dashboard/utils/chart-data';
+import { shares, OTHER_SLOT } from '@/features/dashboard/utils/chart-data';
+import { weekPace } from '@/features/dashboard/utils/figure-data';
 import { useWeek } from '@/features/time/api/get-week';
 import { useToday } from '@/hooks/use-today';
 import { formatDay } from '@/utils/format';
