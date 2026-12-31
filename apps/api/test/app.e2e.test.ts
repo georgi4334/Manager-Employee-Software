@@ -76,14 +76,21 @@ describe('health', () => {
     dbUp.$queryRaw.mockClear();
     const res = await http.get('/health/live');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body).toEqual({ status: 'ok', release: null });
     expect(dbUp.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('GET /health/ready is ok when the database answers', async () => {
     const res = await (await start()).get('/health/ready');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', checks: { database: 'up' } });
+    expect(res.body).toEqual({ status: 'ok', release: null, checks: { database: 'up' } });
+  });
+
+  it('both name the released commit', async () => {
+    const commit = 'ab73efe'.padEnd(40, '0');
+    const http = await start({ env: testEnv({ RENDER_GIT_COMMIT: commit }) });
+    expect((await http.get('/health/live')).body.release).toBe(commit);
+    expect((await http.get('/health/ready')).body.release).toBe(commit);
   });
 
   it('GET /health/ready returns 503 in the standard error format when the database is down', async () => {
