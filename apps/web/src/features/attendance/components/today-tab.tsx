@@ -25,9 +25,9 @@ import { useReminderStore } from '../stores/reminder-store';
 import { liveMinutes } from '../utils/live';
 import { LevelPill } from './day-progress';
 import { DayRibbon } from './day-ribbon';
+import { EndOfDay } from './end-of-day';
 import { RecordForm } from './record-form';
 import { RecordRow, useDuration } from './record-row';
-import { EndOfDay } from './workday-reminder';
 
 /**
  * Check in and out and today's records. While a record is open, the total and the ribbon count up to the moment the

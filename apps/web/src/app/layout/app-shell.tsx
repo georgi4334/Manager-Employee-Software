@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Outlet, useLocation } from 'react-router';
-import { WorkdayReminderWatcher } from '@/features/attendance/components/workday-reminder';
+import { WorkdayReminderWatcher } from '@/features/attendance/components/workday-reminder-watcher';
 import { NotificationToast } from '@/features/notifications/components/notification-toast';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import { BottomNav } from './bottom-nav';

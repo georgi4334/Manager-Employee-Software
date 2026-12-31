@@ -1,36 +1,29 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   isBuiltInHolidayCountry,
   type CreateHolidayRequest,
   type Holiday,
 } from '@intime/contracts';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { DateTile } from '@/components/ui/date-tile';
-import { Field } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { Modal, useDialogBusy } from '@/components/ui/modal';
+import { Modal } from '@/components/ui/modal';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
-import { SwitchField } from '@/components/ui/switch-field';
 import { BottomToast } from '@/components/ui/toast';
 import { FIRST_YEAR, LAST_YEAR, YearNav } from '@/components/ui/year-nav';
 import { useMessages } from '@/hooks/use-messages';
 import { cn } from '@/utils/cn';
 import { formatCountry, formatDay, formatNumber } from '@/utils/format';
-import { useCreateHoliday } from '../api/create-holiday';
-import { useDeleteHoliday } from '../api/delete-holiday';
 import { useHolidayYear } from '../api/get-holidays';
 import { useLeaveSettings } from '../api/get-leave-settings';
 import { useLeaveErrors } from '../hooks/use-leave-errors';
-import { holidayFormSchema, toHolidayRequest, type HolidayFormValues } from '../utils/forms';
 import { holidayCounts, holidayMonths } from '../utils/holiday-months';
-import { useHolidayName } from '../utils/names';
 import { CountrySelect, isCountryCode, type CountryChoice } from './country-select';
+import { DeleteHolidayDialog } from './delete-holiday-dialog';
+import { HolidayForm } from './holiday-form';
+import { HolidayRow } from './holiday-row';
 
 /** HR/Admin: the days off of a country and year by month; company days are added and deleted in dialogs. */
 export function HolidaysSection({ currentYear }: { currentYear: number }) {
@@ -188,7 +181,7 @@ export function HolidaysSection({ currentYear }: { currentYear: number }) {
           onSaved={added}
         />
       </Modal>
-      <DeleteDialog
+      <DeleteHolidayDialog
         open={deleting.open}
         holiday={deleting.holiday}
         onClose={closeDeleting}
@@ -204,169 +197,5 @@ export function HolidaysSection({ currentYear }: { currentYear: number }) {
         onDismiss={() => setToast(null)}
       />
     </Card>
-  );
-}
-
-function HolidayRow({
-  holiday,
-  weekend,
-  onDelete,
-}: {
-  holiday: Holiday;
-  weekend: boolean;
-  onDelete: () => void;
-}) {
-  const { t, i18n } = useTranslation('leave');
-  const language = i18n.resolvedLanguage ?? 'en';
-  const name = useHolidayName()(holiday);
-  const company = holiday.id !== null;
-  const facts = [
-    company && t('settings.holidays.companyDay'),
-    holiday.halfDay && t('settings.holidays.halfDay'),
-    weekend && t('settings.holidays.weekend'),
-    company && holiday.country && formatCountry(holiday.country, language),
-  ].filter(Boolean);
-
-  return (
-    <li className="flex items-center gap-3">
-      <DateTile date={holiday.date} tinted={company} />
-      <div className="min-w-0 flex-1">
-        <p className="sr-only">{formatDay(holiday.date, language, { dateStyle: 'full' })}</p>
-        <p className="break-words text-sm font-medium">{name}</p>
-        {facts.length > 0 && <p className="text-xs text-muted-foreground">{facts.join(', ')}</p>}
-      </div>
-      {company && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-haspopup="dialog"
-          aria-label={t('settings.holidays.deleteNamed', { name })}
-          onClick={onDelete}
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-        </Button>
-      )}
-    </li>
-  );
-}
-
-function HolidayForm({
-  extraCountry,
-  onSaved,
-  onCancel,
-}: {
-  extraCountry: string | null;
-  onSaved: (request: CreateHolidayRequest) => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation('leave');
-  const messages = useMessages();
-  const errors = useLeaveErrors();
-  const create = useCreateHoliday();
-  useDialogBusy(create.isPending);
-  const [country, setCountry] = useState<CountryChoice>({ code: '', other: false });
-  const form = useForm<HolidayFormValues>({
-    resolver: zodResolver(holidayFormSchema),
-    defaultValues: { date: '', name: '', country: '', halfDay: false },
-  });
-  const fieldErrors = form.formState.errors;
-
-  const submit = (values: HolidayFormValues) => {
-    // An empty code means everyone; with "Other country" chosen it is a country still to be typed.
-    if (country.other && country.code.trim() === '') {
-      form.setError('country', { message: 'required' });
-      return;
-    }
-    const request = toHolidayRequest(values);
-    create.mutate(request, { onSuccess: () => onSaved(request) });
-  };
-
-  return (
-    <form noValidate className="space-y-5" onSubmit={form.handleSubmit(submit)}>
-      <Field label={t('settings.holidays.date')} error={messages.validation(fieldErrors.date)}>
-        {(field) => <Input {...field} type="date" {...form.register('date')} />}
-      </Field>
-      <Field label={t('settings.holidays.name')} error={messages.validation(fieldErrors.name)}>
-        {(field) => <Input {...field} autoComplete="off" {...form.register('name')} />}
-      </Field>
-      <CountrySelect
-        label={t('settings.holidays.appliesTo')}
-        everyoneLabel={t('settings.holidays.everyone')}
-        value={country}
-        extra={extraCountry}
-        error={messages.validation(fieldErrors.country)}
-        onChange={(next) => {
-          setCountry(next);
-          form.clearErrors('country');
-          form.setValue('country', next.code);
-        }}
-      />
-      <div className="border-y border-border">
-        <SwitchField
-          label={t('settings.holidays.halfDay')}
-          hint={t('settings.holidays.halfDayHint')}
-          {...form.register('halfDay')}
-        />
-      </div>
-      {create.isError && <Alert tone="danger">{errors.apiError(create.error)}</Alert>}
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" disabled={create.isPending} onClick={onCancel}>
-          {t('settings.types.cancel')}
-        </Button>
-        {/* still on screen while the dialog closes: it must not send twice */}
-        <Button type="submit" disabled={create.isPending || create.isSuccess}>
-          {create.isPending ? t('settings.types.saving') : t('settings.holidays.addShort')}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function DeleteDialog({
-  open,
-  holiday,
-  onClose,
-  onDeleted,
-}: {
-  open: boolean;
-  holiday: Holiday | null;
-  onClose: () => void;
-  onDeleted: () => void;
-}) {
-  const { t, i18n } = useTranslation('leave');
-  const language = i18n.resolvedLanguage ?? 'en';
-  const errors = useLeaveErrors();
-  const holidayName = useHolidayName();
-  const remove = useDeleteHoliday();
-  const close = () => {
-    remove.reset();
-    onClose();
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={close}
-      busy={remove.isPending}
-      title={holiday && t('settings.holidays.deleteTitle', { name: holidayName(holiday) })}
-      subtitle={holiday && formatDay(holiday.date, language, { dateStyle: 'full' })}
-    >
-      <p className="text-sm">{t('settings.holidays.deleteText')}</p>
-      {remove.isError && <Alert tone="danger">{errors.apiError(remove.error)}</Alert>}
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" disabled={remove.isPending} onClick={close}>
-          {t('settings.types.cancel')}
-        </Button>
-        <Button
-          variant="danger"
-          disabled={remove.isPending || !open}
-          onClick={() => {
-            if (holiday?.id) remove.mutate(holiday.id, { onSuccess: onDeleted });
-          }}
-        >
-          {remove.isPending ? t('settings.holidays.deleting') : t('settings.holidays.delete')}
-        </Button>
-      </div>
-    </Modal>
   );
 }
