@@ -19,8 +19,10 @@ change, so confirm "EU / Frankfurt" and the free plan on each sign-up page.
 
 ```bash
 openssl rand -base64 24   # run twice: app and system password (letters/digits are safest in URLs)
-psql "$MIGRATION_DATABASE_URL" -v app_password='…' -v system_password='…' -f ops/bootstrap-db.sql
+psql -v app_password='…' -v system_password='…' -f ops/bootstrap-db.sql "$MIGRATION_DATABASE_URL"
 ```
+
+Keep the address last: on Windows `psql` ignores every option after it.
 
 Runtime URLs are the same host and database as the owner URL with the role names `intime_app` / `intime_system` and
 their passwords, keeping `?sslmode=require`:
@@ -135,10 +137,42 @@ It decrypts the whole file and says when it was made, by which release and how m
 - **Logs**: Render dashboard (structured JSON, request ids, no personal data).
 - **Rollback**: Render → Deploys → redeploy the previous one. Migrations are backward compatible, so the old code
   still works with the new schema; never edit a migration that has been deployed.
-- **Failed deploy workflow**: fix forward or re-run it (workflow_dispatch); steps are idempotent.
+- **Failed deploy workflow**: fix forward or re-run it (workflow_dispatch); steps are idempotent. If it stopped at "Apply
+  database migrations", see below first.
 - **Alerts**: Sentry emails about unexpected errors, a failed start and a missing backup. The request id of an alert leads
   to the full log line on Render.
 - **Open items**: errors in the browser, uptime check of the public address, custom domain + SPF/DKIM.
 - **Reminders**: the `Reminders` workflow calls `POST /api/v1/internal/reminders/run` every hour (it also wakes the
   free API). Check its runs in GitHub → Actions; a `401` means the two `REMINDERS_TOKEN` values differ, a `404` that
   Render has none. Each record is reminded once.
+
+### A migration failed
+
+The old version keeps running, and nothing of the failed file is left in the database: each file is one transaction
+([ADR 0050](adr/0050-safer-releases.md)). Prisma refuses every further release (`P3009`) until the file is marked as undone.
+
+1. **See why.** Prisma often says only "current transaction is aborted". This runs the file without its last line, so it
+   changes nothing, and shows the real error:
+
+   ```bash
+   grep -v '^COMMIT;$' apps/api/prisma/migrations/<name>/migration.sql | psql -q -v ON_ERROR_STOP=1 -f - "$MIGRATION_DATABASE_URL"
+   ```
+
+   No error at all: the table was busy for more than 5 seconds, and the file itself is fine.
+
+2. **Mark it as undone:**
+
+   ```bash
+   MIGRATION_DATABASE_URL='<production, owner>' pnpm --filter @intime/api exec prisma migrate resolve --rolled-back <name>
+   ```
+
+3. **Try again.** A busy table: run the Deploy workflow again. A real error: correct the file through a PR. This is the only
+   time an existing migration may be edited, because production never applied it. Where it did run (your own database),
+   `db:deploy` carries on, but `db:migrate` will ask to reset that database.
+
+Two exceptions:
+
+- **A file with `CREATE INDEX CONCURRENTLY`** has no transaction. Skip step 1 (it would run for real; Prisma shows the
+  reason itself) and remove the unusable index before trying again: `DROP INDEX CONCURRENTLY IF EXISTS "<index>";`
+- **The first 33 migrations** have no transaction either. They only ever run on an empty database. If one fails there, start
+  again with a new, empty database.

@@ -135,20 +135,20 @@ Notes:
 
 ### Commands
 
-| Command                                                 | What it does                                                 |
-| ------------------------------------------------------- | ------------------------------------------------------------ |
-| `pnpm dev`                                              | Database, migrations, then shared package, web and API       |
-| `pnpm build`                                            | Build all packages                                           |
-| `pnpm test`                                             | Vitest in every package (API database tests need a database) |
-| `pnpm lint`                                             | ESLint across the repo                                       |
-| `pnpm typecheck`                                        | TypeScript check in every package                            |
-| `pnpm format`                                           | Format with Prettier                                         |
-| `pnpm --filter @intime/e2e e2e`                         | Browser and accessibility tests (Playwright)                 |
-| `pnpm --filter @intime/api db:migrate -- --name <what>` | Create a migration after editing `schema.prisma`             |
-| `pnpm --filter @intime/api db:deploy`                   | Apply migrations                                             |
-| `pnpm --filter @intime/api tenant:create …`             | Create a company and invite its first administrator          |
-| `pnpm --filter @intime/api roles:sync`                  | Bring system roles in line with the permission catalog       |
-| `pnpm --filter @intime/contracts docs:permissions`      | Regenerate `docs/permission-matrix.md`                       |
+| Command                                              | What it does                                                         |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm dev`                                           | Database, migrations, then shared package, web and API               |
+| `pnpm build`                                         | Build all packages                                                   |
+| `pnpm test`                                          | Vitest in every package (API database tests need a database)         |
+| `pnpm lint`                                          | ESLint across the repo                                               |
+| `pnpm typecheck`                                     | TypeScript check in every package                                    |
+| `pnpm format`                                        | Format with Prettier                                                 |
+| `pnpm --filter @intime/e2e e2e`                      | Browser and accessibility tests (Playwright)                         |
+| `pnpm --filter @intime/api db:migrate --name <what>` | Write a migration after editing `schema.prisma`, without applying it |
+| `pnpm --filter @intime/api db:deploy`                | Apply migrations                                                     |
+| `pnpm --filter @intime/api tenant:create …`          | Create a company and invite its first administrator                  |
+| `pnpm --filter @intime/api roles:sync`               | Bring system roles in line with the permission catalog               |
+| `pnpm --filter @intime/contracts docs:permissions`   | Regenerate `docs/permission-matrix.md`                               |
 
 A pre-commit hook (Husky + lint-staged) lints and formats staged files, and commitlint checks for [conventional commits](https://www.conventionalcommits.org/).
 
