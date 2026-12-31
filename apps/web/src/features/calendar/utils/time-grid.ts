@@ -1,6 +1,8 @@
 import type { CalendarItem } from './items';
 
 export const DAY_MINUTES = 24 * 60;
+/** How high an hour is drawn. */
+export const HOUR_PX = 60;
 
 export const minutesOf = (time: string): number => {
   const [h = 0, m = 0] = time.split(':').map(Number);
