@@ -48,7 +48,7 @@ Settings → Environments → create `production`. Secrets: `MIGRATION_DATABASE_
 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. Repository variables: `API_ORIGIN`, `WEB_ORIGIN`, `CF_PAGES_PROJECT`,
 and last `DEPLOY_ENABLED=true`. Reminders (optional, `.github/workflows/reminders.yml`, hourly): secret
 `REMINDERS_TOKEN` (same value as on Render) and variable `REMINDERS_URL` (= `API_ORIGIN`); the workflow does nothing while
-`REMINDERS_URL` is empty. Protect `main` (PR + passing CI). Merging `dev` → `main` then deploys.
+`REMINDERS_URL` is empty. Protect `main` (PR + passing CI). Merging `dev` → `main` then deploys (see "A release" below).
 
 ## 5. First workspace (once, after the first deploy)
 
@@ -137,8 +137,7 @@ It decrypts the whole file and says when it was made, by which release and how m
 - **Logs**: Render dashboard (structured JSON, request ids, no personal data).
 - **Rollback**: Render → Deploys → redeploy the previous one. Migrations are backward compatible, so the old code
   still works with the new schema; never edit a migration that has been deployed.
-- **Failed deploy workflow**: fix forward or re-run it (workflow_dispatch); steps are idempotent. If it stopped at "Apply
-  database migrations", see below first.
+- **Failed deploy workflow**: see "A release" below.
 - **Alerts**: Sentry emails about unexpected errors, a failed start and a missing backup. The request id of an alert leads
   to the full log line on Render.
 - **Open items**: errors in the browser, uptime check of the public address, custom domain + SPF/DKIM.
@@ -146,13 +145,29 @@ It decrypts the whole file and says when it was made, by which release and how m
   free API). Check its runs in GitHub → Actions; a `401` means the two `REMINDERS_TOKEN` values differ, a `404` that
   Render has none. Each record is reminded once.
 
+### A release
+
+The Deploy workflow runs after CI on `main`, or by hand (Actions → Deploy → Run workflow). It releases only the newest commit of
+`main` with a green CI. A red run means the new version is **not** completely live; running it again is always safe.
+
+| It stopped at                         | What visitors have now                | What to do                                                                              |
+| ------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------- |
+| "It is the newest commit of main…"    | The old version                       | Release the newer commit instead, or wait for CI                                        |
+| "Apply database migrations"           | The old version                       | See "A migration failed"                                                                |
+| "Wait until the API runs this commit" | The old version, on the new database  | Render → Events and Logs say why it did not start. Fix it through a PR, or run it again |
+| "Deploy web to Cloudflare Pages"      | The old web app on the new API        | Run it again                                                                            |
+| "Wait until the web app runs…"        | Old or new web app on the new API     | Look at Cloudflare → Pages → Deployments, then run it again                             |
+| "The web app reaches the API"         | The new version, but it does not work | Check `API_ORIGIN` in the Pages settings. Otherwise roll back                           |
+
+Which commit runs: `<API_ORIGIN>/health/ready` (`release`) and `<WEB_ORIGIN>/release.txt`.
+
 ### A migration failed
 
 The old version keeps running, and nothing of the failed file is left in the database: each file is one transaction
 ([ADR 0050](adr/0050-safer-releases.md)). Prisma refuses every further release (`P3009`) until the file is marked as undone.
 
-1. **See why.** Prisma often says only "current transaction is aborted". This runs the file without its last line, so it
-   changes nothing, and shows the real error:
+1. **See why.** The log of the workflow names the migration and the error code. The log is public, so it leaves out the full
+   text. This shows it, on your machine only. It runs the file without its last line, so it changes nothing:
 
    ```bash
    grep -v '^COMMIT;$' apps/api/prisma/migrations/<name>/migration.sql | psql -q -v ON_ERROR_STOP=1 -f - "$MIGRATION_DATABASE_URL"
@@ -166,7 +181,8 @@ The old version keeps running, and nothing of the failed file is left in the dat
    MIGRATION_DATABASE_URL='<production, owner>' pnpm --filter @intime/api exec prisma migrate resolve --rolled-back <name>
    ```
 
-3. **Try again.** A busy table: run the Deploy workflow again. A real error: correct the file through a PR. This is the only
+3. **Try again.** A busy table: run the Deploy workflow again. A real error: correct the file through a PR and keep its name.
+   This is the only
    time an existing migration may be edited, because production never applied it. Where it did run (your own database),
    `db:deploy` carries on, but `db:migrate` will ask to reset that database.
 

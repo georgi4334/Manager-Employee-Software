@@ -1,6 +1,6 @@
 # ADR 0050 — Safer releases
 
-Status: **accepted** (2026-12-31), step 1 built · Builds on [ADR 0005](0005-deployment.md), [0012](0012-e2e-and-accessibility.md), [0048](0048-backups-and-error-alerts.md)
+Status: **accepted** (2026-12-31), steps 1 and 2 built · Builds on [ADR 0005](0005-deployment.md), [0012](0012-e2e-and-accessibility.md), [0048](0048-backups-and-error-alerts.md)
 
 ## Context
 
@@ -25,6 +25,7 @@ Today the answer to each is no:
 | 7   | A rollback is one line in the runbook and covers the API only.                                                                                                                                                    | Nobody has tried it, and the web app stays on the new version.                     |
 | 8   | The Deploy workflow can be started by hand from any branch, without a look at CI. `main` has no active protection.                                                                                                | An unfinished branch goes to production.                                           |
 | 9   | The old API drops an event type it does not know for good (`Unknown event type`). Old and new run side by side for at least a minute in every release.                                                            | Notifications of a new type are lost during a release or a rollback.               |
+| 10  | The Deploy workflow starts after every CI run whose branch is **called** `main`. That includes a pull request from a stranger's copy of this public repository.                                                   | Foreign code runs with the production secrets.                                     |
 
 ## Decisions
 
@@ -42,8 +43,14 @@ CI green on main ──► approve (one click) ──► migrations ──► AP
 - `GET /health/live` and `/health/ready` also answer the commit they run (`release`, from `RENDER_GIT_COMMIT`). The pipeline
   waits up to 30 minutes until `/health/ready` names the new one. Render gives a new version 15 minutes to become healthy and
   keeps the old one running if it does not; the pipeline then stops **before** the web app is published.
-- The web build writes its commit to `/release.txt`. The last check compares both and still expects `401` from
+- The pipeline writes the commit into the web build, as `/release.txt`. The last check compares both and still expects `401` from
   `/api/v1/auth/me` through the proxy.
+- **What may be released**: the newest commit of `main` whose CI was green for a push, never a pull request. This is checked
+  after the approval, also for a run started by hand or repeated. An old run that is approved late would otherwise put an
+  old version on top of a newer database.
+- **The log of the pipeline is public.** Prisma's messages can name the database server or quote a row, so `db:release` passes
+  on only harmless lines. For a failed migration it finds the reason by running the file once more and taking it back, and
+  prints the error code with the names of tables and columns, never values.
 - The commit is no secret: the repository is public, and the names of the published files show the version already.
 - Render's own health check stays `/health/live`. `/health/ready` would ask the database every few seconds and keep it from
   sleeping, which uses up its free hours. A missing database is noticed anyway: the role sync before each start needs it.
@@ -95,7 +102,6 @@ An event type the API does not know is put back and tried again later instead of
 - **Rule set for `main`**: changes through a PR only, `verify` and `e2e` must be green, no force push, no deletion. A rule set
   exists but is switched off. It cannot simply be switched on: it also forbids every update of `main` and asks for a linear
   history, which would block our merges.
-- A Deploy run started by hand first checks that CI was green for that commit.
 
 ### 5. Rehearse it once
 
@@ -109,7 +115,7 @@ Each step is one PR and useful on its own.
 | Step      | What                                                                                                                                                                                | Who                                  | Done when                                                                                 |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
 | 1 (built) | Migration test, transaction and lock limit, runbook "a migration failed"                                                                                                            | Claude                               | The test refuses each forbidden statement and accepts the allowed ones                    |
-| 2         | `release` in the health answers, `/release.txt`, new order in `deploy.yml`, commit in the hook, CI check for runs started by hand, the real reason of a failed migration in the log | Claude                               | The pipeline fails when the old version keeps answering (tested with a small fake server) |
+| 2 (built) | `release` in the health answers, `/release.txt`, new order in `deploy.yml`, commit in the hook, CI check for runs started by hand, the real reason of a failed migration in the log | Claude                               | The pipeline fails when the old version keeps answering (tested with a small fake server) |
 | 3         | Previous release against the new database, in CI                                                                                                                                    | Claude                               | A trial migration that drops a used column turns the PR red; an added column stays green  |
 | 4         | Workflow "Roll back", unknown event types are tried again, runbook                                                                                                                  | Claude                               | Unit and database tests for the events; the workflow itself is proven in step 6           |
 | 5         | Environment `production` and rule set for `main`                                                                                                                                    | You (settings of your account)       | A direct push to `main` is refused, a merged PR waits for your click                      |

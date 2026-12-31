@@ -36,7 +36,15 @@ export default tseslint.config(
   {
     // Plain Node scripts (no TypeScript): they run in Node, so its globals exist.
     files: ['**/scripts/**/*.mjs'],
-    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
+    languageOptions: {
+      globals: {
+        AbortSignal: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        process: 'readonly',
+        URL: 'readonly',
+      },
+    },
   },
   {
     // NestJS injects by constructor parameter type, so those imports must stay value imports.
