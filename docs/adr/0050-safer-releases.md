@@ -1,6 +1,6 @@
 # ADR 0050 — Safer releases
 
-Status: **accepted** (2026-12-31), steps 1 and 2 built · Builds on [ADR 0005](0005-deployment.md), [0012](0012-e2e-and-accessibility.md), [0048](0048-backups-and-error-alerts.md)
+Status: **accepted** (2026-12-31), steps 1 to 3 built · Builds on [ADR 0005](0005-deployment.md), [0012](0012-e2e-and-accessibility.md), [0048](0048-backups-and-error-alerts.md)
 
 ## Context
 
@@ -67,15 +67,22 @@ Two checks replace the good intention:
     without a default, unless its first line says `-- contract: not used since <commit>`.
 - **The previous release runs against the new database.** For a PR into `main` with a new migration, CI applies the new
   migrations and then runs the API database tests of the code that is on `main` now. This is the proof; the test above only
-  gives the early hint. Tried so far: the older version accepts a database with newer migrations. Not tried: the whole test
-  run. Tests that look at the database structure itself may have to be left out.
+  gives the early hint. Only the schema guard is left out: it compares the database with a list of tables that the older
+  version cannot know.
+  - It does not show how the older version copes with **rows** that only the new one writes, such as a new type of event.
+  - It compares with `main`, so `main` should be what runs: approve a release before merging the next PR. Otherwise the next
+    one brings both sets of migrations at once, and nobody tested the version that runs against the second set.
 
-What building the first check taught:
+What building the checks taught:
 
 - The transaction has a price: when a statement fails, Prisma reports only "current transaction is aborted". The runbook has a
   command that shows the real reason and changes nothing.
 - `db:migrate` now only **writes** the file, and `db:deploy` applies it. Before, it did both at once, and adding the
   transaction afterwards made Prisma ask to delete the whole local database.
+- Prisma reads and writes **every** field of the schema, also one our code no longer uses, so dropping its column still breaks
+  the older version. To remove a column: in the first release mark the field `@ignore` in `schema.prisma` (it must be optional
+  or have a default). That changes nothing in the database and takes the field out of the client. In the next release delete
+  the line; `db:migrate` then writes the `DROP COLUMN`, which needs the `-- contract: …` line.
 
 The same rule for requests: for one release the API still accepts what the previous web version sends. A new field is optional
 first, and a removed one is still allowed, because somebody has an old tab open.
@@ -99,7 +106,7 @@ An event type the API does not know is put back and tried again later instead of
 ### 4. Who may release
 
 - **Environment `production`** on GitHub: only the branch `main`, one approval (yours). The secrets are readable there only.
-- **Rule set for `main`**: changes through a PR only, `verify` and `e2e` must be green, no force push, no deletion. A rule set
+- **Rule set for `main`**: changes through a PR only, `verify`, `previous-release` and `e2e` must be green, no force push, no deletion. A rule set
   exists but is switched off. It cannot simply be switched on: it also forbids every update of `main` and asks for a linear
   history, which would block our merges.
 
@@ -116,12 +123,12 @@ Each step is one PR and useful on its own.
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
 | 1 (built) | Migration test, transaction and lock limit, runbook "a migration failed"                                                                                                            | Claude                               | The test refuses each forbidden statement and accepts the allowed ones                    |
 | 2 (built) | `release` in the health answers, `/release.txt`, new order in `deploy.yml`, commit in the hook, CI check for runs started by hand, the real reason of a failed migration in the log | Claude                               | The pipeline fails when the old version keeps answering (tested with a small fake server) |
-| 3         | Previous release against the new database, in CI                                                                                                                                    | Claude                               | A trial migration that drops a used column turns the PR red; an added column stays green  |
+| 3 (built) | Previous release against the new database, in CI                                                                                                                                    | Claude                               | A trial migration that drops a used column turns the PR red; an added column stays green  |
 | 4         | Workflow "Roll back", unknown event types are tried again, runbook                                                                                                                  | Claude                               | Unit and database tests for the events; the workflow itself is proven in step 6           |
 | 5         | Environment `production` and rule set for `main`                                                                                                                                    | You (settings of your account)       | A direct push to `main` is refused, a merged PR waits for your click                      |
 | 6         | Accounts from the runbook, first release, rehearsal                                                                                                                                 | You, with Claude reading the results | All four failures were caused on purpose and handled with the runbook                     |
 
-Steps 1 to 5 need no hosting account and cost nothing. The new CI job only runs for PRs that contain a migration.
+Steps 1 to 5 need no hosting account and cost nothing. The new CI job only does something for PRs that contain a migration.
 
 ## Decided by the owner (2026-12-31)
 

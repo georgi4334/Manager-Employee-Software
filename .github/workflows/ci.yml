@@ -1,6 +1,7 @@
 name: CI
 
-# A push to dev runs verify only; a PR into main and the push to main also run e2e.
+# A push to dev runs verify only; a PR into main and the push to main also run e2e, and a PR with a new migration
+# previous-release.
 on:
   push:
     branches: [dev, main]
@@ -43,6 +44,67 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # The version on main keeps running while a release changes the database, and comes back after a rollback. So a PR with
+  # a new migration also runs the database tests of main on the new database (docs/adr/0050-safer-releases.md).
+  previous-release:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: intime
+          POSTGRES_PASSWORD: intime
+          POSTGRES_DB: intime_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U intime -d intime_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://intime:intime@localhost:5432/intime_test
+      PREVIOUS: ${{ github.workspace }}/../previous
+    steps:
+      # A PR is checked out as its merge into main, so the first parent is main as it is now.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Look for new migrations
+        id: migrations
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- apps/api/prisma/migrations; then
+            echo "No new migration: nothing to check."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pnpm/action-setup@v6
+        if: steps.migrations.outputs.changed
+      - uses: actions/setup-node@v7
+        if: steps.migrations.outputs.changed
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Apply the migrations of this PR
+        if: steps.migrations.outputs.changed
+        run: |
+          pnpm install --frozen-lockfile
+          MIGRATION_DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @intime/api db:deploy
+      - name: Get the version on main
+        if: steps.migrations.outputs.changed
+        run: |
+          git worktree add --detach "$PREVIOUS" HEAD^1
+          cd "$PREVIOUS"
+          pnpm install --frozen-lockfile
+          pnpm exec turbo run build --filter=@intime/api
+      # Without the schema guard: it compares the database with a list of tables that only the new version can know.
+      - name: Its database tests pass on the new database
+        if: steps.migrations.outputs.changed
+        run: |
+          cd "$PREVIOUS/apps/api"
+          pnpm exec vitest run --project db --testNamePattern '^(?!.*schema guard)'
 
   # Real browser against the real API and database (docs/adr/0012-e2e-and-accessibility.md).
   # Only for what goes to main (a PR into main, or the push to main that Deploy waits for): a push to
