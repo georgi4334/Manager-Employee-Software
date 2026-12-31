@@ -135,8 +135,7 @@ It decrypts the whole file and says when it was made, by which release and how m
 
 - **Slow first request** is normal (API and database wake up); the app shows a banner.
 - **Logs**: Render dashboard (structured JSON, request ids, no personal data).
-- **Rollback**: Render → Deploys → redeploy the previous one. Migrations are backward compatible, so the old code
-  still works with the new schema; never edit a migration that has been deployed.
+- **Rollback**: see "Roll back" below. Never edit a migration that has been deployed.
 - **Failed deploy workflow**: see "A release" below.
 - **Alerts**: Sentry emails about unexpected errors, a failed start and a missing backup. The request id of an alert leads
   to the full log line on Render.
@@ -150,16 +149,33 @@ It decrypts the whole file and says when it was made, by which release and how m
 The Deploy workflow runs after CI on `main`, or by hand (Actions → Deploy → Run workflow). It releases only the newest commit of
 `main` with a green CI. A red run means the new version is **not** completely live; running it again is always safe.
 
-| It stopped at                         | What visitors have now                | What to do                                                                              |
-| ------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------- |
-| "It is the newest commit of main…"    | The old version                       | Release the newer commit instead, or wait for CI                                        |
-| "Apply database migrations"           | The old version                       | See "A migration failed"                                                                |
-| "Wait until the API runs this commit" | The old version, on the new database  | Render → Events and Logs say why it did not start. Fix it through a PR, or run it again |
-| "Deploy web to Cloudflare Pages"      | The old web app on the new API        | Run it again                                                                            |
-| "Wait until the web app runs…"        | Old or new web app on the new API     | Look at Cloudflare → Pages → Deployments, then run it again                             |
-| "The web app reaches the API"         | The new version, but it does not work | Check `API_ORIGIN` in the Pages settings. Otherwise roll back                           |
+| It stopped at                      | What visitors have now                | What to do                                                                              |
+| ---------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------- |
+| "It is the newest commit of main…" | The old version                       | Release the newer commit instead, or wait for CI                                        |
+| "Apply database migrations"        | The old version                       | See "A migration failed"                                                                |
+| "Release the API"                  | The old version, on the new database  | Render → Events and Logs say why it did not start. Fix it through a PR, or run it again |
+| "Release the web app"              | Old or new web app on the new API     | Look at Cloudflare → Pages → Deployments, then run it again                             |
+| "The web app reaches the API"      | The new version, but it does not work | Check `API_ORIGIN` in the Pages settings. Otherwise roll back                           |
 
 Which commit runs: `<API_ORIGIN>/health/ready` (`release`) and `<WEB_ORIGIN>/release.txt`.
+
+### Roll back
+
+For a new version that misbehaves, when a fix would take longer. Not for wrong data: the older version sees the same data
+([ADR 0050](adr/0050-safer-releases.md), section 3).
+
+1. Cancel a Deploy run that still waits for approval. The rollback would wait for it.
+2. Actions → **Roll back** → Run workflow, on `main`. The job "plan" says what runs now and what comes back.
+3. **Read both names**, then approve. If the release that would come back was itself rolled back earlier, decline and go
+   forward with a fix.
+4. Put the fix or a revert on `main` before the next release. Running Deploy again would bring back the same bad version.
+
+It goes back one release only, and refuses if that has already happened or if the newest release never went live. The database
+stays as it is. Notifications of a type that only the newer version knows wait for it, up to 7 days. The system roles get the
+permissions of the older version and get the new ones back with the next release.
+
+**In a hurry, or if GitHub is down**: Cloudflare → Pages → Deployments → "Rollback to this deployment" on the older one, then
+Render → Deploys → roll back to the previous one (possible for 7 days). Always the web app first.
 
 ### A migration failed
 

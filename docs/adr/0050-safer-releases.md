@@ -1,6 +1,6 @@
 # ADR 0050 — Safer releases
 
-Status: **accepted** (2026-12-31), steps 1 to 3 built · Builds on [ADR 0005](0005-deployment.md), [0012](0012-e2e-and-accessibility.md), [0048](0048-backups-and-error-alerts.md)
+Status: **accepted** (2026-12-31), steps 1 to 4 built · Builds on [ADR 0005](0005-deployment.md), [0012](0012-e2e-and-accessibility.md), [0048](0048-backups-and-error-alerts.md)
 
 ## Context
 
@@ -87,13 +87,18 @@ What building the checks taught:
 The same rule for requests: for one release the API still accepts what the previous web version sends. A new field is optional
 first, and a removed one is still allowed, because somebody has an old tab open.
 
-An event type the API does not know is put back and tried again later instead of being dropped at once.
+An event or email the API does not understand, because its type or its content is newer, goes back into the queue for a minute
+and is given up after 7 days ([ADR 0004](0004-notifications.md)). Permissions of a newer version were ignored already.
 
 ### 3. The way back
 
-- **Workflow "Roll back"**: started by hand, takes the last successful release before the current one (from GitHub's
-  deployment list), publishes its web app first and then its API, and runs the same checks. It never touches the database.
-- **One release back, not further.** Older versions were not tested against today's database.
+- **Workflow "Roll back"**: started by hand. A first job looks up the release before the running one and shows both, then one
+  click approves. It publishes the older web app first and then the older API, and never touches the database.
+- It uses the same building blocks as a release (`.github/actions`), so the way back is tried out with every release.
+- What was released is read from the runs of Deploy, not from GitHub's deployment list, which would also count rollbacks. A
+  run counts once it reached the database. What runs now is what the API says.
+- **One release back, not further.** Older versions were not tested against today's database. The workflow therefore refuses
+  after a rollback, and when the newest release changed the database but never went live.
 - **In a hurry**: Cloudflare Pages → Deployments → "Rollback to this deployment", then the same on Render. Both reuse what is
   already built. Render's free plan keeps a build for 7 days.
 - The order is the reverse of a release, so no web app ever runs against an API that is older than itself.
@@ -124,7 +129,7 @@ Each step is one PR and useful on its own.
 | 1 (built) | Migration test, transaction and lock limit, runbook "a migration failed"                                                                                                            | Claude                               | The test refuses each forbidden statement and accepts the allowed ones                    |
 | 2 (built) | `release` in the health answers, `/release.txt`, new order in `deploy.yml`, commit in the hook, CI check for runs started by hand, the real reason of a failed migration in the log | Claude                               | The pipeline fails when the old version keeps answering (tested with a small fake server) |
 | 3 (built) | Previous release against the new database, in CI                                                                                                                                    | Claude                               | A trial migration that drops a used column turns the PR red; an added column stays green  |
-| 4         | Workflow "Roll back", unknown event types are tried again, runbook                                                                                                                  | Claude                               | Unit and database tests for the events; the workflow itself is proven in step 6           |
+| 4 (built) | Workflow "Roll back", unknown event types are tried again, runbook                                                                                                                  | Claude                               | Unit and database tests for the events; the workflow itself is proven in step 6           |
 | 5         | Environment `production` and rule set for `main`                                                                                                                                    | You (settings of your account)       | A direct push to `main` is refused, a merged PR waits for your click                      |
 | 6         | Accounts from the runbook, first release, rehearsal                                                                                                                                 | You, with Claude reading the results | All four failures were caused on purpose and handled with the runbook                     |
 

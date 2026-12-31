@@ -32,8 +32,6 @@ jobs:
     environment: production
     env:
       RELEASE: ${{ github.event.workflow_run.head_sha || github.sha }}
-      API_ORIGIN: ${{ vars.API_ORIGIN }}
-      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
     steps:
       # Also for a run started by hand, repeated, or approved days later.
       - name: It is the newest commit of main, and its CI is green
@@ -61,8 +59,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Write the commit into the web app
-        run: echo "$RELEASE" > apps/web/dist/release.txt
 
       # 1. Database first. Migrations must stay compatible with the version still running (expand, then contract).
       - name: Apply database migrations
@@ -70,30 +66,25 @@ jobs:
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
 
-      # 2. API: Render builds and starts exactly this commit (roles are synced on start). The hook only starts that, so
-      # wait until the new version answers. If it never does, the old one keeps running and the web app stays as it is.
-      - name: Start the API deploy
-        run: curl --fail --silent --show-error --max-time 60 -X POST "$RENDER_DEPLOY_HOOK_URL&ref=$RELEASE" > /dev/null
-        env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-      - name: Wait until the API runs this commit
-        run: node scripts/release/wait-for-release.mjs "$API_ORIGIN/health/ready" "$RELEASE" 30
-
-      # 3. Web: static files plus the /api proxy function. API_ORIGIN is a Pages runtime variable.
-      - name: Deploy web to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v4
+      # 2. API. If the new version never answers, the release stops here and the web app stays as it is.
+      - name: Release the API
+        uses: ./.github/actions/release-api
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # The action installs the newest Wrangler otherwise, also a new major version.
-          wranglerVersion: '4'
-          workingDirectory: apps/web
-          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main --commit-dirty=true
+          commit: ${{ env.RELEASE }}
+          hook-url: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          origin: ${{ vars.API_ORIGIN }}
 
-      # 4. What visitors get: the web app of this commit, which reaches the API through its own address.
-      - name: Wait until the web app runs this commit
-        run: node scripts/release/wait-for-release.mjs "$WEB_ORIGIN/release.txt" "$RELEASE" 5
+      # 3. Web: static files plus the /api proxy function, checked the way visitors get them.
+      - name: Release the web app
+        uses: ./.github/actions/release-web
+        with:
+          commit: ${{ env.RELEASE }}
+          directory: apps/web
+          origin: ${{ vars.WEB_ORIGIN }}
+          project: ${{ vars.CF_PAGES_PROJECT }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: The web app reaches the API
-        run: |
-          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 5 --retry-delay 10 --max-time 60 "$WEB_ORIGIN/api/v1/auth/me")
-          test "$status" = "401" || { echo "::error::expected 401 from /api/v1/auth/me through the proxy, got $status"; exit 1; }
+        uses: ./.github/actions/check-web
+        with:
+          origin: ${{ vars.WEB_ORIGIN }}
