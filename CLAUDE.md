@@ -48,6 +48,7 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 - All tenant data access goes through `TenantDb.tx(tx => ...)`; never query tenant tables with `PrismaService` directly. Use `SystemPrismaService` only for provisioning/login/jobs (ESLint enforces where it may be imported).
 - Every new table: `tenant_id uuid NOT NULL DEFAULT public.app_current_tenant()` (Prisma: `@default(dbgenerated("app_current_tenant()"))`) and, in the same migration, `SELECT public.enable_tenant_rls('<table>');`. The schema guard test fails otherwise. Tables without `tenant_id` need an explicit allowlist entry in `test/tenancy.int.test.ts` and a reason.
 - Connections: `DATABASE_URL` = `intime_app`, `SYSTEM_DATABASE_URL` = `intime_system`, `MIGRATION_DATABASE_URL` = table owner (migrations only). The API refuses to start if `DATABASE_URL` is a superuser/owner/BYPASSRLS role.
+- Every Prisma client uses the adapter `SequentialPg` (`infrastructure/prisma/sequential-pg.ts`), never `PrismaPg` directly: it sends the queries of a transaction one at a time, which `pg` 9 requires.
 - Every tenant-scoped feature needs an isolation test: another tenant cannot read, update, delete or insert its rows.
 
 ## Authentication (docs/adr/0002-authentication.md) — security critical

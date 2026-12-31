@@ -28,7 +28,8 @@ Isolation is enforced **inside PostgreSQL** with Row Level Security, and the app
 1. Every request runs inside an `AsyncLocalStorage` context (`TenantContext`). Authentication (step 6) sets the tenant id from the verified token; it cannot be changed afterwards within that request.
 2. Data access goes through `TenantDb.tx(fn)`: it opens a transaction and runs `set_config('app.tenant_id', <id>, true)` first. `true` = transaction-local, so the value disappears at commit/rollback and can never leak to the next request on a pooled connection (safe with PgBouncer/Neon pooler in transaction mode).
 3. Nested `tx()` calls reuse the same transaction.
-4. No tenant in context → `TenantDb` throws before touching the database.
+4. A transaction has one connection, so its queries go out one at a time. Prisma would send several at once when it loads more than one relation of a record (`include`), which `pg` 9 will no longer allow; `SequentialPg` (`infrastructure/prisma/sequential-pg.ts`), the adapter of both clients, makes each wait for the one before.
+5. No tenant in context → `TenantDb` throws before touching the database.
 
 ### Policies
 
