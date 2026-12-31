@@ -20,13 +20,24 @@ export interface RenderAppOptions {
   entries?: (string | { pathname: string; state?: unknown })[];
 }
 
-/** Waits until no request is running, also none that the page of the last answer starts a moment later. */
+/**
+ * Waits until no request is running, also none that the page starts because of the last answer. The page hears of an
+ * answer a task later, and until then nothing is running. So one look is never enough: this ends only after a whole
+ * round in which no request started, changed or ended.
+ */
 export async function settled(client: QueryClient) {
-  do {
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    // The page hears of an answer, and starts its own requests, a task later: let that happen before believing the 0.
-    await act(() => new Promise<void>((done) => void setImmediate(done)));
-  } while (client.isFetching() > 0);
+  let changes = 0;
+  const stopCounting = client.getQueryCache().subscribe(() => void changes++);
+  try {
+    let before: number;
+    do {
+      before = changes;
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      await act(() => new Promise<void>((done) => void setImmediate(done)));
+    } while (changes !== before || client.isFetching() > 0);
+  } finally {
+    stopCounting();
+  }
 }
 
 /** Renders the whole app at a path and waits until the page has loaded what it needs. */
