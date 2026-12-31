@@ -60,7 +60,7 @@ describe('module-boundaries rule', () => {
       },
       {
         name: 'files outside src are not checked',
-        filename: path.join(API, 'test/leave.int.test.ts'),
+        filename: path.join(API, 'test/leave-requests.int.test.ts'),
         code: "import { countDays } from '../src/modules/leave/leave-days.js';",
         options,
       },

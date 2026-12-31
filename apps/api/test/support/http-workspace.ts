@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { SystemRole } from '@intime/contracts';
+import { apiErrorBodySchema, employeeSchema, type SystemRole } from '@intime/contracts';
 import request from 'supertest';
 import { expect } from 'vitest';
 import { MAILER } from '../../src/infrastructure/mail/mailer.js';
@@ -7,6 +7,10 @@ import type { MemoryMailer } from '../../src/infrastructure/mail/memory.mailer.j
 import { TenantProvisioningService } from '../../src/modules/tenants/tenant-provisioning.service.js';
 
 export const PASSWORD = 'correct horse battery staple';
+/** An id that no record has. */
+export const UNKNOWN = '0192f5a0-0000-7000-8000-00000000000a';
+
+export const errorBody = (res: { body: unknown }) => apiErrorBodySchema.parse(res.body).error;
 
 export type Agent = ReturnType<typeof request.agent>;
 
@@ -15,6 +19,9 @@ export interface Member {
   id: string;
   email: string;
 }
+
+/** Somebody signed in who also has an employee record. */
+export type Person = Member & { employeeId: string };
 
 export interface Workspace {
   tenantId: string;
@@ -78,5 +85,27 @@ export function httpWorkspaceHelpers(getApp: () => NestExpressApplication) {
     return accept(email);
   }
 
-  return { agent, tokenFor, accept, workspace, member, mailer };
+  /** The admin creates an employee record with an account; the person accepts the invitation and gets the role. */
+  async function onboard(
+    ws: Workspace,
+    name: string,
+    role: SystemRole = 'employee',
+    extra: object = {},
+  ): Promise<Person> {
+    const email = `${name}@${ws.admin.email.split('@')[1]}`;
+    const res = await ws.admin.agent
+      .post('/api/v1/employees')
+      .send({ firstName: name, lastName: 'Test', employmentType: 'full_time', email, ...extra });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const who = await accept(email);
+    if (role !== 'employee') {
+      const set = await ws.admin.agent
+        .put(`/api/v1/users/${who.id}/roles`)
+        .send({ roleIds: [ws.roleIds[role]] });
+      expect(set.status).toBe(200);
+    }
+    return { ...who, employeeId: employeeSchema.parse(res.body).id };
+  }
+
+  return { agent, tokenFor, accept, workspace, member, onboard, mailer };
 }
