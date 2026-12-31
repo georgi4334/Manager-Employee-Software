@@ -6,7 +6,12 @@ import { MAILER, type Mailer } from '../../../infrastructure/mail/mailer.js';
 import { resolveEmailLocale } from '../../../infrastructure/mail/templates.js';
 import { SystemPrismaService } from '../../../infrastructure/prisma/system-prisma.service.js';
 import { renderNotificationEmail } from '../email-templates.js';
-import { MAX_ATTEMPTS, backoffMs } from './notification-processor.service.js';
+import {
+  MAX_ATTEMPTS,
+  OTHER_VERSION_WAIT_MS,
+  backoffMs,
+  mayWaitForOtherVersion,
+} from './notification-processor.service.js';
 
 const LEASE_MS = 5 * 60 * 1000;
 
@@ -16,9 +21,10 @@ interface ClaimedEmail {
   recipientUserId: string;
   type: string;
   attempts: number;
+  createdAt: Date;
 }
 
-export type EmailOutcome = 'sent' | 'retry' | 'failed' | 'skipped';
+export type EmailOutcome = 'sent' | 'retry' | 'wait' | 'failed' | 'skipped';
 
 /**
  * Sends the emails of notifications whose recipient wants them. Email goes out AFTER the database work is
@@ -46,7 +52,8 @@ export class EmailDispatcher {
           ORDER BY created_at, id
           LIMIT ${limit}
           FOR UPDATE SKIP LOCKED)
-      RETURNING id, tenant_id AS "tenantId", recipient_user_id AS "recipientUserId", type, email_attempts AS attempts`;
+      RETURNING id, tenant_id AS "tenantId", recipient_user_id AS "recipientUserId", type,
+        email_attempts AS attempts, created_at AS "createdAt"`;
   }
 
   async send(item: ClaimedEmail, now: Date): Promise<EmailOutcome> {
@@ -61,13 +68,25 @@ export class EmailDispatcher {
         },
       });
       // Only active people get email: invited accounts have not set up yet, disabled ones have left.
-      if (!recipient || recipient.status !== 'active' || !isNotificationType(item.type)) {
+      const { type } = item;
+      const known = isNotificationType(type);
+      const reachable = recipient?.status === 'active';
+      if (reachable && !known && mayWaitForOtherVersion(item.createdAt, now)) {
+        // A newer version wrote it and has the text for it: the same rule as for events.
+        await this.finish(item.id, {
+          emailStatus: 'pending',
+          emailAttempts: { decrement: 1 },
+          emailNextAt: new Date(now.getTime() + OTHER_VERSION_WAIT_MS),
+        });
+        return 'wait';
+      }
+      if (!reachable || !known) {
         await this.finish(item.id, { emailStatus: 'skipped', emailNextAt: null });
         return 'skipped';
       }
 
       const email = renderNotificationEmail(
-        item.type,
+        type,
         resolveEmailLocale(recipient.locale, recipient.tenant.defaultLocale),
         {
           workspace: recipient.tenant.name,
@@ -92,7 +111,12 @@ export class EmailDispatcher {
 
   private finish(
     id: string,
-    data: { emailStatus: string; emailNextAt: Date | null; emailSentAt?: Date },
+    data: {
+      emailStatus: string;
+      emailNextAt: Date | null;
+      emailSentAt?: Date;
+      emailAttempts?: { decrement: number };
+    },
   ) {
     return this.system.notification.update({ where: { id }, data });
   }

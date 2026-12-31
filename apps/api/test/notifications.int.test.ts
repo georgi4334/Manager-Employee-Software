@@ -10,6 +10,8 @@ import { EmailDispatcher } from '../src/modules/notifications/delivery/email-dis
 import {
   MAX_ATTEMPTS,
   NotificationProcessor,
+  OTHER_VERSION_LIMIT_MS,
+  OTHER_VERSION_WAIT_MS,
 } from '../src/modules/notifications/delivery/notification-processor.service.js';
 import {
   NotificationRetention,
@@ -263,24 +265,65 @@ describe.skipIf(!urls)('notifications pipeline (real database)', () => {
   });
 
   describe('broken events', () => {
-    const rawEvent = (data: { type: string; params: object }) =>
+    const rawEvent = (data: { type: string; params: object; createdAt?: Date }) =>
       system.outboxEvent.create({ data: { tenantId: tenantA, ...data } });
 
-    it('invalid parameters are a permanent failure: dead at once, no notification, a short reason', async () => {
-      await rawEvent({ type: 'user.roles_changed', params: { userId: 'not-a-uuid' } });
-      await worker.runOnce();
-      const [event] = await events();
-      expect(event).toMatchObject({
-        status: 'dead',
-        attempts: 1,
-        lastError: 'Invalid event parameters',
-      });
+    // Publishing checks both, so such an event comes from another version (docs/adr/0050-safer-releases.md).
+    it.each([
+      [
+        'an unknown type',
+        { type: 'made.up_event', params: {} },
+        'Unknown event type made.up_event',
+      ],
+      [
+        'invalid parameters',
+        { type: 'user.roles_changed', params: { userId: 'not-a-uuid' } },
+        'Invalid event parameters',
+      ],
+    ])('an event with %s waits for the version that knows it', async (_, data, lastError) => {
+      await rawEvent(data);
+      let now = Date.now();
+      // Far more often than an event may fail: waiting costs no attempt.
+      for (let round = 0; round <= MAX_ATTEMPTS + 1; round++) {
+        expect(await worker.runOnce(new Date(now))).toMatchObject({ events: 1 });
+        const [event] = await events();
+        expect(event).toMatchObject({
+          status: 'pending',
+          attempts: 0,
+          lockedUntil: null,
+          lastError,
+        });
+        expect(event?.availableAt.getTime()).toBe(now + OTHER_VERSION_WAIT_MS);
+        // Not again before that.
+        expect(await worker.runOnce(new Date(now + 1_000))).toMatchObject({ events: 0 });
+        now += OTHER_VERSION_WAIT_MS;
+      }
       expect(await notifications()).toHaveLength(0);
     });
 
-    it('an unknown event type is dead at once', async () => {
-      await rawEvent({ type: 'made.up_event', params: {} });
-      await worker.runOnce();
+    it('it is delivered by the version that knows it, with all its attempts', async () => {
+      const maria = await user(tenantA, 'maria@acme.eu');
+      const { id } = await rawEvent({ type: 'made.up_event', params: {} });
+      const now = Date.now();
+      await worker.runOnce(new Date(now));
+      // What the other version sees in the same row.
+      const params = { userId: maria.id, roleNames: ['HR'] };
+      await system.outboxEvent.update({
+        where: { id },
+        data: { type: 'user.roles_changed', params },
+      });
+      await worker.runOnce(new Date(now + OTHER_VERSION_WAIT_MS));
+      expect((await events())[0]).toMatchObject({ status: 'done', attempts: 1, lastError: null });
+      expect(await notifications()).toHaveLength(1);
+    });
+
+    it('it is given up after a week and kept for inspection', async () => {
+      const created = new Date();
+      await rawEvent({ type: 'made.up_event', params: {}, createdAt: created });
+      const end = created.getTime() + OTHER_VERSION_LIMIT_MS;
+      await worker.runOnce(new Date(end - 1));
+      expect((await events())[0]).toMatchObject({ status: 'pending' });
+      await worker.runOnce(new Date(end + OTHER_VERSION_WAIT_MS));
       expect((await events())[0]).toMatchObject({
         status: 'dead',
         lastError: 'Unknown event type made.up_event',
@@ -292,7 +335,7 @@ describe.skipIf(!urls)('notifications pipeline (real database)', () => {
       await rawEvent({ type: 'made.up_event', params: {} });
       await publish(tenantA, maria.id);
       await worker.runOnce();
-      expect((await events()).map((e) => e.status).sort()).toEqual(['dead', 'done']);
+      expect((await events()).map((e) => e.status).sort()).toEqual(['done', 'pending']);
       expect(await notifications()).toHaveLength(1);
     });
   });
@@ -449,6 +492,44 @@ describe.skipIf(!urls)('notifications pipeline (real database)', () => {
         emailAttempts: MAX_ATTEMPTS,
         inApp: true,
         emailNextAt: null,
+      });
+    });
+
+    describe('of a type only a newer version knows', () => {
+      const newer = async (status = 'active') => {
+        const person = await user(tenantA, 'maria@acme.eu', { status });
+        return system.notification.create({
+          data: {
+            tenantId: tenantA,
+            recipientUserId: person.id,
+            type: 'made.up',
+            link: '/notifications',
+            emailStatus: 'pending',
+            emailNextAt: new Date(0),
+          },
+        });
+      };
+
+      it('waits for that version without using up attempts', async () => {
+        const { createdAt } = await newer();
+        const now = createdAt.getTime();
+        await worker.runOnce(new Date(now));
+        const [waiting] = await notifications();
+        expect(waiting).toMatchObject({ emailStatus: 'pending', emailAttempts: 0 });
+        expect(waiting?.emailNextAt?.getTime()).toBe(now + OTHER_VERSION_WAIT_MS);
+        expect(mailer.sent).toHaveLength(0);
+      });
+
+      it('is skipped after a week', async () => {
+        const { createdAt } = await newer();
+        await worker.runOnce(new Date(createdAt.getTime() + OTHER_VERSION_LIMIT_MS));
+        expect((await notifications())[0]).toMatchObject({ emailStatus: 'skipped' });
+      });
+
+      it('is skipped at once for somebody who gets no email anyway', async () => {
+        const { createdAt } = await newer('disabled');
+        await worker.runOnce(createdAt);
+        expect((await notifications())[0]).toMatchObject({ emailStatus: 'skipped' });
       });
     });
 
