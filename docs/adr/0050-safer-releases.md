@@ -111,9 +111,13 @@ and is given up after 7 days ([ADR 0004](0004-notifications.md)). Permissions of
 ### 4. Who may release
 
 - **Environment `production`** on GitHub: only the branch `main`, one approval (yours). The secrets are readable there only.
-- **Rule set for `main`**: changes through a PR only, `verify`, `previous-release` and `e2e` must be green, no force push, no deletion. A rule set
-  exists but is switched off. It cannot simply be switched on: it also forbids every update of `main` and asks for a linear
-  history, which would block our merges.
+- **Rule set for `main`** ("main: pull request and green checks"): changes through a PR only, `verify`, `previous-release`
+  and `e2e` must be green, no force push, no deletion. It applies to the owner too. No approval of the PR is asked for,
+  because nobody can approve their own. The older rule set "Do's/Don't" stays switched off: it also forbids every update of
+  `main` and asks for a linear history, which would block our merges.
+- **A push to `dev` must not start CI.** GitHub looks only at the newest run of a workflow for a commit, and a job skipped
+  there counts as passed. A push to `dev` used to skip `e2e` in the same workflow and could so have made a PR look ready
+  before its browser tests. It now has its own workflow, `dev.yml`, with the same checks as `verify`.
 
 ### 5. Rehearse it once
 
@@ -130,7 +134,7 @@ Each step is one PR and useful on its own.
 | 2 (built) | `release` in the health answers, `/release.txt`, new order in `deploy.yml`, commit in the hook, CI check for runs started by hand, the real reason of a failed migration in the log | Claude                               | The pipeline fails when the old version keeps answering (tested with a small fake server) |
 | 3 (built) | Previous release against the new database, in CI                                                                                                                                    | Claude                               | A trial migration that drops a used column turns the PR red; an added column stays green  |
 | 4 (built) | Workflow "Roll back", unknown event types are tried again, runbook                                                                                                                  | Claude                               | Unit and database tests for the events; the workflow itself is proven in step 6           |
-| 5         | Environment `production` and rule set for `main`                                                                                                                                    | You (settings of your account)       | A direct push to `main` is refused, a merged PR waits for your click                      |
+| 5 (done)  | Environment `production` and rule set for `main`                                                                                                                                    | Claude, with the owner's ok          | A direct push to `main` is refused, a merged PR waits for your click                      |
 | 6         | Accounts from the runbook, first release, rehearsal                                                                                                                                 | You, with Claude reading the results | All four failures were caused on purpose and handled with the runbook                     |
 
 Steps 1 to 5 need no hosting account and cost nothing. The new CI job only does something for PRs that contain a migration.

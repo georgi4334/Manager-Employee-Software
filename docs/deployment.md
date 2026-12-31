@@ -44,11 +44,13 @@ OAuth client, redirect URL `<WEB_ORIGIN>/api/v1/auth/google/callback`, set `GOOG
 
 ## 4. GitHub
 
-Settings → Environments → create `production`. Secrets: `MIGRATION_DATABASE_URL`, `RENDER_DEPLOY_HOOK_URL`,
+The environment `production` (only from `main`, one approval) and the rules for `main` (PR and green CI) are set up
+(Settings → Environments, Settings → Rules). Put the secrets into the environment, not into the repository, so only an
+approved release can read them: `MIGRATION_DATABASE_URL`, `RENDER_DEPLOY_HOOK_URL`,
 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. Repository variables: `API_ORIGIN`, `WEB_ORIGIN`, `CF_PAGES_PROJECT`,
-and last `DEPLOY_ENABLED=true`. Reminders (optional, `.github/workflows/reminders.yml`, hourly): secret
+and last `DEPLOY_ENABLED=true`. Reminders (optional, `.github/workflows/reminders.yml`, hourly): repository secret
 `REMINDERS_TOKEN` (same value as on Render) and variable `REMINDERS_URL` (= `API_ORIGIN`); the workflow does nothing while
-`REMINDERS_URL` is empty. Protect `main` (PR + passing CI). Merging `dev` → `main` then deploys (see "A release" below).
+`REMINDERS_URL` is empty. Merging `dev` → `main` then starts a release, which waits for your approval (see "A release" below).
 
 ## 5. First workspace (once, after the first deploy)
 
@@ -146,7 +148,8 @@ It decrypts the whole file and says when it was made, by which release and how m
 
 ### A release
 
-The Deploy workflow runs after CI on `main`, or by hand (Actions → Deploy → Run workflow). It releases only the newest commit of
+The Deploy workflow starts after CI on `main`, or by hand (Actions → Deploy → Run workflow), and waits for your approval
+(open the run → Review deployments → `production` → Approve and deploy). It releases only the newest commit of
 `main` with a green CI. A red run means the new version is **not** completely live; running it again is always safe.
 
 | It stopped at                      | What visitors have now                | What to do                                                                              |

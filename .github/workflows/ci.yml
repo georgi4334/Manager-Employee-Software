@@ -1,10 +1,9 @@
 name: CI
 
-# A push to dev runs verify only; a PR into main and the push to main also run e2e, and a PR with a new migration
-# previous-release.
+# What main asks for: a PR into main needs verify, previous-release and e2e. A push to dev has its own workflow (dev.yml).
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
   pull_request:
     branches: [dev, main]
 
@@ -33,17 +32,7 @@ jobs:
       TEST_DATABASE_URL: postgresql://intime:intime@localhost:5432/intime_test
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - uses: ./.github/actions/verify
 
   # The version on main keeps running while a release changes the database, and comes back after a rollback. So a PR with
   # a new migration also runs the database tests of main on the new database (docs/adr/0050-safer-releases.md).
@@ -107,8 +96,7 @@ jobs:
           pnpm exec vitest run --project db --testNamePattern '^(?!.*schema guard)'
 
   # Real browser against the real API and database (docs/adr/0012-e2e-and-accessibility.md).
-  # Only for what goes to main (a PR into main, or the push to main that Deploy waits for): a push to
-  # dev gets the quick checks above, and the PR's run carries the browser tests.
+  # Only for what goes to main: a PR into main, or the push to main that Deploy waits for.
   e2e:
     needs: verify
     if: github.ref == 'refs/heads/main' || github.base_ref == 'main'

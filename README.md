@@ -229,7 +229,7 @@ Production values (cookies, proxy hops, email) are described in the [deployment 
 - `pnpm --filter @intime/e2e e2e`: browser tests with Playwright against a fresh database, a real `tenant:create` and the Vite dev server. They cover onboarding, leave, attendance, calendar, projects, tasks, time, reports, capacity, goals, 1:1s, feedback, skills, reviews, analytics, compensation, roles, privacy and retention, checklists, the audit log, search, the collapsible menu, the dashboard and motion. Set `E2E_DATABASE_URL` to a Postgres owner URL first.
 - **Accessibility:** `06-accessibility.spec.ts` scans every page with axe (WCAG 2.1 A and AA) on a phone and a desktop, in light and dark.
 
-CI runs the format check, lint, type checks, all tests and the build on every push and pull request, and the browser tests as a separate job.
+CI runs the format check, lint, type checks, all tests and the build on every push and pull request, and the browser tests as a separate job. `main` only takes pull requests with green checks.
 
 ## Deployment
 
