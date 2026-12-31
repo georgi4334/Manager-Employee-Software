@@ -1,7 +1,8 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
+import { SequentialPg } from '../src/infrastructure/prisma/sequential-pg.js';
 import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.service.js';
 import {
   DatabaseSafetyService,
@@ -241,7 +242,7 @@ describe.skipIf(!urls)('tenant isolation with Row Level Security', () => {
   describe('connection pooling', () => {
     it('the tenant setting never leaks to the next use of a pooled connection', async () => {
       const single = new PrismaClient({
-        adapter: new PrismaPg({ connectionString: urls!.app, max: 1 }),
+        adapter: new SequentialPg({ connectionString: urls!.app, max: 1 }),
       });
       const singleDb = new TenantDb(single as unknown as PrismaService, context);
       try {
@@ -277,6 +278,80 @@ describe.skipIf(!urls)('tenant isolation with Row Level Security', () => {
         expect(rows.length).toBeGreaterThan(0);
         expect(rows.every((row) => row.tenant_id === tenantId)).toBe(true);
       }
+    });
+  });
+
+  describe('one query at a time per connection', () => {
+    /** How many queries were running on the same connection at most, and how many there were. */
+    async function overlap(run: () => Promise<unknown>) {
+      const running = new Map<unknown, number>();
+      const seen = { most: 0, queries: 0 };
+      const send = pg.Client.prototype.query as (...args: unknown[]) => Promise<unknown>;
+      const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(async function (
+        this: unknown,
+        ...args: unknown[]
+      ) {
+        const now = (running.get(this) ?? 0) + 1;
+        running.set(this, now);
+        seen.most = Math.max(seen.most, now);
+        seen.queries++;
+        try {
+          return await send.apply(this, args);
+        } finally {
+          running.set(this, running.get(this)! - 1);
+        }
+      } as never);
+      try {
+        await run();
+      } finally {
+        spy.mockRestore();
+      }
+      return seen;
+    }
+
+    it('holds for queries a service starts together', async () => {
+      const notes = ['a', 'b', 'c', 'd'];
+      let rows: { note: string }[][] = [];
+      const seen = await overlap(() =>
+        asTenant(tenantA, async (tx) => {
+          rows = await Promise.all(
+            notes.map((note) => tx.$queryRaw<{ note: string }[]>`SELECT ${note}::text AS note`),
+          );
+        }),
+      );
+      expect(rows).toEqual(notes.map((note) => [{ note }]));
+      expect(seen.queries).toBeGreaterThanOrEqual(notes.length);
+      expect(seen.most).toBe(1);
+    });
+
+    it('holds when Prisma loads several relations of a record', async () => {
+      const seen = await overlap(() =>
+        asTenant(tenantA, (tx) =>
+          tx.tenant.findUniqueOrThrow({
+            where: { id: tenantA },
+            include: { roles: true, users: true, teams: true, departments: true },
+          }),
+        ),
+      );
+      expect(seen.queries).toBeGreaterThanOrEqual(4);
+      expect(seen.most).toBe(1);
+    });
+
+    it('holds when one of them fails: the others are answered and everything is rolled back', async () => {
+      const seen = await overlap(() =>
+        expect(
+          asTenant(tenantA, (tx) =>
+            Promise.all([
+              tx.$executeRaw`INSERT INTO rls_probe (note) VALUES ('a3')`,
+              tx.$executeRaw`SELECT 1 / 0`,
+              tx.$executeRaw`INSERT INTO rls_probe (note) VALUES ('a4')`,
+            ]),
+          ),
+        ).rejects.toThrow(/division by zero/),
+      );
+      expect(seen.most).toBe(1);
+      const left = await asTenant(tenantA, (tx) => probes(tx));
+      expect(left.map((row) => row.note)).toEqual(['a1', 'a2']);
     });
   });
 
