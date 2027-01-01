@@ -21,6 +21,7 @@ export const SAMPLES: Record<NotificationType, Record<string, unknown>> = {
   'review.cycle_opened': { cycleId: ID },
   'review.released': { reviewId: ID },
   'one_on_one.changed': { meetingId: ID, date: '2026-11-02', action: 'rescheduled' },
+  'one_on_one.reminder': { meetingId: ID, date: '2026-11-02' },
   'time.timer_reminder': { date: '2026-10-26' },
   'timesheet.decided': { weekStart: '2026-10-26', decision: 'approved' },
   'leave.requested': {

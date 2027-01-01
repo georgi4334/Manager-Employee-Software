@@ -45,6 +45,8 @@ function useTypeTitle() {
         return t('types.goal.assigned.settingsTitle');
       case 'one_on_one.changed':
         return t('types.one_on_one.changed.settingsTitle');
+      case 'one_on_one.reminder':
+        return t('types.one_on_one.reminder.settingsTitle');
       case 'feedback.received':
         return t('types.feedback.received.settingsTitle');
       case 'checklist.assigned':
@@ -210,6 +212,11 @@ function TypeHeading({ type }: { type: string }) {
         return [
           t('types.one_on_one.changed.settingsTitle'),
           t('types.one_on_one.changed.settingsHelp'),
+        ];
+      case 'one_on_one.reminder':
+        return [
+          t('types.one_on_one.reminder.settingsTitle'),
+          t('types.one_on_one.reminder.settingsHelp'),
         ];
       case 'attendance.reminder':
         return [

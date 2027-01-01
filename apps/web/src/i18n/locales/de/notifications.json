@@ -131,6 +131,11 @@
         "titleCancelled": "1:1-Gespräch abgesagt",
         "settingsTitle": "Änderungen an Ihren 1:1-Gesprächen",
         "settingsHelp": "Wenn die andere Person ein 1:1 ansetzt, verschiebt oder absagt."
+      },
+      "reminder": {
+        "title": "1:1-Gespräch steht an",
+        "settingsTitle": "Erinnerung vor einem 1:1",
+        "settingsHelp": "Am Tag davor, für einen Montag am Freitag."
       }
     },
     "feedback": {

@@ -16,6 +16,7 @@ const EXACT: Partial<Record<NotificationType, string>> = {
   'checklist.due': `/checklists/${ID}`,
   'goal.assigned': `/goals/${ID}`,
   'one_on_one.changed': `/one-on-ones/${ID}`,
+  'one_on_one.reminder': `/one-on-ones/${ID}`,
   'project.assigned': `/projects/${ID}`,
   'review.released': `/reviews/${ID}`,
   'task.assigned': `/tasks?project=${ID}&q=WEB-12`,

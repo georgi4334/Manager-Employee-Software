@@ -20,6 +20,7 @@ import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { staleCheckOut } from './demo-seed.attendance.js';
 import { seedDemoChecklists } from './demo-seed.checklists.js';
 import { demoSeedRefusal } from './demo-seed.guard.js';
+import { seedDemoMeetings } from './demo-seed.meetings.js';
 
 /**
  * Developer tool (command line, never in production): fills a workspace with believable activity so the dashboard
@@ -115,6 +116,7 @@ export interface DemoSeedResult {
   assignments: number;
   checklistTemplates: number;
   checklists: number;
+  oneOnOnes: number;
 }
 
 @Injectable()
@@ -170,6 +172,7 @@ export class DemoSeedService {
       assignments: 0,
       checklistTemplates: 0,
       checklists: 0,
+      oneOnOnes: 0,
     };
 
     const people = await tx.employee.findMany({
@@ -713,6 +716,7 @@ export class DemoSeedService {
     const checklists = await seedDemoChecklists(tx, { today, zone, people, admin });
     result.checklistTemplates = checklists.templates;
     result.checklists = checklists.checklists;
+    result.oneOnOnes = await seedDemoMeetings(tx, { today, zone, people, admin });
 
     return result;
   }

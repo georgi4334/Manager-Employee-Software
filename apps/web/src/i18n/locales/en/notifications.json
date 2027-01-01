@@ -131,6 +131,11 @@
         "titleCancelled": "1:1 meeting cancelled",
         "settingsTitle": "Changes to your 1:1 meetings",
         "settingsHelp": "When the other person schedules, moves or cancels a 1:1."
+      },
+      "reminder": {
+        "title": "1:1 meeting coming up",
+        "settingsTitle": "Reminder before a 1:1",
+        "settingsHelp": "The day before, on Friday for a Monday."
       }
     },
     "feedback": {

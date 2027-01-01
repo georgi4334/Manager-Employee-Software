@@ -23,6 +23,7 @@ export function notificationHref({
     case 'goal.assigned':
       return item(paths.goals.detail, valid.goalId);
     case 'one_on_one.changed':
+    case 'one_on_one.reminder':
       return item(paths.oneOnOnes.detail, valid.meetingId);
     case 'project.assigned':
       return item(paths.projects.detail, valid.projectId);
