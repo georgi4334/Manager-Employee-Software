@@ -60,7 +60,8 @@
       "noDays": "In diesem Zeitraum liegt kein Arbeitstag.",
       "remainingAfter": "Verbleibend nach diesem Antrag: {{value}}",
       "notEnough": "Das sind mehr Tage, als Sie übrig haben.",
-      "checking": "Wird berechnet…"
+      "checking": "Wird berechnet…",
+      "team": "Dann im Team abwesend: {{away}} von {{size}}"
     },
     "dismiss": "Schließen"
   },
@@ -247,11 +248,12 @@
   "insufficient": "Sie haben für {{year}} noch {{available}} Tage, dieser Antrag braucht aber {{requested}}.",
   "noRecord": "Für Ihr Konto gibt es noch keinen Mitarbeiterdatensatz. Bitten Sie die Personalabteilung, Sie anzulegen, bevor Sie Urlaub beantragen.",
   "conflicts": {
-    "show": "Auswirkungen auf Projekte prüfen",
+    "show": "Auswirkungen prüfen",
     "hide": "Auswirkungen ausblenden",
-    "showFor": "Auswirkungen des Antrags von {{name}} auf Projekte prüfen",
-    "hideFor": "Auswirkungen des Antrags von {{name}} ausblenden",
-    "none": "Keine Projekte, Meilensteine oder Aufgaben betroffen.",
+    "showFor": "Auswirkungen prüfen: Antrag von {{name}}",
+    "hideFor": "Auswirkungen ausblenden: Antrag von {{name}}",
+    "none": "Niemand sonst ist abwesend, und es sind keine Projekte, Meilensteine oder Aufgaben betroffen.",
+    "away": "Dann auch abwesend",
     "projects": "In dieser Zeit in Projekten",
     "allocation": "{{percent}} % ihrer Zeit",
     "milestones": "Fällige Meilensteine",

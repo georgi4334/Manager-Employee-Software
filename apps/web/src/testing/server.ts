@@ -59,6 +59,8 @@ const defaultHandlers = [
       minutes: 0,
     }),
   ),
+  // The working time in the header reads the status and the timer on every page (docs/adr/0051-fewer-clicks.md).
+  http.get(`${API}/time/timer`, () => HttpResponse.json({ timer: null })),
   http.get(`${API}/time/compare`, () =>
     HttpResponse.json(errorBody('NOT_FOUND', 404), { status: 404 }),
   ),

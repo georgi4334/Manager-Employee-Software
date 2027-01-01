@@ -26,6 +26,7 @@ import { OutboxService } from '../notifications/outbox.service.js';
 import { PermissionsService } from '../roles/permissions.service.js';
 import { LeaveBalancesService } from './leave-balances.service.js';
 import { LeaveSettingsService } from './leave-settings.service.js';
+import { teamAway } from './leave-team.js';
 import { conflict, dateIn, dateOut, forbidden, invalid, notFound, num } from './leave.shared.js';
 
 const REQUEST_SELECT = {
@@ -90,6 +91,11 @@ export class LeaveRequestsService {
         dates: plan.days.map((d) => ({ date: d.date, fraction: d.fraction })),
         remainingAfter: plan.remainingAfter,
         enough: plan.enough,
+        team: await teamAway(
+          tx,
+          employee,
+          plan.days.map((d) => dateIn(d.date)),
+        ),
       };
     });
   }

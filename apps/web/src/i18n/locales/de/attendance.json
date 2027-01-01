@@ -26,6 +26,10 @@
     "checkOut": "Ausstempeln",
     "working": "Arbeitet seit {{start}} ({{mode}})"
   },
+  "quick": {
+    "today": "Heute",
+    "openSince": "Eingestempelt seit {{day}}, {{start}} ({{mode}})"
+  },
   "today": {
     "total": "Heute erfasst: {{duration}}",
     "records": "Einträge von heute",

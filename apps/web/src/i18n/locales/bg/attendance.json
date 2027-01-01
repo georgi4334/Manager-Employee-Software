@@ -26,6 +26,10 @@
     "checkOut": "Край",
     "working": "Работите от {{start}} ({{mode}})"
   },
+  "quick": {
+    "today": "Днес",
+    "openSince": "Отворен запис от {{day}}, {{start}} ({{mode}})"
+  },
   "today": {
     "total": "Записано днес: {{duration}}",
     "records": "Записи за днес",

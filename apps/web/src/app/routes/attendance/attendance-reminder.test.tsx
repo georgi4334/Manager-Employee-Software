@@ -57,6 +57,24 @@ describe('the clock', () => {
         expect(screen.getByRole('button', { name: 'Remind me at 16:00' })).toBeInTheDocument();
       });
 
+      it('keeps an open dialog when the 8 hours are reached, and says so', async () => {
+        vi.setSystemTime(new Date('2026-10-20T13:59:59.700Z'));
+        serve({ status: at08() });
+        await renderApp('/attendance');
+        const dialog = await openEndOfDay();
+        expect(within(dialog).getByText('Your 8 hours are done at 16:00.')).toBeInTheDocument();
+        vi.setSystemTime(new Date('2026-10-20T14:00:00.000Z'));
+        expect(await within(dialog).findByText('Your 8 hours are done')).toBeInTheDocument();
+        expect(
+          within(dialog).queryByRole('button', { name: /^Remind me/ }),
+        ).not.toBeInTheDocument();
+        await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Done' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(
+          screen.queryByRole('button', { name: /Reminder and check-out/ }),
+        ).not.toBeInTheDocument();
+      });
+
       it('keeps the settings behind one button that says what is set', async () => {
         serve({
           status: { ...at08(), autoCheckout: { at: '2026-10-20T14:00:00.000Z', time: '16:00' } },
@@ -242,6 +260,7 @@ describe('the clock', () => {
           }),
         );
         reloadReminderState();
+        serve({ status: status({ today: '2026-10-20', open: openRecord() }) });
         await renderApp('/notifications');
         const alert = await screen.findByRole('alert');
         expect(alert).toHaveTextContent('Your 8 hours are done');
@@ -256,6 +275,22 @@ describe('the clock', () => {
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+
+    it('is dropped on any page once the record is checked out', async () => {
+      window.localStorage.setItem(
+        REMINDER_STORAGE_KEY,
+        JSON.stringify({
+          recordId: uuid(109),
+          at: new Date(Date.now() + 3600_000).toISOString(),
+          time: '16:00',
+        }),
+      );
+      reloadReminderState();
+      serve({ status: status({ today: '2026-10-20' }) });
+      await renderApp('/notifications');
+      await waitFor(() => expect(stored()).toBeNull());
+      expect(screen.queryByText('Your 8 hours are done')).not.toBeInTheDocument();
     });
 
     it('drops a reminder found long after its time instead of going off late', async () => {

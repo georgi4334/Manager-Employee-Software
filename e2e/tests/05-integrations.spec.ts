@@ -39,9 +39,7 @@ test('the approver sees which projects the leave collides with', async ({ page }
   await page.goto('/leave?tab=approvals');
   const row = page.getByRole('listitem').filter({ hasText: 'Eva Employee' });
   await expect(row).toBeVisible();
-  await row
-    .getByRole('button', { name: 'Check the project impact of the request of Eva Employee' })
-    .click();
+  await row.getByRole('button', { name: 'Check impact of the request of Eva Employee' }).click();
   await expect(row.getByText('WEB-1 · Website relaunch')).toBeVisible();
   await expect(row.getByText('API-2 · Public API')).toBeVisible();
   // it is only a warning: the request can still be decided

@@ -21,3 +21,29 @@ test('no page scrolls sideways on a phone in German', async ({ page }) => {
   }
   expect(wide).toEqual([]);
 });
+
+// Beside the side menu the header is at its narrowest; what does not fit is cut off and cannot be scrolled to.
+test('the whole header is in view on tablets and small laptops', async ({ page }) => {
+  await signIn(page, ADMIN_EMAIL);
+  for (const language of ['de', 'bg', 'en']) {
+    await page.evaluate((l) => localStorage.setItem('intime.language', l), language);
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await page.waitForLoadState('networkidle');
+      const last = page.locator('header button').last(); // profile and settings
+      await expect(last, `${language}, ${width}px`).toBeInViewport({ ratio: 1 });
+    }
+  }
+
+  // The panels open inside the page, never under the side menu.
+  await page.setViewportSize({ width: 768, height: 800 });
+  for (const name of [/^Working time/, /^Notifications/]) {
+    await page.locator('header').getByRole('button', { name }).click();
+    const panel = await page.getByRole('dialog', { name }).boundingBox();
+    const header = await page.locator('header').boundingBox();
+    expect(panel?.x, String(name)).toBeGreaterThanOrEqual(header?.x ?? Infinity);
+    await page.keyboard.press('Escape');
+  }
+});

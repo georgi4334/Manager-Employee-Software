@@ -4,6 +4,20 @@ import { dateOnlySchema } from './employees.js';
 // ----- leave conflicts (ADR 0017 §1) ---------------------------------------------------------------
 
 export const leaveConflictsSchema = z.object({
+  /**
+   * People with the same manager who have leave on one of these days, approved or still waiting (ADR 0051). Only those
+   * the caller may see, and never the type of leave.
+   */
+  away: z.array(
+    z.object({
+      employeeId: z.uuid(),
+      firstName: z.string(),
+      lastName: z.string(),
+      startDate: z.string(),
+      endDate: z.string(),
+      status: z.enum(['approved', 'pending']),
+    }),
+  ),
   /** Projects the person is staffed on while they are away. */
   assignments: z.array(
     z.object({

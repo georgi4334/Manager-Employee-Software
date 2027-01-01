@@ -168,12 +168,12 @@ describe('the clock', () => {
       expect(await screen.findByText('Recorded today: 1 h 30 min')).toBeInTheDocument();
     });
 
-    it('catches up when the page comes back to the front, with no timer in between', async () => {
+    it('catches up when the page comes back to the front', async () => {
       vi.setSystemTime(new Date('2026-10-20T07:30:00.000Z'));
       serve({ status: working() });
       await renderApp('/attendance');
       await screen.findByText('Recorded today: 1 h 30 min');
-      // two and a half hours later, nothing has moved while nobody looked
+      // two and a half hours later, before any minute has passed on the clock of the page
       vi.setSystemTime(new Date('2026-10-20T10:00:00.000Z'));
       expect(screen.getByText('Recorded today: 1 h 30 min')).toBeInTheDocument();
       fireEvent(window, new Event('focus'));

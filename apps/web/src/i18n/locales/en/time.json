@@ -23,6 +23,10 @@
     "stop": "Stop",
     "runningOn": "Running on {{project}}"
   },
+  "quick": {
+    "other": "Other project",
+    "choose": "Choose a project"
+  },
   "week": {
     "of": "Week of {{date}}",
     "previous": "Previous week",
@@ -170,6 +174,16 @@
     "dayEmpty": "Nothing logged on this day.",
     "addForDay": "Add an entry for this day",
     "billableShort": "{{value}} h billable"
+  },
+  "copy": {
+    "sameAs": "Same as {{day}} ({{value}} h)",
+    "copying": "Copying…",
+    "done_one": "{{count}} entry added, {{value}} h",
+    "done_other": "{{count}} entries added, {{value}} h",
+    "undo": "Undo",
+    "undoFailed": "The copied hours of {{day}} were not all removed: {{reason}}",
+    "refused": "{{project}} was not copied: {{reason}}",
+    "dismiss": "Dismiss"
   },
   "sheet": {
     "presentFor": "present {{value}} h",

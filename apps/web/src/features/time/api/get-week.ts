@@ -13,4 +13,5 @@ export const getWeekQueryOptions = (weekStart: string) =>
     retry: false,
   });
 
-export const useWeek = (weekStart: string) => useQuery(getWeekQueryOptions(weekStart));
+export const useWeek = (weekStart: string, enabled = true) =>
+  useQuery({ ...getWeekQueryOptions(weekStart), enabled });

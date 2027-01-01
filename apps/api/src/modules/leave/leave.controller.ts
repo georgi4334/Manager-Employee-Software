@@ -188,7 +188,9 @@ export class LeaveController {
   @Post('requests/preview')
   @HttpCode(200)
   @RequirePermission('leave.request')
-  @ApiOperation({ summary: 'Counted days and balance effect of a request, without saving it' })
+  @ApiOperation({
+    summary: 'Counted days, balance effect and how many teammates are away, without saving it',
+  })
   preview(
     @CurrentAuth() actor: RequestAuth,
     @Body(new ZodValidationPipe(previewLeaveRequestSchema)) body: PreviewLeaveRequest,
@@ -219,7 +221,8 @@ export class LeaveController {
   @Get('requests/:id/conflicts')
   @RequirePermission('leave.approve')
   @ApiOperation({
-    summary: 'Projects, milestones and tasks a request collides with (informational)',
+    summary:
+      'Teammates away, projects, milestones and tasks a request collides with (informational)',
   })
   conflicts(
     @CurrentAuth() actor: RequestAuth,

@@ -14,7 +14,8 @@ import { ReminderControl } from './reminder-control';
 /**
  * The end of the day on the Today card while checked in (ADR 0009): a reminder at, or a chosen number of minutes
  * before, the moment the 8 hours are done (in this browser), and the switch that checks the record out by itself at
- * that moment (on the server). Shown only while the 8 hours are still ahead today, or something is set.
+ * that moment (on the server). Shown only while the 8 hours are still ahead today, or something is set; an open dialog
+ * stays when they are reached and says so.
  */
 export function EndOfDay({
   status,
@@ -42,7 +43,7 @@ export function EndOfDay({
     }
   }, [armed, reach, reachAt, reminder, arm]);
 
-  if (!status.open || (!reach && !auto && !armed)) return null;
+  if (!status.open || (!reach && !auto && !armed && !open)) return null;
   const end = auto?.time ?? reach?.time ?? reminder?.time ?? '';
   const parts = [
     armed ? t('endOfDay.reminderAt', { time: earlier(reminder.time, reminder.lead) }) : null,
@@ -70,7 +71,8 @@ export function EndOfDay({
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{t('endOfDay.open')}</span>
           <span className="block text-xs text-muted-foreground">
-            {parts.length > 0 ? parts.join(' · ') : t('endOfDay.nothingSet', { time: end })}
+            {parts.join(' · ') ||
+              (end ? t('endOfDay.nothingSet', { time: end }) : t('reminder.title'))}
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -79,7 +81,7 @@ export function EndOfDay({
         open={open}
         onClose={() => setOpen(false)}
         title={t('endOfDay.title')}
-        subtitle={end ? t('endOfDay.subtitle', { time: end }) : undefined}
+        subtitle={end ? t('endOfDay.subtitle', { time: end }) : t('reminder.title')}
       >
         <div className="space-y-4">
           <ReminderControl status={status} target={target} reach={reach} viewedAt={viewedAt} />

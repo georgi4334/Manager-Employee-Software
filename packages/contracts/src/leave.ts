@@ -61,6 +61,8 @@ export const MAX_ALLOWANCE_DAYS = 365;
 export const MAX_ADJUSTMENT_DAYS = 60;
 /** How far back a request may start, and how far ahead it may end. */
 export const LEAVE_MAX_PAST_DAYS = 60;
+/** With fewer teammates the number of people away would tell who it is, day by day (ADR 0051). */
+export const LEAVE_TEAM_MIN = 3;
 export const LEAVE_MAX_FUTURE_YEARS = 2;
 
 const name = z.string().trim().min(1, { error: 'required' }).max(100, { error: 'tooLong' });
@@ -300,5 +302,12 @@ export const leavePreviewSchema = z.object({
   /** null for types without a balance. */
   remainingAfter: z.number().nullable(),
   enough: z.boolean(),
+  /**
+   * The people with the same manager and how many of them have approved leave on a counted day (ADR 0051). A number
+   * only, never who; null when fewer than `LEAVE_TEAM_MIN` others have the same manager.
+   */
+  team: z
+    .object({ size: z.number().int().min(LEAVE_TEAM_MIN), away: z.number().int().min(0) })
+    .nullable(),
 });
 export type LeavePreview = z.infer<typeof leavePreviewSchema>;

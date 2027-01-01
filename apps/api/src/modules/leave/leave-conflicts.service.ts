@@ -4,9 +4,10 @@ import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AuthorizationService } from '../../common/auth/authorization.service.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { ProjectAccess } from '../projects/project-access.service.js';
+import { leaveOnDays, teammateIds } from './leave-team.js';
 import { dateOut, notFound } from './leave.shared.js';
 
-/** What a leave request collides with: projects, milestones and tasks (docs/adr/0017-integrations.md). */
+/** What a leave request collides with: teammates who are away, projects, milestones and tasks (ADR 0017, ADR 0051). */
 @Injectable()
 export class LeaveConflictsService {
   constructor(
@@ -19,7 +20,13 @@ export class LeaveConflictsService {
     return this.db.tx(async (tx) => {
       const request = await tx.leaveRequest.findUnique({
         where: { id: requestId },
-        select: { employeeId: true, startDate: true, endDate: true },
+        select: {
+          employeeId: true,
+          startDate: true,
+          endDate: true,
+          employee: { select: { id: true, managerId: true } },
+          daysList: { select: { day: true } },
+        },
       });
       if (
         !request ||
@@ -28,7 +35,18 @@ export class LeaveConflictsService {
         throw notFound('Leave request');
       }
       const { employeeId, startDate, endDate } = request;
-      // Everything is limited to what the caller may see through the project and task permissions anyway.
+      // Everything is limited to what the caller may see anyway: people through leave.view, projects and tasks
+      // through their own permissions.
+      const teammates = await this.authz.allowedEmployees(
+        actor,
+        'leave.view',
+        await teammateIds(tx, request.employee),
+      );
+      const away = await leaveOnDays(
+        tx,
+        [...teammates],
+        request.daysList.map((d) => d.day),
+      );
       const projectScope = await this.access.visibleWhere(tx, actor, 'project.view');
       const taskScope = await this.access.visibleWhere(tx, actor, 'task.view');
 
@@ -80,6 +98,14 @@ export class LeaveConflictsService {
       });
 
       return {
+        away: away.map((row) => ({
+          employeeId: row.employeeId,
+          firstName: row.employee.firstName,
+          lastName: row.employee.lastName,
+          startDate: dateOut(row.startDate),
+          endDate: dateOut(row.endDate),
+          status: row.status === 'approved' ? 'approved' : 'pending',
+        })),
         assignments: assignments.map((a) => ({
           projectId: a.project.id,
           code: a.project.code,

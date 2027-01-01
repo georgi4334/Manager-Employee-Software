@@ -6,9 +6,15 @@ import {
   leaveRequestSchema,
   weekday,
 } from '@intime/contracts';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { testDbUrls } from './db-urls.js';
-import { errorBody, httpWorkspaceHelpers, UNKNOWN, type Member } from './support/http-workspace.js';
+import {
+  errorBody,
+  httpWorkspaceHelpers,
+  UNKNOWN,
+  type Member,
+  type Person,
+} from './support/http-workspace.js';
 import {
   accept,
   acme,
@@ -377,6 +383,115 @@ describe.skipIf(!testDbUrls())('leave over HTTP (real database)', () => {
       } finally {
         await hr.agent.put('/api/v1/leave/settings').send({ hideSickTypeFromTeam: false });
       }
+    });
+  });
+
+  describe('who else is away (docs/adr/0051-fewer-clicks.md)', () => {
+    let lead: Person;
+    let ann: Person; // asks for leave
+    let bob: Person;
+    let cleo: Person;
+    let dora: Person;
+
+    beforeAll(async () => {
+      lead = await onboard(acme, 'teamlead', 'manager');
+      ann = await onboard(acme, 'teamann');
+      bob = await onboard(acme, 'teambob');
+      cleo = await onboard(acme, 'teamcleo');
+      dora = await onboard(acme, 'teamdora');
+      for (const who of [ann, bob, cleo, dora]) {
+        expect((await manage(acme, who.employeeId, lead.employeeId)).status).toBe(204);
+      }
+    });
+
+    const previewTeam = async (who: Member, w: { startDate: string; endDate: string }) => {
+      const res = await who.agent.post('/api/v1/leave/requests/preview').send(body(unpaid, w));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return leavePreviewSchema.parse(res.body).team;
+    };
+    const ask = async (who: Member, startDate: string, endDate: string, extra: object = {}) => {
+      const res = await request(who, unpaid, { startDate, endDate }, extra);
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return leaveRequestSchema.parse(res.body).id;
+    };
+    const away = async (who: Member, startDate: string, endDate: string, extra: object = {}) => {
+      const id = await ask(who, startDate, endDate, extra);
+      expect((await decide(lead, id, 'approve')).status).toBe(200);
+      return id;
+    };
+
+    it('says how many teammates have approved leave on a counted day, and never who', async () => {
+      const w = week(2);
+      expect(await previewTeam(ann, w)).toEqual({ size: 3, away: 0 });
+      await away(bob, addDays(w.startDate, 2), addDays(w.startDate, 2)); // the Wednesday only
+      const res = await ann.agent.post('/api/v1/leave/requests/preview').send(body(unpaid, w));
+      expect((res.body as { team: unknown }).team).toEqual({ size: 3, away: 1 });
+      expect(JSON.stringify(res.body)).not.toContain(bob.employeeId);
+      expect(JSON.stringify(res.body)).not.toContain('teambob');
+      // the other days of that week are free
+      expect(
+        await previewTeam(ann, { startDate: w.startDate, endDate: addDays(w.startDate, 1) }),
+      ).toEqual({ size: 3, away: 0 });
+    });
+
+    it('counts half days, and somebody with two requests once', async () => {
+      const w = week(3);
+      await away(dora, w.startDate, w.startDate, { halfDayStart: true });
+      expect(await previewTeam(ann, w)).toEqual({ size: 3, away: 1 });
+      await away(dora, addDays(w.startDate, 3), w.endDate);
+      expect(await previewTeam(ann, w)).toEqual({ size: 3, away: 1 });
+      await away(cleo, w.startDate, w.endDate);
+      expect(await previewTeam(ann, w)).toEqual({ size: 3, away: 2 });
+    });
+
+    it('leaves out waiting, rejected and cancelled leave, other teams and other workspaces', async () => {
+      const w = week(4);
+      await ask(bob, w.startDate, w.endDate); // still waits
+      const rejected = await ask(cleo, w.startDate, w.endDate);
+      expect((await decide(lead, rejected, 'reject')).status).toBe(200);
+      const cancelled = await away(dora, w.startDate, w.endDate);
+      expect((await decide(lead, cancelled, 'cancel')).status).toBe(200);
+      // somebody of another team, and the manager
+      const other = await request(eve, unpaid, w);
+      expect((await decide(dan, leaveRequestSchema.parse(other.body).id, 'approve')).status).toBe(
+        403,
+      );
+      expect((await decide(hr, leaveRequestSchema.parse(other.body).id, 'approve')).status).toBe(
+        200,
+      );
+      const own = await request(lead, unpaid, w);
+      expect((await decide(hr, leaveRequestSchema.parse(own.body).id, 'approve')).status).toBe(200);
+      // the same people in another workspace
+      const foreign = await onboard(globex, 'teambob');
+      const types = (await foreign.agent.get('/api/v1/leave/types')).body as {
+        id: string;
+        key: string;
+      }[];
+      const abroad = await request(foreign, types.find((t) => t.key === 'unpaid')!.id, w);
+      expect(
+        (await decide(globex.admin, leaveRequestSchema.parse(abroad.body).id, 'approve')).status,
+      ).toBe(200);
+      expect(await previewTeam(ann, w)).toEqual({ size: 3, away: 0 });
+    });
+
+    it('has no team without a manager or without anybody else there', async () => {
+      const w = week(5);
+      expect(await previewTeam(gus, w)).toBeNull(); // no manager
+      const solo = await onboard(acme, 'teamsolo');
+      expect((await manage(acme, solo.employeeId, ann.employeeId)).status).toBe(204);
+      expect(await previewTeam(solo, w)).toBeNull(); // the only one who reports to ann
+    });
+
+    it('does not count people who left, and says nothing about fewer than three', async () => {
+      const w = week(5);
+      await away(cleo, w.startDate, w.endDate);
+      expect(await previewTeam(ann, w)).toEqual({ size: 3, away: 1 });
+      const res = await hr.agent.post(`/api/v1/employees/${cleo.employeeId}/deactivate`).send({});
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      // bob and dora are left: a number would tell ann who it is, one day after the other
+      expect(await previewTeam(ann, w)).toBeNull();
+      await away(bob, w.startDate, w.endDate);
+      expect(await previewTeam(ann, w)).toBeNull();
     });
   });
 

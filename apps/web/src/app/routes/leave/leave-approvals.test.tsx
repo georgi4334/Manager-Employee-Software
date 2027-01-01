@@ -39,6 +39,7 @@ describe('approvals', () => {
       http.get(`${API}/leave/requests/${uuid(101)}/conflicts`, () => {
         asked += 1;
         return HttpResponse.json({
+          away: [],
           assignments: [
             {
               projectId: uuid(7),
@@ -65,7 +66,7 @@ describe('approvals', () => {
     await renderApp('/leave?tab=approvals');
     const user = userEvent.setup();
     const button = await screen.findByRole('button', {
-      name: 'Check the project impact of the request of Dan Test',
+      name: 'Check impact of the request of Dan Test',
     });
     expect(asked).toBe(0);
     await user.click(button);
@@ -75,10 +76,52 @@ describe('approvals', () => {
     expect(screen.getByText(/WEB-1 · Beta/)).toBeInTheDocument();
     expect(screen.getByText(/WEB-1-3/)).toBeInTheDocument();
     expect(asked).toBe(1);
+    expect(screen.queryByRole('region', { name: 'Also away then' })).not.toBeInTheDocument();
     await user.click(
-      screen.getByRole('button', { name: 'Hide the project impact of the request of Dan Test' }),
+      screen.getByRole('button', { name: 'Hide impact of the request of Dan Test' }),
     );
     expect(screen.queryByText('WEB-1 · Website')).not.toBeInTheDocument();
+  });
+
+  it('names teammates who are away on the same days, and who still waits for a decision', async () => {
+    signInAs('manager');
+    serve({ requests: [pending(1, 'Dan')] });
+    const eva = { employeeId: uuid(21), firstName: 'Eva', lastName: 'Novak' };
+    server.use(
+      http.get(`${API}/leave/requests/${uuid(101)}/conflicts`, () =>
+        HttpResponse.json({
+          away: [
+            { ...eva, startDate: '2030-03-04', endDate: '2030-03-04', status: 'approved' },
+            {
+              employeeId: uuid(22),
+              firstName: 'Finn',
+              lastName: 'Fischer',
+              startDate: '2030-03-05',
+              endDate: '2030-03-08',
+              status: 'pending',
+            },
+            { ...eva, startDate: '2030-03-07', endDate: '2030-03-08', status: 'approved' },
+          ],
+          assignments: [],
+          milestones: [],
+          tasks: [],
+        }),
+      ),
+    );
+    await renderApp('/leave?tab=approvals');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Check impact of the request of Dan Test' }),
+    );
+    const away = await screen.findByRole('region', { name: 'Also away then' });
+    const rows = within(away).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent?.replace(/\s/g, ' '))).toEqual([
+      'Eva Novak4 Mar 2030',
+      'Finn Fischer5 – 8 Mar 2030 · Pending',
+      'Eva Novak7 – 8 Mar 2030',
+    ]);
+    // two people, although one of them is away twice
+    expect(within(away).getByText('2')).toBeInTheDocument();
+    expect(screen.queryByText(/Nobody else is away/)).not.toBeInTheDocument();
   });
 
   it('says so when nothing is affected, and shows an error when the check fails', async () => {
@@ -86,18 +129,18 @@ describe('approvals', () => {
     serve({ requests: [pending(1, 'Dan')] });
     server.use(
       http.get(`${API}/leave/requests/${uuid(101)}/conflicts`, () =>
-        HttpResponse.json({ assignments: [], milestones: [], tasks: [] }),
+        HttpResponse.json({ away: [], assignments: [], milestones: [], tasks: [] }),
       ),
     );
     const { unmount } = await renderApp('/leave?tab=approvals');
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole('button', {
-        name: 'Check the project impact of the request of Dan Test',
-      }),
+      await screen.findByRole('button', { name: 'Check impact of the request of Dan Test' }),
     );
     expect(
-      await screen.findByText('No projects, milestones or tasks are affected.'),
+      await screen.findByText(
+        'Nobody else is away, and no projects, milestones or tasks are affected.',
+      ),
     ).toBeInTheDocument();
     unmount();
 
@@ -108,9 +151,7 @@ describe('approvals', () => {
     );
     await renderApp('/leave?tab=approvals');
     await user.click(
-      await screen.findByRole('button', {
-        name: 'Check the project impact of the request of Dan Test',
-      }),
+      await screen.findByRole('button', { name: 'Check impact of the request of Dan Test' }),
     );
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
@@ -120,7 +161,7 @@ describe('approvals', () => {
     serve({ requests: [pending(1, 'Dan', { canApprove: false })] });
     await renderApp('/leave?tab=approvals');
     await screen.findByText('Dan Test');
-    expect(screen.queryByRole('button', { name: /project impact/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /impact/ })).not.toBeInTheDocument();
   });
 
   it('approves with an optional comment, after a confirmation step', async () => {
