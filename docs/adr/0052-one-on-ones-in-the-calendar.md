@@ -31,7 +31,11 @@ free, a regular 1:1 is scheduled by hand every time, and nobody is reminded. ADR
 - The sweep step `meetingSeries` adds what is missing. After a long pause it starts from now: no meeting is created in the
   past, where it would count as held. The clock time stays the same across daylight saving; a time that the clocks skip
   on one day is an hour later on that day.
-- Two people have **at most one open series** (partial unique index, `CONFLICT` `field: series`).
+- Two people have **at most one open series** (partial unique index, `CONFLICT` `field: series`). One with nothing planned
+  any more, because every meeting was cancelled on its own, ends when they schedule a new one: nobody could end it by hand.
+- A series keeps its **clock time when the workspace gets a new time zone** (ADR 0043): its planned meetings move to the same
+  time in the new zone (hook `timeZoneChanged` of `WorkspaceLifecycle`). Single meetings, held ones and those moved by hand
+  keep their moment, like everything else that is stored.
 - The agenda typed while scheduling belongs to the first meeting.
 
 ### 3. Only this one, or this and all later ones
@@ -39,14 +43,20 @@ free, a regular 1:1 is scheduled by hand every time, and nobody is reminded. ADR
 `PATCH /one-on-ones/:id?mode=this|following` (`this` by default). `following` takes a new time or length, or cancelling, and
 only for a planned meeting of a series (`not_recurring`, `following_time_only`). Notes always belong to one meeting.
 
-- **Moving** ends the old series the day before and starts a new one at the new date and time, as in ADR 0028. All later
-  meetings move along by the same number of days and take the new time and length, also those moved by hand before.
-  Their notes and action items stay with them. Cancelled ones stay cancelled.
+- **Moving** ends the old series the day before and starts a new one, as in ADR 0028. **Only what was changed applies** to the
+  later meetings, also to those moved by hand before: with a new date the series goes on from that day, with a new time
+  they take that time, with a new length that length. So a chosen meeting that had been moved on its own does not pass its
+  other weekday on when only the time changes. Notes and action items stay with them. Cancelled ones stay cancelled.
+- A series cannot move to a day that has passed (`series_in_past`): every meeting before today would count as held. A later
+  one whose own day has passed stays where it is for the same reason.
 - **Cancelling** ends the series. The chosen meeting is cancelled. Later ones without agenda, notes and action items are
   deleted, the others are kept as cancelled: a dozen empty "Cancelled" cards would help nobody, and nothing that
   somebody wrote disappears.
 - The other person gets **one** notification, whatever the number of meetings.
-- Both lock the series row first, as the sweep step does, so nobody adds a meeting to a series that is just ending.
+- Both lock the series row first, as the sweep step does, so nobody adds a meeting to a series that is just ending. If the
+  chosen meeting has moved or was cancelled meanwhile, the answer is `CONFLICT` `field: changed`.
+- Meetings are **locked before anybody looks whether they are empty**, so notes or an action item being saved at that moment
+  are seen and kept. Who saves a moment later gets "not found" or "cancelled".
 
 ### 4. A past meeting counts as held
 

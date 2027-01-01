@@ -9,6 +9,8 @@ import {
   zonedToUtc,
 } from '@intime/contracts';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Prisma } from '../src/generated/prisma/client.js';
+import { dateOut } from '../src/infrastructure/prisma/db-values.js';
 import { RemindersService } from '../src/modules/notifications/delivery/reminders.service.js';
 import { SweepRegistry } from '../src/modules/notifications/sweep.js';
 import { testDbUrls } from './db-urls.js';
@@ -44,6 +46,7 @@ import {
   soon,
   system,
   today,
+  workspace,
 } from './support/one-on-ones-workspace.js';
 
 /** The next day from `from` on that is no weekend. */
@@ -58,6 +61,11 @@ const seriesOf = (employeeId: string) =>
 const rowsOf = (employeeId: string) =>
   system.oneOnOne.findMany({ where: { employeeId }, orderBy: [{ scheduledAt: 'asc' }] });
 const weekly = async (who: Member, body: object = {}) => made(who, { repeatWeeks: 1, ...body });
+/** Date, start and end of a meeting in the calendar of `who`. */
+const whenOf = async (who: Member, id: string) => {
+  const found = (await calendarOf(who)).find((i) => i.id === id);
+  return found && [found.startDate, found.startTime, found.endTime];
+};
 
 describe.skipIf(!testDbUrls())('1:1 meetings that repeat, in the calendar (real database)', () => {
   setUpOneOnOnes();
@@ -148,6 +156,24 @@ describe.skipIf(!testDbUrls())('1:1 meetings that repeat, in the calendar (real 
       expect(await rowsOf(who.employeeId)).toHaveLength(rows + 1);
       await patch(mia, first.id, { status: 'cancelled' }, 'following');
       expect((await made(who, { repeatWeeks: 2 })).repeatWeeks).toBe(2);
+    });
+
+    it('makes room for a new one when every meeting was cancelled on its own', async () => {
+      const who = await report('emptied');
+      await weekly(who, { repeatWeeks: 4 });
+      const planned = await calendarOf(who);
+      for (const { id } of planned.slice(1)) await patch(who, id, { status: 'cancelled' });
+      // one is still planned, so the series can be ended and stands in the way
+      const res = await create(mia, { repeatWeeks: 2, employeeId: who.employeeId });
+      expect([res.status, errorBody(res).params?.field]).toEqual([409, 'series']);
+      await patch(who, planned[0]!.id, { status: 'cancelled' });
+      await made(mia, { repeatWeeks: 2, employeeId: who.employeeId });
+      const series = await seriesOf(who.employeeId);
+      expect(series.filter((s) => s.endedOn === null).map((s) => s.intervalWeeks)).toEqual([2]);
+      expect(series).toHaveLength(2);
+      const count = (await calendarOf(who)).length;
+      await sweep();
+      expect(await calendarOf(who)).toHaveLength(count); // the old one adds nothing any more
     });
 
     it.each([
@@ -247,6 +273,99 @@ describe.skipIf(!testDbUrls())('1:1 meetings that repeat, in the calendar (real 
       expect(await seriesOf(who.employeeId)).toHaveLength(1); // the empty old one is gone
     });
 
+    it('applies only what was changed, not where the chosen one had been moved to', async () => {
+      const who = await report('onlychanged');
+      await weekly(who);
+      const [first, second, third] = await calendarOf(who);
+      const alone = addDays(second!.startDate, 1);
+      await patch(who, second!.id, { date: alone, time: '15:00' });
+      const following = async (body: object) => {
+        const res = await patch(who, second!.id, body, 'following');
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+        return [await whenOf(who, second!.id), await whenOf(who, third!.id)];
+      };
+      // a length: no day, no time, and nobody has to be told
+      expect(await following({ durationMinutes: 45 })).toEqual([
+        [alone, '15:00', '15:45'],
+        [third!.startDate, '10:00', '10:45'],
+      ]);
+      expect(await changes(mia, second!.id)).toHaveLength(1);
+      // a time: the later ones stay on their day
+      expect(await following({ date: alone, time: '16:00' })).toEqual([
+        [alone, '16:00', '16:45'],
+        [third!.startDate, '16:00', '16:45'],
+      ]);
+      // a day: the series goes on from there
+      const series = await seriesOf(who.employeeId);
+      expect(await following({ date: addDays(alone, 1), time: '16:00' })).toEqual([
+        [addDays(alone, 1), '16:00', '16:45'],
+        [addDays(alone, 8), '16:00', '16:45'],
+      ]);
+      expect(await changes(mia, second!.id)).toHaveLength(3);
+      expect(await seriesOf(who.employeeId)).toHaveLength(series.length);
+      // what the sweep adds later follows the series, not the one that was moved
+      await sweep(new Date(Date.now() + 14 * 86_400_000));
+      const added = (await rowsOf(who.employeeId)).at(-1)!;
+      expect(dateOut(added.seriesDate!)).toBe(
+        addDays(first!.startDate, 7 * ((await rowsOf(who.employeeId)).length - 1) + 2),
+      );
+      expect(added.durationMinutes).toBe(45);
+    });
+
+    it('changes nothing when this and all later ones get what they have', async () => {
+      const who = await report('nochange');
+      const first = await weekly(who);
+      const before = [await seriesOf(who.employeeId), await rowsOf(who.employeeId)];
+      const res = await patch(who, first.id, { date: soon, time: '10:00' }, 'following');
+      expect(res.status).toBe(200);
+      expect([await seriesOf(who.employeeId), await rowsOf(who.employeeId)]).toEqual(before);
+      expect(await changes(mia, first.id)).toHaveLength(1); // scheduled, nothing else
+    });
+
+    it('never moves a series to a day that has passed, a single one may be', async () => {
+      const who = await report('backdated');
+      const first = await weekly(who);
+      const before = [await seriesOf(who.employeeId), await rowsOf(who.employeeId)];
+      const past = { date: addDays(today, -1), time: '10:00' };
+      const res = await patch(who, first.id, past, 'following');
+      expect([res.status, errorBody(res).details?.[0]?.code]).toEqual([400, 'series_in_past']);
+      expect([await seriesOf(who.employeeId), await rowsOf(who.employeeId)]).toEqual(before);
+      expect((await patch(who, first.id, past)).status).toBe(200);
+      expect((await read(who, first.id)).status).toBe('done');
+      expect(await calendarOf(who)).toHaveLength(before[1]!.length - 1);
+    });
+
+    it('goes on from the new day when the chosen one had been moved far away', async () => {
+      const who = await report('faraway');
+      const first = await weekly(who);
+      const [, second, third] = await calendarOf(who);
+      await patch(who, first.id, { date: addDays(soon, 24), time: '10:00' });
+      const day = addDays(today, 1);
+      const res = await patch(who, first.id, { date: day, time: '10:00' }, 'following');
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const items = await calendarOf(who);
+      expect(items.slice(0, 3).map((i) => [i.id, i.startDate])).toEqual([
+        [first.id, day],
+        [second!.id, addDays(day, 7)],
+        [third!.id, addDays(day, 14)],
+      ]);
+    });
+
+    it('leaves one where it is when its own day of the series has passed', async () => {
+      const who = await report('landing');
+      const first = await weekly(who, { date: addDays(today, 1) });
+      const [, second, third] = await calendarOf(who);
+      // as if each had been put off by 13 days on its own
+      await system.$executeRaw`
+        UPDATE "one_on_one" SET "series_date" = "series_date" - 13
+        WHERE "employee_id" = ${who.employeeId}::uuid`;
+      const body = { date: addDays(today, 1), time: '16:00' };
+      expect((await patch(who, first.id, body, 'following')).status).toBe(200);
+      expect(await whenOf(who, first.id)).toEqual([addDays(today, 1), '16:00', '16:30']);
+      expect(await whenOf(who, second!.id)).toEqual([second!.startDate, '10:00', '10:30']);
+      expect(await whenOf(who, third!.id)).toEqual([addDays(today, 2), '16:00', '16:30']);
+    });
+
     it('ends a series: later empty ones disappear, what somebody wrote is kept', async () => {
       const who = await report('ends');
       await weekly(who);
@@ -321,6 +440,159 @@ describe.skipIf(!testDbUrls())('1:1 meetings that repeat, in the calendar (real 
         expect(res.status, stranger.email).toBe(404);
       }
       expect((await seriesOf(who.employeeId))[0]!.endedOn).toBeNull();
+    });
+  });
+
+  // ---------------------------------------------------------------------------------------------
+  describe('two people at the same moment', () => {
+    /** Runs `request` while another transaction is open, which commits once the request waits for it. */
+    async function during<T>(
+      change: (tx: Prisma.TransactionClient) => Promise<unknown>,
+      request: () => PromiseLike<T>,
+    ): Promise<T> {
+      let answer: Promise<T> | undefined;
+      await system.$transaction(async (tx) => {
+        await change(tx);
+        answer = Promise.resolve(request());
+        await vi.waitFor(
+          async () => {
+            const [waiting] = await system.$queryRaw<{ n: bigint }[]>`
+              SELECT count(*) AS n FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+              WHERE NOT l.granted AND a.datname = current_database()`;
+            expect(Number(waiting!.n)).toBeGreaterThan(0);
+          },
+          { timeout: 4000, interval: 20 },
+        );
+      });
+      return answer!;
+    }
+
+    it('keeps what is being written while the series ends', async () => {
+      const who = await report('writing');
+      await weekly(who);
+      const [first, second, third, fourth] = await calendarOf(who);
+      const res = await during(
+        async (tx) => {
+          await tx.oneOnOne.update({
+            where: { id: second!.id },
+            data: { privateNotesManager: 'Just typed' },
+          });
+          await tx.oneOnOneActionItem.create({
+            data: {
+              tenantId: acme.tenantId,
+              oneOnOneId: third!.id,
+              ownerEmployeeId: who.employeeId,
+              title: 'Just added',
+            },
+          });
+        },
+        () => patch(who, first!.id, { status: 'cancelled' }, 'following'),
+      );
+      expect(res.status).toBe(200);
+      expect(await read(mia, second!.id)).toMatchObject({
+        status: 'cancelled',
+        privateNotes: 'Just typed',
+      });
+      const kept = await read(who, third!.id);
+      expect([kept.status, kept.actionItems.length]).toEqual(['cancelled', 1]);
+      expect((await open(who, fourth!.id)).status).toBe(404);
+    });
+
+    it('keeps it too when somebody leaves', async () => {
+      const who = await report('leaving');
+      await weekly(who);
+      const [, second, third] = await calendarOf(who);
+      await during(
+        (tx) =>
+          tx.oneOnOne.update({ where: { id: second!.id }, data: { sharedNotes: 'Handover' } }),
+        () => deactivate(who),
+      );
+      expect(await read(mia, second!.id)).toMatchObject({
+        status: 'cancelled',
+        sharedNotes: 'Handover',
+      });
+      expect((await open(mia, third!.id)).status).toBe(404);
+    });
+
+    it('says so to whoever writes into a meeting that disappears or is cancelled', async () => {
+      const who = await report('disappearing');
+      await weekly(who);
+      const [, second, third, fourth] = await calendarOf(who);
+      const gone = (id: string) => (tx: Prisma.TransactionClient) =>
+        tx.oneOnOne.delete({ where: { id } });
+      expect((await during(gone(second!.id), () => item(who, second!.id))).status).toBe(404);
+      const notes = () => patch(who, third!.id, { sharedNotes: 'Too late' });
+      expect((await during(gone(third!.id), notes)).status).toBe(404);
+      const cancelled = await during(
+        (tx) => tx.oneOnOne.update({ where: { id: fourth!.id }, data: { status: 'cancelled' } }),
+        () => item(who, fourth!.id),
+      );
+      expect([cancelled.status, errorBody(cancelled).params?.field]).toEqual([409, 'status']);
+    });
+
+    it('refuses a new time for all later ones when the chosen one has just moved', async () => {
+      const who = await report('crossing');
+      const first = await weekly(who);
+      const body = { date: addDays(soon, 1), time: '11:00' };
+      const elsewhere = zonedToUtc(soon, '17:00', ZONE)!;
+      const res = await during(
+        async (tx) => {
+          const [series] = await seriesOf(who.employeeId);
+          await tx.$queryRaw`SELECT "id" FROM "one_on_one_series" WHERE "id" = ${series!.id}::uuid FOR UPDATE`;
+          await tx.oneOnOne.update({
+            where: { id: first.id },
+            data: { scheduledAt: elsewhere },
+          });
+        },
+        () => patch(who, first.id, body, 'following'),
+      );
+      expect([res.status, errorBody(res).params?.field]).toEqual([409, 'changed']);
+      expect((await read(who, first.id)).time).toBe('17:00');
+      expect(await seriesOf(who.employeeId)).toHaveLength(1);
+    });
+  });
+
+  // ---------------------------------------------------------------------------------------------
+  describe('a new time zone of the workspace', () => {
+    it('keeps the clock time of a series, and the moment of everything else', async () => {
+      const far = 'America/New_York';
+      const nomad = await workspace('nomad');
+      const setZone = async (timeZone: string) => {
+        const res = await nomad.admin.agent.put(`${api}/settings/workspace`).send({ timeZone });
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+      };
+      await setZone(ZONE);
+      const boss = await onboard(nomad, 'nboss', 'manager');
+      const who = await onboard(nomad, 'nworker');
+      await assign(who, boss.employeeId, nomad);
+      const first = await weekly(who, { date: addDays(today, 5) });
+      const [, second, third] = await calendarOf(who);
+      const single = await made(who, { date: addDays(today, 6) });
+      await patch(who, first.id, { date: addDays(today, -2), time: '10:00' }); // it took place
+      await patch(who, second!.id, { date: second!.startDate, time: '18:00' }); // moved on its own
+      const instants = async () =>
+        new Map((await rowsOf(who.employeeId)).map((m) => [m.id, m.scheduledAt.toISOString()]));
+      const before = await instants();
+      const acmeRows = await system.oneOnOne.findMany({ where: { tenantId: acme.tenantId } });
+
+      await setZone(far);
+      const after = await instants();
+      for (const id of [first.id, second!.id, single.id])
+        expect(after.get(id)).toBe(before.get(id));
+      expect(after.get(third!.id)).toBe(zonedToUtc(third!.startDate, '10:00', far)!.toISOString());
+      expect(await whenOf(who, third!.id)).toEqual([third!.startDate, '10:00', '10:30']);
+      await sweep(new Date(Date.now() + 14 * 86_400_000));
+      const times = (await calendarOf(who, third!.startDate, addDays(third!.startDate, 92))).map(
+        (i) => i.startTime,
+      );
+      expect(times.length).toBeGreaterThan(after.size - 4);
+      expect(new Set(times)).toEqual(new Set(['10:00']));
+
+      await setZone(ZONE);
+      expect((await instants()).get(third!.id)).toBe(before.get(third!.id));
+      const other = await system.oneOnOne.findMany({ where: { tenantId: acme.tenantId } });
+      const atOf = (rows: typeof other) => new Map(rows.map((m) => [m.id, +m.scheduledAt]));
+      for (const [id, at] of atOf(acmeRows)) expect(atOf(other).get(id)).toBe(at);
     });
   });
 

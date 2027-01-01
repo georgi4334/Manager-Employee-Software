@@ -42,7 +42,7 @@ export const today = todayIn(ZONE);
 export const soon = addDays(today, 3);
 
 const { workspace, onboard } = httpWorkspaceHelpers(() => app);
-export { onboard };
+export { onboard, workspace };
 
 export const assign = async (
   who: { employeeId: string },

@@ -4,6 +4,7 @@ import {
   MAX_ITEMS_FROM_BEFORE,
   MAX_ONE_ON_ONE_MINUTES,
   addDays,
+  daysBetween,
   seriesInstant,
   todayIn,
   utcToZoned,
@@ -27,7 +28,7 @@ import { AuthorizationService } from '../../common/auth/authorization.service.js
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
-import { dateIn } from '../../infrastructure/prisma/db-values.js';
+import { dateIn, dateOut } from '../../infrastructure/prisma/db-values.js';
 import { conflict, forbidden, invalid, notFound } from '../../common/errors/app-errors.js';
 import {
   cancelAhead,
@@ -198,12 +199,17 @@ export class OneOnOnesService {
         durationMinutes: body.durationMinutes,
       };
       const seriesId = body.repeatWeeks
-        ? await openSeries(tx, {
-            ...pair,
-            intervalWeeks: body.repeatWeeks,
-            date: body.date,
-            time: body.time,
-          })
+        ? await openSeries(
+            tx,
+            {
+              ...pair,
+              intervalWeeks: body.repeatWeeks,
+              date: body.date,
+              time: body.time,
+            },
+            todayIn(zone, now),
+            now,
+          )
         : null;
       const created = await tx.oneOnOne.create({
         data: {
@@ -278,7 +284,7 @@ export class OneOnOnesService {
     row: Row,
     { status, date, time, durationMinutes, ...notes }: UpdateOneOnOneRequest,
   ): Promise<void> {
-    const { id, seriesId, seriesDate } = row;
+    const { id, seriesId, seriesDate, scheduledAt } = row;
     if (!seriesId || !seriesDate) {
       throw invalid('mode', 'not_recurring', 'The meeting does not repeat');
     }
@@ -289,24 +295,40 @@ export class OneOnOnesService {
       throw conflict('held', 'The meeting is over; change the next one');
     }
     const now = new Date();
-    const current = utcToZoned(row.scheduledAt, view.zone);
+    const meeting = { id, seriesId, seriesDate, scheduledAt };
+    const current = utcToZoned(scheduledAt, view.zone);
     if (status === 'cancelled') {
-      await endFollowing(tx, { id, seriesId, seriesDate }, now);
+      await endFollowing(tx, meeting, now);
       await this.notify(tx, row, view.me, 'cancelled', current.date);
       return;
     }
-    const to = { date: date ?? current.date, time: time ?? current.time };
-    const startsAt = date && time ? this.instant(date, time, view.zone) : row.scheduledAt;
+    const startsAt = date && time ? this.instant(date, time, view.zone) : scheduledAt;
+    const moved = date !== undefined && startsAt.getTime() !== scheduledAt.getTime();
+    if (!moved && durationMinutes === undefined) return;
+    if (moved && date < view.today) {
+      // Every later meeting would move back too and count as held.
+      throw invalid('date', 'series_in_past', 'A series cannot move to a day that has passed');
+    }
     await moveFollowing(
       tx,
-      { id, seriesId, seriesDate },
-      { ...to, startsAt, durationMinutes: durationMinutes ?? row.durationMinutes },
+      meeting,
+      {
+        ...(moved
+          ? {
+              move: {
+                startsAt,
+                // a new day: the series goes on from there, wherever this one had been moved to on its own
+                days: date === current.date ? 0 : daysBetween(dateOut(seriesDate), date),
+              },
+            }
+          : {}),
+        ...(moved && time !== current.time ? { time } : {}),
+        ...(durationMinutes !== undefined ? { durationMinutes } : {}),
+      },
       view.zone,
       now,
     );
-    if (startsAt.getTime() !== row.scheduledAt.getTime()) {
-      await this.notify(tx, row, view.me, 'rescheduled', to.date);
-    }
+    if (moved) await this.notify(tx, row, view.me, 'rescheduled', date);
   }
 
   addActionItem(
@@ -316,9 +338,11 @@ export class OneOnOnesService {
   ): Promise<OneOnOneDetail> {
     return this.db.tx(async (tx) => {
       const me = await this.me(tx, actor);
+      await this.find(tx, me, id);
+      // One item after another (the limit), and never into a meeting that is disappearing with its series.
+      await tx.$queryRaw`SELECT "id" FROM "one_on_one" WHERE "id" = ${id}::uuid FOR UPDATE`;
       const row = await this.find(tx, me, id);
       this.assertOpen(row);
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
       const count = await tx.oneOnOneActionItem.count({ where: { oneOnOneId: id } });
       if (count >= MAX_ACTION_ITEMS) {
         throw invalid('title', 'too_many', 'A meeting holds at most 20 action items');

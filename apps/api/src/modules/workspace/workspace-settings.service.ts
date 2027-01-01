@@ -7,6 +7,7 @@ import {
 } from '@intime/contracts';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AppException } from '../../common/errors/app-exception.js';
+import { WorkspaceLifecycle } from '../../common/lifecycle/workspace-lifecycle.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -24,6 +25,7 @@ export class WorkspaceSettingsService {
     private readonly db: TenantDb,
     private readonly context: TenantContext,
     private readonly audit: AuditService,
+    private readonly lifecycle: WorkspaceLifecycle,
   ) {}
 
   get(actor: RequestAuth): Promise<WorkspaceSettings> {
@@ -52,6 +54,10 @@ export class WorkspaceSettingsService {
       }
       if (Object.keys(tenant).length > 0) {
         await tx.tenant.update({ where: { id }, data: tenant });
+      }
+      if (tenant.defaultTimezone) {
+        const zones = { from: before.timeZone, to: tenant.defaultTimezone };
+        await this.lifecycle.timeZoneChanged(tx, zones);
       }
       if (body.country !== undefined && body.country !== before.country) {
         await this.leaveSettings(tx);

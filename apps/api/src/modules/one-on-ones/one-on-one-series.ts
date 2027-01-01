@@ -1,6 +1,5 @@
 import {
   addDays,
-  daysBetween,
   oneOnOneDates,
   oneOnOneReminderDue,
   seriesInstant,
@@ -59,17 +58,46 @@ async function lock(tx: TenantTx, id: string): Promise<Series | null> {
   return tx.oneOnOneSeries.findUnique({ where: { id }, select: SERIES });
 }
 
+/** A planned meeting of a series as the caller read it. */
+export interface SeriesMeeting {
+  id: string;
+  seriesId: string;
+  seriesDate: Date;
+  scheduledAt: Date;
+}
+
 /** The series of a meeting, locked; refused when the other person has just moved or cancelled it. */
-async function lockFor(tx: TenantTx, meeting: { id: string; seriesId: string }): Promise<Series> {
+async function lockFor(tx: TenantTx, meeting: SeriesMeeting): Promise<Series> {
   const series = await lock(tx, meeting.seriesId);
   const fresh = await tx.oneOnOne.findUnique({
     where: { id: meeting.id },
-    select: { seriesId: true, status: true },
+    select: { seriesId: true, status: true, scheduledAt: true },
   });
-  if (!series || fresh?.seriesId !== series.id || fresh.status !== 'scheduled') {
+  if (
+    !series ||
+    fresh?.seriesId !== series.id ||
+    fresh.status !== 'scheduled' ||
+    fresh.scheduledAt.getTime() !== meeting.scheduledAt.getTime()
+  ) {
     throw conflict('changed', 'The meeting has just been changed');
   }
   return series;
+}
+
+/**
+ * Planned meetings in order, locked before anybody looks whether they are empty: notes and action items that are being
+ * saved right now are waited for, and what comes later finds the meeting gone or cancelled.
+ */
+async function lockPlanned(tx: TenantTx, where: Prisma.OneOnOneWhereInput): Promise<Planned[]> {
+  const found = await tx.oneOnOne.findMany({ where, select: { id: true } });
+  if (found.length === 0) return [];
+  const ids = found.map((m) => m.id);
+  await tx.$queryRaw`SELECT "id" FROM "one_on_one" WHERE "id" = ANY(${ids}::uuid[]) ORDER BY "id" FOR UPDATE`;
+  return tx.oneOnOne.findMany({
+    where: { AND: [where, { id: { in: ids } }] },
+    select: PLANNED,
+    orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
+  });
 }
 
 /** Creates the meetings that are missing up to the horizon; running it again adds nothing. */
@@ -106,14 +134,36 @@ export interface NewSeries {
   durationMinutes: number;
 }
 
-/** A new series without meetings yet; a second one that goes on between the same two people is a conflict. */
-export async function openSeries(tx: TenantTx, body: NewSeries): Promise<string> {
+/**
+ * A new series without meetings yet; a second one that goes on between the same two people is a conflict. One that has
+ * nothing planned any more (every meeting was cancelled on its own) could not be ended by anybody, so it ends here.
+ */
+export async function openSeries(
+  tx: TenantTx,
+  body: NewSeries,
+  today: string,
+  now: Date,
+): Promise<string> {
+  const { managerEmployeeId, employeeId } = body;
+  const open = await tx.oneOnOneSeries.findFirst({
+    where: { managerEmployeeId, employeeId, endedOn: null },
+    select: { id: true },
+  });
+  if (open) {
+    await lock(tx, open.id);
+    const planned = await tx.oneOnOne.count({
+      where: { seriesId: open.id, status: 'scheduled', scheduledAt: { gt: now } },
+    });
+    if (planned === 0) {
+      await tx.oneOnOneSeries.update({ where: { id: open.id }, data: { endedOn: dateIn(today) } });
+    }
+  }
   const { id } = await guardUnique(
     () =>
       tx.oneOnOneSeries.create({
         data: {
-          managerEmployeeId: body.managerEmployeeId,
-          employeeId: body.employeeId,
+          managerEmployeeId,
+          employeeId,
           intervalWeeks: body.intervalWeeks,
           startDate: dateIn(body.date),
           startTime: body.time,
@@ -137,20 +187,30 @@ export async function fillSeries(
   return series && !series.endedOn ? addMissing(tx, series, zone, now) : 0;
 }
 
+/** What changes for a meeting and all later ones; what is left out stays as the series has it. */
+export interface FollowingChange {
+  /** The new start of the chosen meeting, and by how many days the dates of the series move. */
+  move?: { startsAt: Date; days: number };
+  /** A new time of day for the later ones too. */
+  time?: string;
+  durationMinutes?: number;
+}
+
 /**
- * Moves a planned meeting and all later ones: the old series ends the day before, a new one starts at the new date. The
- * later meetings move along by as many days, with their notes; cancelled and held ones only change their series.
+ * Changes a planned meeting and all later ones: the old series ends the day before, a new one starts there. The later
+ * meetings move along by as many days, with their notes; cancelled and held ones only change their series. Only what
+ * was changed applies to them: a new time does not pass on the day the chosen one had been moved to on its own.
  */
 export async function moveFollowing(
   tx: TenantTx,
-  meeting: { id: string; seriesId: string; seriesDate: Date },
-  to: { date: string; time: string; startsAt: Date; durationMinutes: number },
+  meeting: SeriesMeeting,
+  { move, time, durationMinutes }: FollowingChange,
   zone: string,
   now: Date,
 ): Promise<void> {
   const old = await lockFor(tx, meeting);
   const from = dateOut(meeting.seriesDate);
-  const shift = daysBetween(from, to.date);
+  const shift = move?.days ?? 0;
   await tx.oneOnOneSeries.update({
     where: { id: old.id },
     data: { endedOn: dateIn(addDays(from, -1)) },
@@ -160,9 +220,9 @@ export async function moveFollowing(
       managerEmployeeId: old.managerEmployeeId,
       employeeId: old.employeeId,
       intervalWeeks: old.intervalWeeks,
-      startDate: dateIn(to.date),
-      startTime: to.time,
-      durationMinutes: to.durationMinutes,
+      startDate: dateIn(addDays(from, shift)),
+      startTime: time ?? old.startTime,
+      durationMinutes: durationMinutes ?? old.durationMinutes,
       endedOn: old.endedOn ? dateIn(addDays(dateOut(old.endedOn), shift)) : null,
     },
     select: SERIES,
@@ -175,19 +235,18 @@ export async function moveFollowing(
   for (const row of rows) {
     const chosen = row.id === meeting.id;
     const date = addDays(dateOut(row.seriesDate!), shift);
-    const startsAt = chosen ? to.startsAt : seriesInstant(date, to.time, zone);
-    const moves = chosen || (row.status === 'scheduled' && row.scheduledAt > now);
+    const planned = chosen || (row.status === 'scheduled' && row.scheduledAt > now);
+    const startsAt = chosen ? move?.startsAt : seriesInstant(date, next.startTime, zone);
+    // A later one never lands in the past, where it would count as held: then it stays where it is.
+    const moves = planned && move && startsAt && (chosen || startsAt > now);
     await tx.oneOnOne.update({
       where: { id: row.id },
       data: {
         seriesId: next.id,
         seriesDate: dateIn(date),
+        ...(planned && durationMinutes ? { durationMinutes } : {}),
         ...(moves
-          ? {
-              scheduledAt: startsAt,
-              durationMinutes: to.durationMinutes,
-              remindedAt: remindedFromStart(startsAt, zone, now),
-            }
+          ? { scheduledAt: startsAt, remindedAt: remindedFromStart(startsAt, zone, now) }
           : {}),
       },
     });
@@ -214,26 +273,16 @@ async function cancelAll(
 }
 
 /** Ends the series with this meeting: it is cancelled, later ones disappear unless somebody wrote something there. */
-export async function endFollowing(
-  tx: TenantTx,
-  meeting: { id: string; seriesId: string; seriesDate: Date },
-  now: Date,
-): Promise<void> {
+export async function endFollowing(tx: TenantTx, meeting: SeriesMeeting, now: Date): Promise<void> {
   const series = await lockFor(tx, meeting);
   await tx.oneOnOneSeries.update({
     where: { id: series.id },
     data: { endedOn: dateIn(addDays(dateOut(meeting.seriesDate), -1)) },
   });
-  const ahead = await tx.oneOnOne.findMany({
-    where: {
-      seriesId: series.id,
-      status: 'scheduled',
-      OR: [
-        { id: meeting.id },
-        { seriesDate: { gt: meeting.seriesDate }, scheduledAt: { gt: now } },
-      ],
-    },
-    select: PLANNED,
+  const ahead = await lockPlanned(tx, {
+    seriesId: series.id,
+    status: 'scheduled',
+    OR: [{ id: meeting.id }, { seriesDate: { gt: meeting.seriesDate }, scheduledAt: { gt: now } }],
   });
   await cancelAll(tx, ahead, (m) => m.id === meeting.id);
 }
@@ -263,14 +312,50 @@ export async function cancelAhead(
     where: { id: { in: open.map((s) => s.id) } },
     data: { endedOn: dateIn(today) },
   });
-  const ahead = await tx.oneOnOne.findMany({
-    where: { ...pairs, status: 'scheduled', scheduledAt: { gt: now } },
-    select: PLANNED,
-    orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
+  const ahead = await lockPlanned(tx, {
+    ...pairs,
+    status: 'scheduled',
+    scheduledAt: { gt: now },
   });
   const next = new Map<string, string>();
   for (const m of ahead) if (m.seriesId && !next.has(m.seriesId)) next.set(m.seriesId, m.id);
   await cancelAll(tx, ahead, (m) => !m.seriesId || next.get(m.seriesId) === m.id);
+}
+
+/**
+ * The workspace has a new time zone: a series keeps its clock time, so its planned meetings move to the same time there.
+ * One that was moved on its own, or held, keeps its instant, like a single meeting (ADR 0043).
+ */
+export async function keepClockTimes(
+  tx: TenantTx,
+  { from, to }: { from: string; to: string },
+  now: Date,
+): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "one_on_one_series" ORDER BY "id" FOR UPDATE`;
+  const ahead = await tx.oneOnOne.findMany({
+    where: { status: 'scheduled', scheduledAt: { gt: now }, seriesId: { not: null } },
+    select: {
+      id: true,
+      scheduledAt: true,
+      seriesDate: true,
+      series: { select: { startTime: true } },
+    },
+  });
+  // Many series share a day and a time: one statement for each of those, not for each meeting.
+  const moves = new Map<number, string[]>();
+  for (const { id, scheduledAt, seriesDate, series } of ahead) {
+    if (!series || !seriesDate) continue;
+    const date = dateOut(seriesDate);
+    if (scheduledAt.getTime() !== seriesInstant(date, series.startTime, from).getTime()) continue;
+    const at = seriesInstant(date, series.startTime, to).getTime();
+    moves.set(at, [...(moves.get(at) ?? []), id]);
+  }
+  for (const [at, ids] of moves) {
+    await tx.oneOnOne.updateMany({
+      where: { id: { in: ids } },
+      data: { scheduledAt: new Date(at) },
+    });
+  }
 }
 
 /**
