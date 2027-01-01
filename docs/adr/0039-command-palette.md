@@ -40,7 +40,7 @@ people, projects and tasks, and starts the common actions, is the usual answer.
 ## Update: trigger, scopes, highlights
 
 - **Trigger**: it stays in the header next to the notifications. On `md+` it is wider and reads "Search people,
-  projects, pages…" (also its name); the shortcut is two key caps (`Ctrl`/`Strg` or `⌘`, and `K`, `aria-hidden`, the
+  projects, pages…" (also its name) and gives way when the header is short of room; from `lg` the shortcut is two key caps (`Ctrl`/`Strg` or `⌘`, and `K`, `aria-hidden`, the
   shortcut stays in `aria-keyshortcuts`). Hover and keyboard focus turn its border brand orange. Phones keep the icon
   button.
 - **Scopes**: chips under the input (All, Pages, People, Projects, Tasks; a `radiogroup`) narrow the results. People,

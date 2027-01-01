@@ -13,7 +13,9 @@ export function Topbar() {
     <header className="sticky top-0 z-10 flex h-16 has-[[data-bell-panel]]:z-40 has-[[data-clock-panel]]:z-40 items-center justify-between bg-background/90 px-4 backdrop-blur-xl md:px-6">
       {/* the narrowest phones have room for the mark only */}
       <Logo className="text-lg max-[359px]:[&>span]:sr-only md:hidden" markClassName="size-8" />
-      <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+      {/* When room is short the search gives way, never the buttons after it. Below `lg` the panels hang from this
+          group: from their own button they would reach under the side menu. */}
+      <div className="relative ml-auto flex min-w-0 items-center gap-0.5 sm:gap-1">
         <CommandPalette />
         <WorkingTime />
         <NotificationBell />

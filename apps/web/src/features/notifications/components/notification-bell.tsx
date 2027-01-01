@@ -28,7 +28,7 @@ export function NotificationBell() {
   const { presence, root, trigger, onBlur, panelId, expanded, toggle, close } = useHeaderPanel();
 
   return (
-    <div ref={root} onBlur={onBlur} className="relative">
+    <div ref={root} onBlur={onBlur} className="lg:relative">
       <button
         ref={trigger}
         type="button"

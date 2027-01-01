@@ -50,7 +50,7 @@ export function WorkingTime() {
   const hasTimer = mayLog && !noTimer;
   if (!hasClock && !hasTimer) return null;
   // Keeps its place before the first answer, so the search beside it does not jump.
-  if (!(hasClock ? clock : timer).isFetched) return <span className="h-11 w-11 sm:w-28" />;
+  if (!(hasClock ? clock : timer).isFetched) return <span className="h-11 w-11 shrink-0 lg:w-28" />;
 
   const status = hasClock ? clock.data : undefined;
   const open = status?.open;
@@ -70,7 +70,7 @@ export function WorkingTime() {
   const Icon = hasClock ? Clock : Timer;
 
   return (
-    <div ref={root} onBlur={onBlur} className="relative">
+    <div ref={root} onBlur={onBlur} className="shrink-0 lg:relative">
       <button
         ref={trigger}
         type="button"
@@ -81,8 +81,8 @@ export function WorkingTime() {
       >
         <span
           className={cn(
-            'flex h-9 items-center justify-center gap-2 rounded-full border border-border bg-surface px-3 text-sm font-semibold tabular-nums transition-colors group-hover:border-brand group-aria-expanded:border-brand',
-            !open && 'max-sm:w-9 max-sm:px-0',
+            'flex h-9 items-center justify-center gap-2 rounded-full border border-border bg-surface px-3 text-sm font-semibold whitespace-nowrap tabular-nums transition-colors group-hover:border-brand group-aria-expanded:border-brand',
+            !open && 'max-lg:w-9 max-lg:px-0',
           )}
         >
           {open ? (
@@ -92,11 +92,11 @@ export function WorkingTime() {
             />
           ) : (
             <Icon
-              className={cn('size-5 sm:size-4', (hasClock || running) && 'text-primary')}
+              className={cn('size-5 lg:size-4', (hasClock || running) && 'text-primary')}
               aria-hidden="true"
             />
           )}
-          {text && <span className={cn(!open && 'max-sm:hidden')}>{text}</span>}
+          {text && <span className={cn(!open && 'max-lg:hidden')}>{text}</span>}
           {hasClock && running && <Timer className="size-4 text-primary" aria-hidden="true" />}
         </span>
       </button>

@@ -49,7 +49,7 @@ export function CommandPalette() {
         <span className="sr-only md:not-sr-only md:min-w-0 md:flex-1 md:truncate md:text-left">
           {t('trigger')}
         </span>
-        <span aria-hidden="true" className="hidden shrink-0 items-center gap-1 md:flex">
+        <span aria-hidden="true" className="hidden shrink-0 items-center gap-1 lg:flex">
           <KeyCap>{onMac() ? '⌘' : t('keys.ctrl')}</KeyCap>
           <KeyCap>K</KeyCap>
         </span>
