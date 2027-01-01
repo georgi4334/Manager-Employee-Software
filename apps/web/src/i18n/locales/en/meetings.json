@@ -97,7 +97,7 @@
     "legend": "Applies to",
     "this": "Only this one",
     "following": "This and all later ones",
-    "moveHint": "Later ones move along by as many days and take the new time and length.",
+    "moveHint": "Later ones go on from the new day and take the new time and length.",
     "cancelHint": "Later ones disappear. Those with notes or action items are kept as cancelled."
   },
   "cancel": {
@@ -118,6 +118,7 @@
     "cancelled": "This meeting was cancelled and can no longer be changed.",
     "held": "This 1:1 is over. Change the next one instead.",
     "changed": "The other person has just changed this 1:1. Please look at it again.",
-    "series": "You two already have a repeating 1:1. End that one first."
+    "series": "You two already have a repeating 1:1. End that one first.",
+    "series_in_past": "A repeating 1:1 cannot move to a day that has passed."
   }
 }

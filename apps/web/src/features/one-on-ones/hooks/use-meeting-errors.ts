@@ -8,6 +8,7 @@ const RULES = [
   'nonexistent_time',
   'not_participant',
   'too_many',
+  'series_in_past',
 ] as const;
 type Rule = (typeof RULES)[number];
 

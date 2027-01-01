@@ -194,7 +194,7 @@ describe('only this one, or this and all later ones', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const second = await change();
     await user.click(second.getByText('This and all later ones'));
-    expect(second.getByText(/Later ones move along/)).toBeInTheDocument();
+    expect(second.getByText(/Later ones go on from the new day/)).toBeInTheDocument();
     await user.click(second.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.mode).toEqual([null, 'following']));
     expect(calls.patch).toEqual([
@@ -239,6 +239,31 @@ describe('only this one, or this and all later ones', () => {
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     }
+  });
+
+  it('says that a series cannot move to a day that has passed, and stays open', async () => {
+    as('employee');
+    const m = detail(1, { repeatWeeks: 1 });
+    serveDetail(m);
+    server.use(
+      http.patch(`${API}/one-on-ones/${m.id}`, () =>
+        errorResponse('VALIDATION_FAILED', 400, {
+          details: [{ path: 'date', code: 'series_in_past', message: 'In the past' }],
+        }),
+      ),
+    );
+    await renderApp(`/one-on-ones/${m.id}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Change the time' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Change the time' }));
+    await user.click(dialog.getByText('This and all later ones'));
+    await user.clear(dialog.getByLabelText('Date'));
+    await user.type(dialog.getByLabelText('Date'), '2026-10-01');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(
+      await dialog.findByText('A repeating 1:1 cannot move to a day that has passed.'),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('closes without sending when nothing changed', async () => {
