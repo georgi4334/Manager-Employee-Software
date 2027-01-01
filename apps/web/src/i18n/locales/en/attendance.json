@@ -26,6 +26,10 @@
     "checkOut": "Check out",
     "working": "Working since {{start}} ({{mode}})"
   },
+  "quick": {
+    "today": "Today",
+    "openSince": "Checked in since {{day}}, {{start}} ({{mode}})"
+  },
   "today": {
     "total": "Recorded today: {{duration}}",
     "records": "Today's records",

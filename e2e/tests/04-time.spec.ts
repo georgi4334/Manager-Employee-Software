@@ -23,6 +23,16 @@ test('an employee tracks time with the timer and by hand, and submits the week',
   await expect(page.getByText('Focus work')).toBeVisible();
   await expect(page.getByText('0:01 h').first()).toBeVisible(); // at least a minute, rounded up
 
+  // the header offers the same project again, from any page
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: /^Working time/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Working time' });
+  await panel.getByRole('button', { name: 'WEB-1 · Website relaunch' }).click();
+  await expect(panel.getByText('Running on WEB-1 · Website relaunch')).toBeVisible();
+  await panel.getByRole('button', { name: 'Stop' }).click();
+  await panel.getByRole('button', { name: 'WEB-1 · Website relaunch' }).waitFor();
+  await page.goto('/time');
+
   // by hand: a bad duration, a good one, and a day over 24 hours
   await page.getByRole('button', { name: 'Add time' }).click();
   const form = page.getByRole('form', { name: 'Add time' });

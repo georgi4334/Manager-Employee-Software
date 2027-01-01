@@ -242,6 +242,7 @@ describe('the clock', () => {
           }),
         );
         reloadReminderState();
+        serve({ status: status({ today: '2026-10-20', open: openRecord() }) });
         await renderApp('/notifications');
         const alert = await screen.findByRole('alert');
         expect(alert).toHaveTextContent('Your 8 hours are done');
@@ -256,6 +257,22 @@ describe('the clock', () => {
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+
+    it('is dropped on any page once the record is checked out', async () => {
+      window.localStorage.setItem(
+        REMINDER_STORAGE_KEY,
+        JSON.stringify({
+          recordId: uuid(109),
+          at: new Date(Date.now() + 3600_000).toISOString(),
+          time: '16:00',
+        }),
+      );
+      reloadReminderState();
+      serve({ status: status({ today: '2026-10-20' }) });
+      await renderApp('/notifications');
+      await waitFor(() => expect(stored()).toBeNull());
+      expect(screen.queryByText('Your 8 hours are done')).not.toBeInTheDocument();
     });
 
     it('drops a reminder found long after its time instead of going off late', async () => {

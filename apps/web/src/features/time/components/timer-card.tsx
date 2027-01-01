@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { TimeEntry } from '@intime/contracts';
-import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
@@ -14,25 +13,8 @@ import { useStartTimer } from '../api/start-timer';
 import { useStopTimer } from '../api/stop-timer';
 import { useTimeErrors } from '../hooks/use-time-errors';
 import { timerFormSchema, toStartTimer, type TimerFormValues } from '../utils/forms';
+import { Elapsed } from './elapsed';
 import { TargetFields } from './target-fields';
-
-/** H:MM:SS since the timer started; ticks every second while shown. */
-function Elapsed({ startedAt }: { startedAt: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const seconds = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1000));
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return (
-    <time className="text-3xl font-semibold tabular-nums" dateTime={`PT${h}H${m}M${s}S`}>
-      {h}:{String(m).padStart(2, '0')}:{String(s).padStart(2, '0')}
-    </time>
-  );
-}
 
 export function TimerCard() {
   const { t } = useTranslation('time');
@@ -70,7 +52,9 @@ function Running({ timer }: { timer: TimeEntry }) {
         })}
         {timer.task && ` · ${timer.task.key}`}
       </p>
-      {timer.startedAt && <Elapsed startedAt={timer.startedAt} />}
+      {timer.startedAt && (
+        <Elapsed startedAt={timer.startedAt} className="text-3xl font-semibold tabular-nums" />
+      )}
       {timer.note && <p className="text-sm">{timer.note}</p>}
     </div>
   );

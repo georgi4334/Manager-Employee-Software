@@ -75,5 +75,12 @@
   "sidebar": {
     "collapse": "Menü einklappen",
     "expand": "Menü ausklappen"
+  },
+  "workingTime": {
+    "title": "Arbeitszeit",
+    "checkIn": "Einstempeln",
+    "forgotten": "Abmeldung fehlt",
+    "timer": "Timer",
+    "timerOn": "Timer läuft"
   }
 }

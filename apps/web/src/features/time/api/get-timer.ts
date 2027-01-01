@@ -10,6 +10,8 @@ export const getTimerQueryOptions = () =>
     queryKey: timeKeys.timer,
     queryFn: getTimer,
     retry: false,
+    refetchOnWindowFocus: true,
   });
 
+/** Re-read when the page comes back to the front: the timer may have been started or stopped elsewhere. */
 export const useTimer = (enabled = true) => useQuery({ ...getTimerQueryOptions(), enabled });

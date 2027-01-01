@@ -116,6 +116,15 @@ for (const variant of variants) {
       await page.getByRole('button', { name: 'Profile and settings' }).click();
       found.push(...(await scan(page, '/ (profile drawer)')));
       await page.keyboard.press('Escape');
+      // the working-time panel of the header: the places to check in with, the last projects
+      await page.getByRole('button', { name: /^Working time/ }).click();
+      await page
+        .getByRole('dialog', { name: 'Working time' })
+        .getByRole('button')
+        .first()
+        .waitFor();
+      found.push(...(await scan(page, '/ (working time panel)')));
+      await page.keyboard.press('Escape');
       // the dashboard while it is being arranged
       await settle(page, '/');
       await page.getByRole('button', { name: 'Customize' }).click();
@@ -276,10 +285,10 @@ for (const variant of variants) {
       found.push(...(await scan(page, '/leave settings (company day dialog)')));
       await settle(page, '/leave?tab=approvals');
       await page
-        .getByRole('button', { name: /^Check the project impact/ })
+        .getByRole('button', { name: /^Check impact/ })
         .first()
         .click();
-      found.push(...(await scan(page, '/leave approvals (project impact open)')));
+      found.push(...(await scan(page, '/leave approvals (impact open)')));
       expect(found).toEqual([]);
     });
   });

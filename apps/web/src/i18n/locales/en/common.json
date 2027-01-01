@@ -75,5 +75,12 @@
   "sidebar": {
     "collapse": "Collapse menu",
     "expand": "Expand menu"
+  },
+  "workingTime": {
+    "title": "Working time",
+    "checkIn": "Check in",
+    "forgotten": "Check-out missing",
+    "timer": "Timer",
+    "timerOn": "Timer running"
   }
 }

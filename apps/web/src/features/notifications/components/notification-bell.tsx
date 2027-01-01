@@ -1,12 +1,12 @@
 import { ArrowRight, Bell, Settings } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { paths } from '@/config/paths';
+import { useHeaderPanel } from '@/hooks/use-header-panel';
 import { useMessages } from '@/hooks/use-messages';
-import { usePresence } from '@/hooks/use-presence';
 import { useNotifications } from '../api/get-notifications';
 import type { NotificationFilter } from '../api/keys';
 import { useArrivals } from '../hooks/use-arrivals';
@@ -25,47 +25,16 @@ export function NotificationBell() {
   // The bell rings when something new arrives; the badge pops on every change of the count.
   const { unread, news } = useArrivals();
   const badge = unread > 99 ? '99+' : String(unread);
-  const [open, setOpen] = useState(false);
-  const presence = usePresence(open, 140);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-  const { pathname } = useLocation();
-
-  // Any navigation closes the panel.
-  const [path, setPath] = useState(pathname);
-  if (path !== pathname) {
-    setPath(pathname);
-    setOpen(false);
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const { presence, root, trigger, onBlur, panelId, expanded, toggle, close } = useHeaderPanel();
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} onBlur={onBlur} className="relative">
       <button
         ref={trigger}
         type="button"
         aria-label={t('bell', { count: unread })}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        {...expanded}
+        onClick={toggle}
         className="relative flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:text-primary active:text-primary aria-expanded:text-primary"
       >
         <Bell
@@ -84,12 +53,7 @@ export function NotificationBell() {
         )}
       </button>
       {presence.mounted && (
-        <NotificationPanel
-          id={panelId}
-          state={presence.state}
-          unread={unread}
-          onClose={() => setOpen(false)}
-        />
+        <NotificationPanel id={panelId} state={presence.state} unread={unread} onClose={close} />
       )}
     </div>
   );
