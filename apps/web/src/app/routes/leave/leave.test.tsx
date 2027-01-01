@@ -207,7 +207,13 @@ describe('requesting leave', () => {
     server.use(
       http.post(`${API}/leave/requests/preview`, async ({ request: r }) => {
         previews.push(await r.json());
-        return HttpResponse.json({ days: 4.5, dates: [], remainingAfter: 10, enough: true });
+        return HttpResponse.json({
+          days: 4.5,
+          dates: [],
+          remainingAfter: 10,
+          enough: true,
+          team: { size: 6, away: 2 },
+        });
       }),
       http.post(`${API}/leave/requests`, async ({ request: r }) => {
         bodies.push(await r.json());
@@ -220,6 +226,7 @@ describe('requesting leave', () => {
     await user.click(screen.getByLabelText(/Ends at noon/));
     expect(await screen.findByText('4.5 working days will be counted.')).toBeInTheDocument();
     expect(screen.getByText('Remaining after this request: 10')).toBeInTheDocument();
+    expect(screen.getByText('Teammates away then: 2 of 6')).toBeInTheDocument();
     expect(previews.at(-1)).toEqual({
       leaveTypeId: ANNUAL,
       startDate: FUTURE,
@@ -250,6 +257,24 @@ describe('requesting leave', () => {
     await waitFor(() =>
       expect(screen.queryByText('Request sent. It waits for approval.')).not.toBeInTheDocument(),
     );
+  });
+
+  it('says nothing about teammates without a team, and says so when nobody is away', async () => {
+    serve();
+    let team: { size: number; away: number } | null = null;
+    server.use(
+      http.post(`${API}/leave/requests/preview`, () =>
+        HttpResponse.json({ days: 5, dates: [], remainingAfter: 10, enough: true, team }),
+      ),
+    );
+    await renderApp('/leave');
+    const user = userEvent.setup();
+    await fill(user, 'Annual leave');
+    expect(await screen.findByText('5 working days will be counted.')).toBeInTheDocument();
+    expect(screen.queryByText(/Teammates away/)).not.toBeInTheDocument();
+    team = { size: 1, away: 0 };
+    await user.click(screen.getByLabelText(/Ends at noon/));
+    expect(await screen.findByText('Teammates away then: 0 of 1')).toBeInTheDocument();
   });
 
   it('warns when there are too few days left, and when the dates contain no working day', async () => {

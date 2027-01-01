@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { useDialogBusy } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
 import { useMessages } from '@/hooks/use-messages';
+import { cn } from '@/utils/cn';
 import { formatNumber } from '@/utils/format';
 import { useCreateRequest } from '../api/create-request';
 import { useLeaveTypes } from '../api/get-leave-types';
@@ -149,6 +150,14 @@ export function RequestForm({ onSent }: { onSent: (text: string) => void }) {
                       value: formatNumber(result.remainingAfter, language),
                     })
                   : t('form.preview.notEnough')}
+              </p>
+            )}
+            {result.team && (
+              <p className={cn('text-sm', result.team.away === 0 && 'text-muted-foreground')}>
+                {t('form.preview.team', {
+                  away: formatNumber(result.team.away, language),
+                  size: formatNumber(result.team.size, language),
+                })}
               </p>
             )}
           </>

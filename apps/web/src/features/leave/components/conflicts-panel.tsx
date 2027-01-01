@@ -1,9 +1,12 @@
+import type { LeaveConflicts } from '@intime/contracts';
 import {
   CheckCircle2,
   ChevronDown,
   Flag,
   FolderKanban,
   ListChecks,
+  SearchCheck,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -11,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { TargetBar } from '@/components/ui/progress';
 import { cn } from '@/utils/cn';
-import { formatDay, formatNumber } from '@/utils/format';
+import { formatDay, formatDayRange, formatNumber } from '@/utils/format';
 import { useLeaveConflicts } from '../api/get-leave-conflicts';
 import { useLeaveErrors } from '../hooks/use-leave-errors';
 
@@ -53,7 +56,33 @@ function DueRow({ label, date }: { label: string; date: string }) {
   );
 }
 
-/** On demand: the projects, milestones and tasks a request collides with. Informational, never blocking. */
+/** Teammates who are away on the same days: name, dates and whether their request still waits. */
+function AwayGroup({ away }: { away: LeaveConflicts['away'] }) {
+  const { t, i18n } = useTranslation('leave');
+  const language = i18n.resolvedLanguage ?? 'en';
+  return (
+    <ImpactGroup
+      icon={Users}
+      title={t('conflicts.away')}
+      count={formatNumber(new Set(away.map((a) => a.employeeId)).size, language)}
+    >
+      {away.map((a) => (
+        <li
+          key={`${a.employeeId}-${a.startDate}`}
+          className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 last:pb-0"
+        >
+          <span className="min-w-0 break-words font-medium">{`${a.firstName} ${a.lastName}`}</span>
+          <span className="tabular-nums">
+            {formatDayRange(a.startDate, a.endDate, language)}
+            {a.status === 'pending' && ` · ${t('status.pending')}`}
+          </span>
+        </li>
+      ))}
+    </ImpactGroup>
+  );
+}
+
+/** On demand: who else is away, and the projects, milestones and tasks a request collides with. Never blocking. */
 export function ConflictsPanel({ requestId, name }: { requestId: string; name: string }) {
   const { t, i18n } = useTranslation('leave');
   const language = i18n.resolvedLanguage ?? 'en';
@@ -62,7 +91,9 @@ export function ConflictsPanel({ requestId, name }: { requestId: string; name: s
   const [open, setOpen] = useState(false);
   const query = useLeaveConflicts(requestId, open);
   const data = query.data;
-  const none = data && data.assignments.length + data.milestones.length + data.tasks.length === 0;
+  const none =
+    data &&
+    data.away.length + data.assignments.length + data.milestones.length + data.tasks.length === 0;
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface">
@@ -74,7 +105,7 @@ export function ConflictsPanel({ requestId, name }: { requestId: string; name: s
         onClick={() => setOpen(!open)}
         className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold hover:bg-surface-muted focus-visible:-outline-offset-2"
       >
-        <FolderKanban className="size-4 shrink-0 text-accent-foreground" aria-hidden="true" />
+        <SearchCheck className="size-4 shrink-0 text-accent-foreground" aria-hidden="true" />
         <span className="min-w-0 flex-1">{t(open ? 'conflicts.hide' : 'conflicts.show')}</span>
         <ChevronDown
           className={cn(
@@ -100,6 +131,7 @@ export function ConflictsPanel({ requestId, name }: { requestId: string; name: s
           )}
           {data && !none && (
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-3">
+              {data.away.length > 0 && <AwayGroup away={data.away} />}
               {data.assignments.length > 0 && (
                 <ImpactGroup
                   icon={FolderKanban}

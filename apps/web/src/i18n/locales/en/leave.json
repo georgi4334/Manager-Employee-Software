@@ -60,7 +60,8 @@
       "noDays": "These dates contain no working day.",
       "remainingAfter": "Remaining after this request: {{value}}",
       "notEnough": "This is more than the days you have left.",
-      "checking": "Calculating…"
+      "checking": "Calculating…",
+      "team": "Teammates away then: {{away}} of {{size}}"
     },
     "dismiss": "Dismiss"
   },
@@ -247,11 +248,12 @@
   "insufficient": "You have {{available}} days left for {{year}}, but this request needs {{requested}}.",
   "noRecord": "There is no employee record for your account yet. Ask HR to add you before you request leave.",
   "conflicts": {
-    "show": "Check project impact",
-    "hide": "Hide project impact",
-    "showFor": "Check the project impact of the request of {{name}}",
-    "hideFor": "Hide the project impact of the request of {{name}}",
-    "none": "No projects, milestones or tasks are affected.",
+    "show": "Check impact",
+    "hide": "Hide impact",
+    "showFor": "Check impact of the request of {{name}}",
+    "hideFor": "Hide impact of the request of {{name}}",
+    "none": "Nobody else is away, and no projects, milestones or tasks are affected.",
+    "away": "Also away then",
     "projects": "On projects during this time",
     "allocation": "{{percent}}% of their time",
     "milestones": "Milestones due",

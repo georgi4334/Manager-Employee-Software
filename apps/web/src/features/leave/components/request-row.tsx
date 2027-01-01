@@ -55,7 +55,7 @@ function NoteLine({
   icon: LucideIcon;
   label: string;
   text: string;
-  /** Lines up with the icon and text of the project impact row below it instead (its border and padding). */
+  /** Lines up with the icon and text of the impact row below it instead (its border and padding). */
   inset?: boolean;
 }) {
   return (
