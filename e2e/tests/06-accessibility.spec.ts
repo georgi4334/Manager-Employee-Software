@@ -223,6 +223,11 @@ for (const variant of variants) {
       await settle(page, '/feedback');
       await page.getByRole('button', { name: 'Give feedback' }).click();
       found.push(...(await scan(page, '/feedback (give form)')));
+      await settle(page, '/skills');
+      await page.getByRole('button', { name: 'Add TypeScript' }).click();
+      found.push(...(await scan(page, '/skills (level to choose)')));
+      await page.getByRole('button', { name: 'What the levels mean' }).click();
+      found.push(...(await scan(page, '/skills (what the levels mean)')));
       await settle(page, '/skills?tab=people');
       await page
         .getByRole('button', { name: /^Edit the skills of/ })

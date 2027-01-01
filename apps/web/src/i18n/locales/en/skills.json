@@ -17,6 +17,18 @@
     "people": "People",
     "catalog": "Catalog"
   },
+  "mine": {
+    "total_one": "You have {{count}} skill",
+    "total_other": "You have {{count}} skills",
+    "none": "Add your first skill",
+    "start": "Tap a skill below, then choose your level.",
+    "count_one": "{{count}} skill",
+    "count_other": "{{count}} skills",
+    "strongest": "Strongest",
+    "strength": "{{skill}} · {{level}}",
+    "search": "Search skills",
+    "noMatch": "No skill matches your search."
+  },
   "filters": {
     "category": "Category",
     "allCategories": "All categories",
@@ -34,17 +46,30 @@
   "emptyCatalog": "There are no skills yet. HR can add them in the catalog.",
   "archived": "archived",
   "assessed": {
-    "self": "Rated by you on {{date}}",
-    "by": "Rated by {{name}} on {{date}}"
+    "by": "Rated by {{name}} on {{date}}",
+    "short": "{{name}}, {{date}}"
   },
   "levelOf": "Level of {{skill}}",
-  "notRated": "Not rated",
+  "add": "Add {{skill}}",
+  "addTo": "Add to {{category}}",
+  "chooseLevel": "Choose a level",
+  "remove": "Remove {{skill}}",
+  "saved": "Saved: {{skill}}, {{level}}",
+  "removed": "Removed: {{skill}}",
   "level": {
     "1": "Beginner",
     "2": "Basic",
     "3": "Proficient",
     "4": "Advanced",
     "5": "Expert"
+  },
+  "guide": {
+    "1": "Has just started and needs help.",
+    "2": "Does simple tasks with some help.",
+    "3": "Works alone on usual tasks.",
+    "4": "Solves hard problems and helps others.",
+    "5": "Sets the standard; others come for advice.",
+    "title": "What the levels mean"
   },
   "rule": {
     "skill_archived": "This skill is archived and can no longer be rated.",

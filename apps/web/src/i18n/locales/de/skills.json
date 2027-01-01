@@ -17,6 +17,18 @@
     "people": "Personen",
     "catalog": "Katalog"
   },
+  "mine": {
+    "total_one": "Sie haben {{count}} Skill",
+    "total_other": "Sie haben {{count}} Skills",
+    "none": "Fügen Sie Ihren ersten Skill hinzu",
+    "start": "Tippen Sie unten auf einen Skill und wählen Sie dann Ihre Stufe.",
+    "count_one": "{{count}} Skill",
+    "count_other": "{{count}} Skills",
+    "strongest": "Am stärksten",
+    "strength": "{{skill}} · {{level}}",
+    "search": "Skills suchen",
+    "noMatch": "Kein Skill passt zu Ihrer Suche."
+  },
   "filters": {
     "category": "Kategorie",
     "allCategories": "Alle Kategorien",
@@ -34,17 +46,30 @@
   "emptyCatalog": "Es gibt noch keine Skills. HR kann sie im Katalog anlegen.",
   "archived": "archiviert",
   "assessed": {
-    "self": "Von Ihnen bewertet am {{date}}",
-    "by": "Bewertet von {{name}} am {{date}}"
+    "by": "Bewertet von {{name}} am {{date}}",
+    "short": "{{name}}, {{date}}"
   },
   "levelOf": "Stufe von {{skill}}",
-  "notRated": "Nicht bewertet",
+  "add": "{{skill}} hinzufügen",
+  "addTo": "Zu {{category}} hinzufügen",
+  "chooseLevel": "Stufe wählen",
+  "remove": "{{skill}} entfernen",
+  "saved": "Gespeichert: {{skill}}, {{level}}",
+  "removed": "Entfernt: {{skill}}",
   "level": {
     "1": "Anfänger",
     "2": "Grundkenntnisse",
     "3": "Solide",
     "4": "Fortgeschritten",
     "5": "Experte"
+  },
+  "guide": {
+    "1": "Hat gerade angefangen und braucht Hilfe.",
+    "2": "Erledigt einfache Aufgaben mit etwas Hilfe.",
+    "3": "Arbeitet bei üblichen Aufgaben selbstständig.",
+    "4": "Löst schwierige Probleme und hilft anderen.",
+    "5": "Setzt den Maßstab; andere holen sich hier Rat.",
+    "title": "Was die Stufen bedeuten"
   },
   "rule": {
     "skill_archived": "Dieser Skill ist archiviert und kann nicht mehr bewertet werden.",

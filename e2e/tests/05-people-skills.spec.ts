@@ -31,9 +31,13 @@ test('an employee rates themself and the administrator finds them by skill', asy
   await signIn(eva, EMPLOYEE_EMAIL);
   await eva.goto('/skills');
   await expect(eva.getByRole('button', { name: 'Catalog' })).toHaveCount(0);
-  await eva.getByLabel('Level of TypeScript').selectOption('4');
-  await expect(eva.getByText(/Rated by you on/)).toBeVisible();
-  await expect(eva.getByLabel('Level of TypeScript')).toHaveValue('4');
+  await eva.getByRole('button', { name: 'Add TypeScript' }).click();
+  const level = eva.getByRole('radiogroup', { name: 'Level of TypeScript' });
+  // the radio is visually hidden; its part of the bar is what a person taps
+  await level.locator('label').nth(3).click();
+  await expect(eva.getByText('Saved: TypeScript, Advanced')).toBeAttached();
+  await expect(level.getByRole('radio', { name: 'Advanced' })).toBeChecked();
+  await expect(eva.getByRole('heading', { name: 'You have 1 skill' })).toBeVisible();
 
   // she sees only herself in the people list
   await eva.getByRole('button', { name: 'People', exact: true }).click();
