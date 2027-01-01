@@ -300,5 +300,10 @@ export const leavePreviewSchema = z.object({
   /** null for types without a balance. */
   remainingAfter: z.number().nullable(),
   enough: z.boolean(),
+  /**
+   * The people with the same manager and how many of them have approved leave on a counted day (ADR 0051). A number
+   * only, never who; null when nobody has the same manager.
+   */
+  team: z.object({ size: z.number().int().min(1), away: z.number().int().min(0) }).nullable(),
 });
 export type LeavePreview = z.infer<typeof leavePreviewSchema>;

@@ -218,7 +218,108 @@ describe.skipIf(!urls)('leave conflicts over HTTP (real database)', () => {
     expect(c.tasks).toHaveLength(2);
   });
 
-  it('shows an approver without project or task access no warnings at all', async () => {
+  describe('teammates who are away (docs/adr/0051-fewer-clicks.md)', () => {
+    let tea: Person;
+    let tom: Person;
+    let unpaid: string;
+
+    const ask = async (who: Member, startDate: string, endDate: string, typeId = unpaid) => {
+      const res = await who.agent
+        .post(`${api}/leave/requests`)
+        .send({ leaveTypeId: typeId, startDate, endDate });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return (res.body as { id: string }).id;
+    };
+    const decide = async (who: Member, id: string, what: 'approve' | 'reject' | 'cancel') =>
+      expect((await who.agent.post(`${api}/leave/requests/${id}/${what}`).send({})).status).toBe(
+        200,
+      );
+
+    beforeAll(async () => {
+      tea = await onboard(acme, 'tea');
+      tom = await onboard(acme, 'tom');
+      for (const who of [tea, tom]) {
+        const res = await acme.admin.agent
+          .put(`${api}/org/employees/${who.employeeId}/assignment`)
+          .send({ managerId: mia.employeeId, departmentId: null });
+        expect(res.status).toBe(204);
+      }
+      const types = (await dan.agent.get(`${api}/leave/types`)).body as {
+        id: string;
+        key: string;
+      }[];
+      unpaid = types.find((t) => t.key === 'unpaid')!.id;
+      const sick = types.find((t) => t.key === 'sick')!.id;
+      // ends on the first day dan is away, and waits
+      await ask(tom, addDays(from, -3), from);
+      // approved at once, and sick: the answer must not say so
+      await ask(tea, addDays(from, 1), addDays(to, 5), sick);
+      // none of these count: the day before, rejected, cancelled, and people with another or no manager
+      await ask(tea, addDays(from, -7), addDays(from, -5));
+      await decide(mia, await ask(tom, addDays(from, 1), to), 'reject');
+      await decide(tom, await ask(tom, addDays(from, 1), to), 'cancel');
+      await decide(hr, await ask(eve, from, to), 'approve');
+      await decide(hr, await ask(mia, from, to), 'approve');
+    });
+
+    it('names them with their dates, approved or waiting, in the order they leave', async () => {
+      for (const who of [mia, hr]) {
+        expect((await conflictsOf(who)).away).toEqual([
+          {
+            employeeId: tom.employeeId,
+            firstName: 'tom',
+            lastName: 'Test',
+            startDate: addDays(from, -3),
+            endDate: from,
+            status: 'pending',
+          },
+          {
+            employeeId: tea.employeeId,
+            firstName: 'tea',
+            lastName: 'Test',
+            startDate: addDays(from, 1),
+            endDate: addDays(to, 5),
+            status: 'approved',
+          },
+        ]);
+      }
+    });
+
+    it('never says what kind of leave it is', async () => {
+      const res = await conflictsFor(hr);
+      expect(JSON.stringify(res.body)).not.toMatch(/sick|unpaid|leaveType|reason/i);
+    });
+
+    it('names nobody the approver may not see', async () => {
+      // may decide for everybody, but sees only their own leave
+      const narrow = await onboard(acme, 'narrow');
+      const role = await system.role.create({
+        data: {
+          tenantId: acme.tenantId,
+          name: 'Approver without a view',
+          permissions: {
+            create: [
+              { permissionCode: 'leave.approve', scope: 'all' },
+              { permissionCode: 'leave.view', scope: 'own' },
+            ],
+          },
+        },
+      });
+      const granted = await acme.admin.agent
+        .put(`${api}/users/${narrow.id}/roles`)
+        .send({ roleIds: [role.id] });
+      expect(granted.status, JSON.stringify(granted.body)).toBe(200);
+      expect((await conflictsOf(narrow)).away).toEqual([]);
+    });
+
+    it('has nobody to name when the person has no manager', async () => {
+      const id = await ask(eve, addDays(from, 7), addDays(from, 8));
+      const c = leaveConflictsSchema.parse((await conflictsFor(hr, id)).body);
+      expect(c.away).toEqual([]);
+    });
+  });
+
+  it('shows an approver without project or task access no warnings about work', async () => {
     const blind = await onboard(acme, 'blind');
     const role = await system.role.create({
       data: {
@@ -236,7 +337,7 @@ describe.skipIf(!urls)('leave conflicts over HTTP (real database)', () => {
       .put(`${api}/users/${blind.id}/roles`)
       .send({ roleIds: [role.id] });
     expect(granted.status, JSON.stringify(granted.body)).toBe(200);
-    expect(await conflictsOf(blind)).toEqual({ assignments: [], milestones: [], tasks: [] });
+    expect(await conflictsOf(blind)).toMatchObject({ assignments: [], milestones: [], tasks: [] });
   });
 
   it('is for approvers of that person only', async () => {

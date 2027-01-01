@@ -64,7 +64,28 @@ describe('schemas', () => {
   });
   it('accepts empty conflicts', () => {
     expect(
-      leaveConflictsSchema.safeParse({ assignments: [], milestones: [], tasks: [] }).success,
+      leaveConflictsSchema.safeParse({ away: [], assignments: [], milestones: [], tasks: [] })
+        .success,
     ).toBe(true);
+  });
+  it('lists people who are away by name and dates, in an open or approved request only', () => {
+    const person = {
+      employeeId: '0192f5a0-0000-7000-8000-000000000001',
+      firstName: 'Dan',
+      lastName: 'Dev',
+      startDate: '2026-07-13',
+      endDate: '2026-07-15',
+      status: 'pending',
+    };
+    const rest = { assignments: [], milestones: [], tasks: [] };
+    expect(leaveConflictsSchema.safeParse({ ...rest, away: [person] }).success).toBe(true);
+    expect(
+      leaveConflictsSchema.safeParse({ ...rest, away: [{ ...person, status: 'rejected' }] })
+        .success,
+    ).toBe(false);
+    // the type of leave has no place in the answer
+    expect(
+      leaveConflictsSchema.parse({ ...rest, away: [{ ...person, leaveType: 'sick' }] }).away[0],
+    ).toEqual(person);
   });
 });
