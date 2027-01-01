@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { SpanGlyph } from '@/features/dashboard/components/width-menu';
+import { foldText } from '@/utils/fold-text';
 import { canUse, WIDGETS } from './widgets/widgets';
 
 /** How the picker groups the catalog: figures on top, charts, then the list cards. */
@@ -17,13 +18,6 @@ export type PickerGroup = (typeof PICKER_GROUPS)[number];
 
 export const pickerGroup = (id: DashboardWidget): PickerGroup =>
   id.startsWith('stat_') ? 'figures' : id.startsWith('chart_') ? 'charts' : 'cards';
-
-/** Accent- and case-insensitive "contains". */
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 
 /**
  * The widgets that are not on the dashboard yet, grouped and searchable (docs/adr/0044-dashboard-grid.md, "Adding").
@@ -45,8 +39,8 @@ export function WidgetPicker({
   const { t } = useTranslation('dashboard');
   const [query, setQuery] = useState('');
   const title = (id: DashboardWidget) => t(`widgets.${id}.title`);
-  const q = fold(query.trim());
-  const shown = missing.filter((id) => !q || fold(title(id)).includes(q));
+  const q = foldText(query);
+  const shown = missing.filter((id) => !q || foldText(title(id)).includes(q));
   return (
     <Modal
       open={open}
