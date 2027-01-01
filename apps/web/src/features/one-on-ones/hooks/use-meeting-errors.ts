@@ -11,6 +11,16 @@ const RULES = [
 ] as const;
 type Rule = (typeof RULES)[number];
 
+/** What a conflict is about: the meeting was cancelled, is over, or has just changed, or the two already repeat. */
+const CONFLICTS = {
+  status: 'cancelled',
+  held: 'held',
+  changed: 'changed',
+  series: 'series',
+} as const;
+const isConflict = (field: unknown): field is keyof typeof CONFLICTS =>
+  typeof field === 'string' && field in CONFLICTS;
+
 /** API errors for the 1:1 screens: a missing manager or a time that does not exist says what is wrong. */
 export function useMeetingErrors() {
   const { t } = useTranslation('meetings');
@@ -23,8 +33,8 @@ export function useMeetingErrors() {
           .find((c): c is Rule => RULES.includes(c as Rule));
         if (rule) return t(`rule.${rule}`);
       }
-      if (isApiError(error, 'CONFLICT') && error.params?.field === 'status') {
-        return t('rule.cancelled');
+      if (isApiError(error, 'CONFLICT') && isConflict(error.params?.field)) {
+        return t(`rule.${CONFLICTS[error.params.field]}`);
       }
       return messages.apiError(error);
     },

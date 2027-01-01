@@ -9,9 +9,11 @@ import { paths } from '@/config/paths';
 import { useMeeting } from '@/features/one-on-ones/api/get-meeting';
 import { useUpdateMeeting } from '@/features/one-on-ones/api/update-meeting';
 import { ActionItems } from '@/features/one-on-ones/components/action-items';
+import { CancelDialog } from '@/features/one-on-ones/components/cancel-dialog';
+import { ChangeTimeDialog } from '@/features/one-on-ones/components/change-time-dialog';
 import { MeetingSummary } from '@/features/one-on-ones/components/meeting-card';
 import { NotesForm } from '@/features/one-on-ones/components/notes-form';
-import { WhenForm } from '@/features/one-on-ones/components/when-form';
+import { OpenFromBefore } from '@/features/one-on-ones/components/open-from-before';
 import { useMeetingErrors } from '@/features/one-on-ones/hooks/use-meeting-errors';
 import { isApiError } from '@/lib/api-error';
 
@@ -21,8 +23,7 @@ export default function MeetingDetailPage() {
   const errors = useMeetingErrors();
   const query = useMeeting(id);
   const update = useUpdateMeeting(id);
-  const [moving, setMoving] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState<'time' | 'cancel' | null>(null);
   const [saved, setSaved] = useState(false);
   const meeting = query.data;
 
@@ -60,50 +61,38 @@ export default function MeetingDetailPage() {
           }
         />
         {meeting.status === 'cancelled' && <Alert tone="info">{t('rule.cancelled')}</Alert>}
-        {moving && meeting.canEdit ? (
-          <WhenForm meeting={meeting} onDone={() => setMoving(false)} />
-        ) : (
-          meeting.canEdit && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => setMoving(true)}>
-                {t('when.change')}
+        {meeting.canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" aria-haspopup="dialog" onClick={() => setAsking('time')}>
+              {t('when.change')}
+            </Button>
+            {meeting.status === 'scheduled' && (
+              <Button
+                variant="secondary"
+                disabled={update.isPending}
+                onClick={() => update.mutate({ body: { status: 'done' } })}
+              >
+                {t('markDone')}
               </Button>
-              {meeting.status === 'scheduled' && (
-                <Button
-                  variant="secondary"
-                  disabled={update.isPending}
-                  onClick={() => update.mutate({ status: 'done' })}
-                >
-                  {t('markDone')}
-                </Button>
-              )}
-              {confirming ? (
-                <>
-                  <Button
-                    disabled={update.isPending}
-                    onClick={() =>
-                      update.mutate(
-                        { status: 'cancelled' },
-                        { onSuccess: () => setConfirming(false) },
-                      )
-                    }
-                  >
-                    {t('confirmCancel')}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirming(false)}>
-                    {t('form.cancel')}
-                  </Button>
-                </>
-              ) : (
-                <Button variant="ghost" onClick={() => setConfirming(true)}>
-                  {t('cancelMeeting')}
-                </Button>
-              )}
-            </div>
-          )
+            )}
+            <Button variant="ghost" aria-haspopup="dialog" onClick={() => setAsking('cancel')}>
+              {t('cancelMeeting')}
+            </Button>
+          </div>
         )}
         {update.isError && <Alert tone="danger">{errors.apiError(update.error)}</Alert>}
       </Card>
+      <ChangeTimeDialog
+        meeting={meeting}
+        open={asking === 'time'}
+        onClose={() => setAsking(null)}
+      />
+      <CancelDialog meeting={meeting} open={asking === 'cancel'} onClose={() => setAsking(null)} />
+      {meeting.fromBefore.length > 0 && (
+        <Card>
+          <OpenFromBefore items={meeting.fromBefore} />
+        </Card>
+      )}
 
       {meeting.canEdit ? (
         <Card>

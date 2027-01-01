@@ -81,12 +81,43 @@
     "remove": "{{title}} entfernen",
     "removeShort": "Entfernen"
   },
+  "scheduled": "1:1 angesetzt.",
+  "repeat": {
+    "label": "Wiederholen",
+    "once": "Einmalig",
+    "every_one": "Jede Woche",
+    "every_other": "Alle {{count}} Wochen",
+    "hint": "Läuft weiter, bis eine der beiden Personen es beendet."
+  },
+  "freeTimes": {
+    "hint": "Wann Sie beide in den nächsten {{count}} Tagen zwischen 09:00 und 18:00 Uhr frei sind.",
+    "firstOnly": "Geprüft wird nur das erste Gespräch."
+  },
+  "series": {
+    "legend": "Gilt für",
+    "this": "Nur dieses",
+    "following": "Dieses und alle späteren",
+    "moveHint": "Spätere rücken um ebenso viele Tage mit und übernehmen Uhrzeit und Dauer.",
+    "cancelHint": "Spätere verschwinden. Solche mit Notizen oder Aufgaben bleiben als abgesagt erhalten."
+  },
+  "cancel": {
+    "title": "Dieses 1:1 absagen?",
+    "text": "Ein abgesagtes 1:1 lässt sich nicht mehr ändern.",
+    "keep": "Behalten"
+  },
+  "before": {
+    "heading": "Offen vom letzten Mal",
+    "from": "vom {{date}}"
+  },
   "rule": {
     "no_manager": "Sie haben keine Führungskraft für ein Gespräch. Bitten Sie HR, sie einzutragen.",
     "unknown_employee": "Mit dieser Person ist kein 1:1 möglich.",
     "nonexistent_time": "Diese Uhrzeit gibt es an diesem Tag nicht (Zeitumstellung).",
     "not_participant": "Eine Aufgabe gehört einer der beiden Personen im Gespräch.",
     "too_many": "Ein Gespräch enthält höchstens 20 Aufgaben.",
-    "cancelled": "Dieses Gespräch wurde abgesagt und kann nicht mehr geändert werden."
+    "cancelled": "Dieses Gespräch wurde abgesagt und kann nicht mehr geändert werden.",
+    "held": "Dieses 1:1 ist vorbei. Ändern Sie stattdessen das nächste.",
+    "changed": "Die andere Person hat dieses 1:1 gerade geändert. Bitte sehen Sie es sich noch einmal an.",
+    "series": "Sie beide haben bereits ein regelmäßiges 1:1. Beenden Sie es zuerst."
   }
 }

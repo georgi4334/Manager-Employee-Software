@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { OneOnOnePeople } from '@intime/contracts';
+import { CalendarSearch } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
@@ -8,29 +10,40 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useDialogBusy } from '@/components/ui/modal';
 import { QuickPick } from '@/components/ui/quick-pick';
+import { Segment, Segments } from '@/components/ui/segments';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useMessages } from '@/hooks/use-messages';
+import { useToday } from '@/hooks/use-today';
+import { usePermission } from '@/lib/authorization';
 import { useCreateMeeting } from '../api/create-meeting';
 import { useMeetingErrors } from '../hooks/use-meeting-errors';
 import {
+  REPEATS,
   emptySchedule,
+  isDate,
+  isMinutes,
   scheduleFormSchema,
   toCreateMeeting,
   type ScheduleFormValues,
 } from '../utils/forms';
+import { FreeTimes } from './free-times';
 
 /** One tap for the usual lengths; any other is typed. */
 const LENGTHS = [30, 45, 60];
 
+/** A new 1:1, once or repeating. The same form on the 1:1 page and in the calendar. */
 export function ScheduleForm({
   people,
+  defaults,
   onDone,
 }: {
   people: OneOnOnePeople['items'];
+  /** The day picked in the calendar. */
+  defaults?: { date: string; time: string };
   onDone: (id: string) => void;
 }) {
-  const { t } = useTranslation('meetings');
+  const { t } = useTranslation(['meetings', 'calendar']);
   const messages = useMessages();
   const errors = useMeetingErrors();
   const create = useCreateMeeting();
@@ -39,10 +52,19 @@ export function ScheduleForm({
     resolver: zodResolver(scheduleFormSchema),
     defaultValues: {
       ...emptySchedule(),
+      ...defaults,
       employeeId: people[0]?.relation === 'report' ? people[0].id : '',
     },
   });
-  const length = useWatch({ control: form.control, name: 'durationMinutes' });
+  const today = useToday();
+  const canFind = usePermission('calendar.manage_own');
+  const [finding, setFinding] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const [withId, date, length, repeatWeeks] = useWatch({
+    control: form.control,
+    name: ['employeeId', 'date', 'durationMinutes', 'repeatWeeks'],
+  });
+  const other = people.find((p) => (p.relation === 'manager' ? '' : p.id) === withId);
   const e = form.formState.errors;
   return (
     <form
@@ -97,6 +119,45 @@ export function ScheduleForm({
           </QuickPick>
         ))}
       </div>
+      {canFind && (
+        <div className="space-y-3 sm:col-span-2">
+          <Button
+            ref={findButton}
+            type="button"
+            variant="secondary"
+            aria-expanded={finding}
+            onClick={() => setFinding((shown) => !shown)}
+          >
+            <CalendarSearch className="size-4" aria-hidden="true" />
+            {t('calendar:findTime.open')}
+          </Button>
+          {finding && other && isMinutes(length) && (
+            <FreeTimes
+              otherId={other.id}
+              from={isDate(date) && date > today ? date : today}
+              minutes={Number(length)}
+              repeats={repeatWeeks !== ''}
+              onPick={(slot) => {
+                const picked = { shouldDirty: true, shouldValidate: true };
+                form.setValue('date', slot.date, picked);
+                form.setValue('time', slot.startTime, picked);
+                setFinding(false);
+                findButton.current?.focus();
+              }}
+            />
+          )}
+        </div>
+      )}
+      <div className="space-y-1.5 sm:col-span-2">
+        <Segments legend={t('repeat.label')}>
+          {REPEATS.map((weeks) => (
+            <Segment key={weeks} value={weeks} {...form.register('repeatWeeks')}>
+              {weeks ? t('repeat.every', { count: Number(weeks) }) : t('repeat.once')}
+            </Segment>
+          ))}
+        </Segments>
+        {repeatWeeks && <p className="text-sm text-muted-foreground">{t('repeat.hint')}</p>}
+      </div>
       <div className="sm:col-span-2">
         <Field label={t('form.agenda')} error={messages.validation(e.agenda)}>
           {(field) => <Textarea {...field} maxLength={1000} {...form.register('agenda')} />}
@@ -107,7 +168,7 @@ export function ScheduleForm({
           <Alert tone="danger">{errors.apiError(create.error)}</Alert>
         </div>
       )}
-      <div className="flex justify-end sm:col-span-2">
+      <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 flex justify-end border-t border-border bg-surface p-4 sm:col-span-2 md:rounded-b-xl">
         <Button
           type="submit"
           className="w-full sm:w-auto"

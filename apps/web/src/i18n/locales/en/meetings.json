@@ -81,12 +81,43 @@
     "remove": "Remove {{title}}",
     "removeShort": "Remove"
   },
+  "scheduled": "1:1 scheduled.",
+  "repeat": {
+    "label": "Repeat",
+    "once": "Once",
+    "every_one": "Every week",
+    "every_other": "Every {{count}} weeks",
+    "hint": "Goes on until one of you ends it."
+  },
+  "freeTimes": {
+    "hint": "When you are both free in the next {{count}} days, between 09:00 and 18:00.",
+    "firstOnly": "Only the first meeting is checked."
+  },
+  "series": {
+    "legend": "Applies to",
+    "this": "Only this one",
+    "following": "This and all later ones",
+    "moveHint": "Later ones move along by as many days and take the new time and length.",
+    "cancelHint": "Later ones disappear. Those with notes or action items are kept as cancelled."
+  },
+  "cancel": {
+    "title": "Cancel this 1:1?",
+    "text": "A cancelled 1:1 can no longer be changed.",
+    "keep": "Keep it"
+  },
+  "before": {
+    "heading": "Open from last time",
+    "from": "from {{date}}"
+  },
   "rule": {
     "no_manager": "You have no manager to meet. Ask HR to set your manager.",
     "unknown_employee": "This person cannot be met in a 1:1.",
     "nonexistent_time": "This time does not exist on that day (the clocks change).",
     "not_participant": "An action item belongs to one of the two people in the meeting.",
     "too_many": "A meeting holds at most 20 action items.",
-    "cancelled": "This meeting was cancelled and can no longer be changed."
+    "cancelled": "This meeting was cancelled and can no longer be changed.",
+    "held": "This 1:1 is over. Change the next one instead.",
+    "changed": "The other person has just changed this 1:1. Please look at it again.",
+    "series": "You two already have a repeating 1:1. End that one first."
   }
 }
