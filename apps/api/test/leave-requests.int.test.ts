@@ -290,7 +290,9 @@ describe.skipIf(!testDbUrls())('leave over HTTP (real database)', () => {
 
     it('splits a request over New Year across both years', async () => {
       const person = await onboard(acme, 'newyearx');
-      const year = testYear;
+      // The coming New Year, or the one after when it is only days away. In January the turn of the test year
+      // is more than two years ahead, which is too far.
+      const year = today <= `${testYear - 1}-12-20` ? testYear - 1 : testYear;
       let start = `${year}-12-22`;
       while (weekday(start) !== 1) start = addDays(start, 1); // the Monday between 22 and 28 December
       const res = await request(person, annual, { startDate: start, endDate: addDays(start, 11) });
@@ -322,8 +324,8 @@ describe.skipIf(!testDbUrls())('leave over HTTP (real database)', () => {
       ).not.toMatch(/Migraine/);
       // 30 days of sick leave: no balance involved
       const long = await request(person, sick, {
-        startDate: monday(60),
-        endDate: addDays(monday(60), 40),
+        startDate: monday(10),
+        endDate: addDays(monday(10), 40),
       });
       expect(long.status).toBe(201);
       expect((await annualFigures(person)).used).toBe(0);

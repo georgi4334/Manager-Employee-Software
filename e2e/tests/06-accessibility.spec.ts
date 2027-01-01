@@ -54,6 +54,19 @@ async function ensureEmployee(page: Page, firstName: string, lastName: string): 
   return ((await created.json()) as { id: string }).id;
 }
 
+/** Gives somebody a level in TypeScript: the employee who rated themself in the skills spec is erased by now. */
+async function ensureLevel(page: Page, employeeId: string): Promise<void> {
+  const api = '/api/v1/skills';
+  const { categories } = (await (await page.request.get(`${api}/catalog`)).json()) as {
+    categories: { skills: { id: string; name: string }[] }[];
+  };
+  const skill = categories.flatMap((c) => c.skills).find((s) => s.name === 'TypeScript');
+  const rated = await page.request.put(`${api}/employees/${employeeId}/ratings/${skill?.id}`, {
+    data: { level: 4 },
+  });
+  expect(rated.ok()).toBe(true);
+}
+
 async function scan(page: Page, label: string): Promise<string[]> {
   const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return result.violations.map(
@@ -223,12 +236,34 @@ for (const variant of variants) {
       await settle(page, '/feedback');
       await page.getByRole('button', { name: 'Give feedback' }).click();
       found.push(...(await scan(page, '/feedback (give form)')));
+      await settle(page, '/skills');
+      await page.getByRole('button', { name: 'Add TypeScript' }).click();
+      found.push(...(await scan(page, '/skills (level to choose)')));
+      await page.getByRole('button', { name: 'What the levels mean' }).click();
+      found.push(...(await scan(page, '/skills (what the levels mean)')));
+      await ensureLevel(page, pia);
       await settle(page, '/skills?tab=people');
-      await page
-        .getByRole('button', { name: /^Edit the skills of/ })
-        .first()
-        .click();
-      found.push(...(await scan(page, '/skills (people, editor open)')));
+      const skillSearch = page.getByRole('combobox', { name: 'Search a name or a skill' });
+      await skillSearch.fill('typescr');
+      const typescript = page.getByRole('option', { name: /TypeScript/ });
+      await expect(typescript).toBeVisible();
+      found.push(...(await scan(page, '/skills (people, suggestions open)')));
+      await typescript.click();
+      await page.getByRole('button', { name: 'Level: Any level' }).click();
+      found.push(...(await scan(page, '/skills (people, level menu open)')));
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Pia Pay' }).click();
+      await expect(page.getByRole('radiogroup', { name: 'Level of TypeScript' })).toBeVisible();
+      found.push(...(await scan(page, '/skills (people, dialog open)')));
+      await settle(page, '/skills?tab=catalog');
+      await page.getByRole('button', { name: 'Archived (1)' }).click();
+      found.push(...(await scan(page, '/skills (catalog, archived open)')));
+      await page.getByRole('button', { name: 'Edit Pascal' }).click();
+      found.push(...(await scan(page, '/skills (catalog, edit dialog)')));
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Add to Languages' }).click();
+      await page.getByRole('dialog').getByLabel('Skills', { exact: true }).fill('Rust,typescript,');
+      found.push(...(await scan(page, '/skills (catalog, add dialog)')));
       await settle(page, '/reviews');
       await page.locator('main a[href^="/reviews/"]').first().click();
       await page.waitForLoadState('networkidle');

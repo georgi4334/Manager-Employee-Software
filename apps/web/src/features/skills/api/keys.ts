@@ -12,4 +12,5 @@ export const skillKeys = {
   catalog: ['skills', 'catalog'] as const,
   people: (params: PeopleParams) => ['skills', 'people', params] as const,
   person: (id: string) => ['skills', 'person', id] as const,
+  changeLevel: (employeeId: string) => ['skills', 'changeLevel', employeeId] as const,
 };

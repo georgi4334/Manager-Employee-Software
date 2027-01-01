@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchRanges, matchScore, normalize, rank } from './match';
-
-describe('normalize', () => {
-  it('ignores case and accents', () => {
-    expect(normalize('  Ünal Çelik ')).toBe('unal celik');
-    expect(normalize('Йордан')).toBe('иордан');
-  });
-});
+import { matchRanges, matchScore, rank } from './match';
 
 describe('matchScore', () => {
   it('matches everything on an empty query', () => {

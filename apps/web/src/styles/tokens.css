@@ -61,6 +61,13 @@
   --chart-seq-2: #84b9f3;
   --chart-seq-3: #2370cd;
   --chart-seq-4: #0f4a96;
+  /* Skill levels from Beginner to Expert, cool to warm (ADR 0022); Expert is the app's own colour. Used for text
+     too: at least 4.5:1 on a card in both themes. No red or green, which would read as marks. */
+  --level-1: #66707c;
+  --level-2: #0b7a9c;
+  --level-3: #5b4bd6;
+  --level-4: #a8327f;
+  --level-5: var(--primary);
 
   /* Motion: iOS-style sheet curve, a soft spring for pops, and the One UI ease-out. */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
@@ -153,6 +160,10 @@
   --chart-seq-2: #1b64be;
   --chart-seq-3: #519ced;
   --chart-seq-4: #b6d5f8;
+  --level-1: #a9b4c0;
+  --level-2: #4cc0dd;
+  --level-3: #9d8cf7;
+  --level-4: #ee86bd;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
 
@@ -209,6 +220,11 @@
   --color-dock: var(--dock);
   --color-dock-foreground: var(--dock-foreground);
   --color-dock-border: var(--dock-border);
+  --color-level-1: var(--level-1);
+  --color-level-2: var(--level-2);
+  --color-level-3: var(--level-3);
+  --color-level-4: var(--level-4);
+  --color-level-5: var(--level-5);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

@@ -1,8 +1,6 @@
-/** Lower case without accents, so "Ünal" matches "unal" and "Ива" matches "ива". */
-export const normalize = (text: string) =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+import { foldText } from '@/utils/fold-text';
 
-const words = (text: string) => normalize(text).split(/\s+/).filter(Boolean);
+const words = (text: string) => foldText(text).split(/\s+/).filter(Boolean);
 
 /**
  * How well `query` matches `text` (docs/adr/0039-command-palette.md): every typed word must occur; a word that
@@ -12,7 +10,7 @@ const words = (text: string) => normalize(text).split(/\s+/).filter(Boolean);
 export function matchScore(query: string, text: string): number {
   const typed = words(query);
   if (typed.length === 0) return 1;
-  const target = normalize(text);
+  const target = foldText(text);
   const targetWords = target.split(/[\s›/,.\-–:()]+/).filter(Boolean);
   let score = 0;
   for (const word of typed) {
@@ -34,7 +32,7 @@ export function rank<T>(query: string, entries: readonly T[], text: (entry: T) =
 
 const WORD_START = /[\s›/,.\-–:()]/;
 
-/** The folded text (as `normalize`, untrimmed) with, per folded code unit, where it came from in the original. */
+/** The folded text (as `foldText`, untrimmed) with, per folded code unit, where it came from in the original. */
 function fold(text: string) {
   let value = '';
   const from: number[] = [];
