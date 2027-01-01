@@ -112,7 +112,26 @@ export function DayEntries({
         </Alert>
       ))}
       {result?.stopped != null && <Alert tone="danger">{errors.apiError(result.stopped)}</Alert>}
-      {result && undo.isError && <Alert tone="danger">{errors.apiError(undo.error)}</Alert>}
+      {/* whatever day is on screen by now: the hours are still in the week */}
+      {undo.isError && copy.variables && (
+        <Alert tone="danger" className="flex flex-wrap items-center justify-between gap-2">
+          <span className="min-w-0 flex-1 basis-52">
+            {t('copy.undoFailed', {
+              day: formatDay(copy.variables.to, language, DATED),
+              reason: errors.apiError(undo.error),
+            })}
+          </span>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              undo.mutate(undo.variables);
+              section.current?.focus({ preventScroll: true });
+            }}
+          >
+            {t('copy.undo')}
+          </Button>
+        </Alert>
+      )}
       {adding && (
         <div className="space-y-3 rounded-lg border border-border p-3">
           <h5 className="text-sm font-semibold">{t('entry.addTitle')}</h5>

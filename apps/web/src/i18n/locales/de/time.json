@@ -181,6 +181,7 @@
     "done_one": "{{count}} Eintrag hinzugefügt, {{value}} Std.",
     "done_other": "{{count}} Einträge hinzugefügt, {{value}} Std.",
     "undo": "Rückgängig",
+    "undoFailed": "Die übernommenen Stunden vom {{day}} wurden nicht alle entfernt: {{reason}}",
     "refused": "{{project}} wurde nicht übernommen: {{reason}}",
     "dismiss": "Meldung schließen"
   },

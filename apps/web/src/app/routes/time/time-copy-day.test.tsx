@@ -273,20 +273,27 @@ describe('the same as the day before', () => {
       expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
     });
 
-    it('says so when Undo does not work', async () => {
+    it('says so when Undo does not work, also with another day open, and offers it again', async () => {
       today(TUESDAY);
-      serveWeeks({ entries: monday });
+      const calls = serveWeeks({ entries: monday });
       const user = await open();
       await user.click(await screen.findByRole('button', { name: /^Same as Monday/ }));
+      const undo = await screen.findByRole('button', { name: 'Undo' });
+      await user.click(screen.getByRole('button', { name: /^Monday 26 Oct/ }));
       server.use(
-        http.delete(`${API}/time/entries/:id`, () =>
-          errorResponse('CONFLICT', 409, { params: { field: 'locked' } }),
-        ),
+        http.delete(`${API}/time/entries/:id`, () => errorResponse('INTERNAL_ERROR', 500), {
+          once: true,
+        }),
       );
-      await user.click(await screen.findByRole('button', { name: 'Undo' }));
-      expect(
-        await screen.findByText('This week is submitted or approved and cannot be changed.'),
-      ).toBeInTheDocument();
+      await user.click(undo);
+      const problem = await screen.findByRole('alert');
+      expect(problem).toHaveTextContent(
+        /^The copied hours of Tuesday 27 Oct were not all removed: /,
+      );
+      expect(calls.deletes).toEqual([]);
+      await user.click(within(problem).getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(calls.deletes).toHaveLength(3));
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     });
 
     it('takes an entry that was deleted by hand for taken back', async () => {

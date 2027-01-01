@@ -181,6 +181,7 @@
     "done_one": "{{count}} entry added, {{value}} h",
     "done_other": "{{count}} entries added, {{value}} h",
     "undo": "Undo",
+    "undoFailed": "The copied hours of {{day}} were not all removed: {{reason}}",
     "refused": "{{project}} was not copied: {{reason}}",
     "dismiss": "Dismiss"
   },

@@ -181,6 +181,7 @@
     "done_one": "Добавен е {{count}} запис, {{value}} ч",
     "done_other": "Добавени са {{count}} записа, {{value}} ч",
     "undo": "Отмяна",
+    "undoFailed": "Копираните часове за {{day}} не са премахнати изцяло: {{reason}}",
     "refused": "{{project}} не е копиран: {{reason}}",
     "dismiss": "Затвори съобщението"
   },
