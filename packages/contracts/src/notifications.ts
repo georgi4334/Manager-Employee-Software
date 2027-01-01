@@ -59,6 +59,13 @@ export const NOTIFICATION_TYPES = {
     locked: {},
     link: '/one-on-ones',
   }),
+  // Before a 1:1 (docs/adr/0052-one-on-ones-in-the-calendar.md), to both people. Never who or what about.
+  'one_on_one.reminder': typeDef({
+    params: z.object({ meetingId: z.uuid(), date: z.string().regex(DATE) }),
+    defaults: { in_app: true, email: true },
+    locked: {},
+    link: '/one-on-ones',
+  }),
   // Checklists (docs/adr/0040-onboarding-checklists.md): items of a checklist were given to you. Id and count only:
   // never titles, names or whether somebody joins or leaves.
   'checklist.assigned': typeDef({

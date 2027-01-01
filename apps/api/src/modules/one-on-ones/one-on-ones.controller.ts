@@ -3,13 +3,18 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   createActionItemRequestSchema,
   createOneOnOneRequestSchema,
+  oneOnOneCalendarQuerySchema,
+  oneOnOneModeQuerySchema,
   oneOnOneQuerySchema,
   updateActionItemRequestSchema,
   updateOneOnOneRequestSchema,
   type CreateActionItemRequest,
   type CreateOneOnOneRequest,
+  type OneOnOneCalendar,
+  type OneOnOneCalendarQuery,
   type OneOnOneDetail,
   type OneOnOneList,
+  type OneOnOneModeQuery,
   type OneOnOnePeople,
   type OneOnOneQuery,
   type UpdateActionItemRequest,
@@ -45,6 +50,15 @@ export class OneOnOnesController {
     return this.meetings.people(actor);
   }
 
+  @Get('calendar')
+  @ApiOperation({ summary: 'Your 1:1 meetings between two dates: who and when, never the notes' })
+  calendar(
+    @CurrentAuth() actor: RequestAuth,
+    @Query(new ZodValidationPipe(oneOnOneCalendarQuerySchema)) query: OneOnOneCalendarQuery,
+  ): Promise<OneOnOneCalendar> {
+    return this.meetings.calendar(actor, query);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'One meeting with notes and action items' })
   get(
@@ -55,7 +69,7 @@ export class OneOnOnesController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Schedule a 1:1' })
+  @ApiOperation({ summary: 'Schedule a 1:1, once or every 1, 2 or 4 weeks' })
   create(
     @CurrentAuth() actor: RequestAuth,
     @Body(new ZodValidationPipe(createOneOnOneRequestSchema)) body: CreateOneOnOneRequest,
@@ -68,9 +82,10 @@ export class OneOnOnesController {
   update(
     @CurrentAuth() actor: RequestAuth,
     @Param('id', id) meetingId: string,
+    @Query(new ZodValidationPipe(oneOnOneModeQuerySchema)) { mode }: OneOnOneModeQuery,
     @Body(new ZodValidationPipe(updateOneOnOneRequestSchema)) body: UpdateOneOnOneRequest,
   ): Promise<OneOnOneDetail> {
-    return this.meetings.update(actor, meetingId, body);
+    return this.meetings.update(actor, meetingId, body, mode);
   }
 
   @Post(':id/action-items')

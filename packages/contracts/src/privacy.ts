@@ -217,6 +217,8 @@ export const personalDataExportSchema = z.object({
       scheduledAt: dateTime,
       status: z.string(),
       role: z.enum(['manager', 'employee']),
+      /** Every so many weeks; null for a single meeting (ADR 0052). */
+      repeatWeeks: z.number().int().nullable(),
       agenda: z.string().nullable(),
       sharedNotes: z.string().nullable(),
       privateNotes: z.string().nullable(),

@@ -67,6 +67,12 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hello,\n\na 1:1 meeting with you in ${v.workspace} on InTime was scheduled, moved or cancelled.\n\n` +
         `Open InTime to see it:\n${v.link}`,
     },
+    'one_on_one.reminder': {
+      subject: (v) => `Your next 1:1 meeting in ${v.workspace}`,
+      text: (v) =>
+        `Hello,\n\none of your 1:1 meetings in ${v.workspace} on InTime is coming up. Is there something you want to talk about?\n\n` +
+        `Open InTime to see it:\n${v.link}`,
+    },
     'checklist.due': {
       subject: (v) => `A checklist step in ${v.workspace} is due soon`,
       text: (v) =>
@@ -202,6 +208,12 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hallo,\n\nein 1:1-Gespräch mit Ihnen wurde in ${v.workspace} auf InTime angesetzt, verschoben oder abgesagt.\n\n` +
         `Öffnen Sie InTime, um es zu sehen:\n${v.link}`,
     },
+    'one_on_one.reminder': {
+      subject: (v) => `Ihr nächstes 1:1-Gespräch in ${v.workspace}`,
+      text: (v) =>
+        `Hallo,\n\neines Ihrer 1:1-Gespräche in ${v.workspace} auf InTime steht an. Gibt es etwas, das Sie besprechen möchten?\n\n` +
+        `Öffnen Sie InTime, um es zu sehen:\n${v.link}`,
+    },
     'checklist.due': {
       subject: (v) => `Eine Checklisten-Aufgabe in ${v.workspace} ist bald fällig`,
       text: (v) =>
@@ -335,6 +347,12 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
       subject: (v) => `Среща 1:1 в ${v.workspace} беше променена`,
       text: (v) =>
         `Здравейте,\n\nсреща 1:1 с вас беше насрочена, преместена или отменена в ${v.workspace} в InTime.\n\n` +
+        `Отворете InTime, за да я видите:\n${v.link}`,
+    },
+    'one_on_one.reminder': {
+      subject: (v) => `Следващата ви среща 1:1 в ${v.workspace}`,
+      text: (v) =>
+        `Здравейте,\n\nпредстои ваша среща 1:1 в ${v.workspace} в InTime. Има ли нещо, което искате да обсъдите?\n\n` +
         `Отворете InTime, за да я видите:\n${v.link}`,
     },
     'checklist.due': {

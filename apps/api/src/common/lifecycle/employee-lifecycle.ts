@@ -20,20 +20,28 @@ export interface EmployeeDeactivated {
   readonly formerReportIds: readonly string[];
 }
 
-/** What a module does when an employee starts or leaves (docs/adr/0047-module-boundaries.md). */
+/** Somebody reports to another person from now on, or to nobody; inside the transaction that changed it. */
+export interface EmployeeManagerChanged {
+  readonly employeeId: string;
+  readonly managerId: string | null;
+}
+
+/** What a module does when an employee starts, leaves or gets a new manager (docs/adr/0047-module-boundaries.md). */
 export interface EmployeeHooks {
   /** The module, for errors and tests, e.g. `checklists`. */
   readonly name: string;
   created?(tx: TenantTx, event: EmployeeCreated): Promise<void>;
   deactivated?(tx: TenantTx, event: EmployeeDeactivated): Promise<void>;
+  /** Not called for the reports of a leaver, who move up: `deactivated` names them. */
+  managerChanged?(tx: TenantTx, event: EmployeeManagerChanged): Promise<void>;
 }
 
 const HOOK_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
- * Modules register their reactions to an employee's start and departure here at startup, so the employees module
- * does not import them. Hooks run in the order they were registered, in the employee's transaction: a failing hook
- * rolls the whole change back. They must not depend on each other.
+ * Modules register their reactions to an employee's start, departure and new manager here at startup, so the employees
+ * and organization modules do not import them. Hooks run in the order they were registered, in the employee's
+ * transaction: a failing hook rolls the whole change back. They must not depend on each other.
  */
 @Injectable()
 export class EmployeeLifecycle {
@@ -56,5 +64,9 @@ export class EmployeeLifecycle {
 
   async deactivated(tx: TenantTx, event: EmployeeDeactivated): Promise<void> {
     for (const hooks of this.hooks.values()) await hooks.deactivated?.(tx, event);
+  }
+
+  async managerChanged(tx: TenantTx, event: EmployeeManagerChanged): Promise<void> {
+    for (const hooks of this.hooks.values()) await hooks.managerChanged?.(tx, event);
   }
 }

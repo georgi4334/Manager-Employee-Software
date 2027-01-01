@@ -1,122 +1,43 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   addDays,
-  apiErrorBodySchema,
   employeeSchema,
   oneOnOneDetailSchema,
   oneOnOneListSchema,
   oneOnOnePeopleSchema,
   personalDataExportSchema,
-  todayIn,
-  type SystemRole,
 } from '@intime/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.service.js';
-import { OutboxWorker } from '../src/modules/notifications/delivery/outbox-worker.service.js';
+import { describe, expect, it } from 'vitest';
 import { testDbUrls } from './db-urls.js';
-import { createTestApp, testEnv } from './helpers.js';
-import { httpWorkspaceHelpers, type Member, type Workspace } from './support/http-workspace.js';
+import { UNKNOWN, errorBody, type Member, type Person } from './support/http-workspace.js';
+import {
+  acme,
+  api,
+  assign,
+  changes,
+  create,
+  dan,
+  eve,
+  globex,
+  gus,
+  hr,
+  ids,
+  item,
+  lastItem,
+  listOf,
+  made,
+  mia,
+  onboard,
+  open,
+  patch,
+  ron,
+  setUpOneOnOnes,
+  soon,
+  system,
+  today,
+} from './support/one-on-ones-workspace.js';
 
-const urls = testDbUrls();
-const errorBody = (res: { body: unknown }) => apiErrorBodySchema.parse(res.body).error;
-const UNKNOWN = '0192f5a0-0000-7000-8000-00000000000a';
-const ZONE = 'Europe/Sofia';
-const api = '/api/v1';
-
-describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
-  const env = testEnv({
-    DATABASE_URL: urls?.app,
-    SYSTEM_DATABASE_URL: urls?.system,
-    TRUST_PROXY: 'true',
-  });
-  let app: NestExpressApplication;
-  let system: SystemPrismaService;
-  const { workspace, accept } = httpWorkspaceHelpers(() => app);
-
-  type Person = Member & { employeeId: string };
-  let acme: Workspace;
-  let globex: Workspace;
-  let hr: Person; // manager of mia
-  let mia: Person; // manager of dan and eve
-  let ron: Person; // manager role, no manager, no reports
-  let dan: Person; // report of mia
-  let eve: Person; // report of mia
-  let gus: Person; // employee without a manager
-  const today = todayIn(ZONE);
-  const soon = addDays(today, 3);
-
-  async function onboard(ws: Workspace, name: string, role: SystemRole = 'employee') {
-    const email = `${name}@${ws === acme ? 'acme' : 'globex'}.eu`;
-    const res = await ws.admin.agent
-      .post(`${api}/employees`)
-      .send({ firstName: name, lastName: 'Test', employmentType: 'full_time', email });
-    expect(res.status).toBe(201);
-    const who = await accept(email);
-    if (role !== 'employee') {
-      const set = await ws.admin.agent
-        .put(`${api}/users/${who.id}/roles`)
-        .send({ roleIds: [ws.roleIds[role]] });
-      expect(set.status).toBe(200);
-    }
-    return { ...who, employeeId: employeeSchema.parse(res.body).id };
-  }
-  const assign = async (who: Person, managerId: string | null) => {
-    const res = await acme.admin.agent
-      .put(`${api}/org/employees/${who.employeeId}/assignment`)
-      .send({ managerId, departmentId: null });
-    expect(res.status).toBe(204);
-  };
-  const create = (who: Member, body: object = {}) =>
-    who.agent.post(`${api}/one-on-ones`).send({ date: soon, time: '10:00', ...body });
-  const made = async (who: Member, body: object = {}) => {
-    const res = await create(who, body);
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    return oneOnOneDetailSchema.parse(res.body);
-  };
-  const open = (who: Member, id: string) => who.agent.get(`${api}/one-on-ones/${id}`);
-  const patch = (who: Member, id: string, body: object) =>
-    who.agent.patch(`${api}/one-on-ones/${id}`).send(body);
-  const listOf = async (who: Member, query: object = {}) => {
-    const res = await who.agent.get(`${api}/one-on-ones`).query({ status: 'all', ...query });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    return oneOnOneListSchema.parse(res.body);
-  };
-  const ids = async (who: Member, query: object = {}) =>
-    (await listOf(who, { pageSize: 100, ...query })).items.map((m) => m.id);
-  const item = (who: Member, id: string, body: object = {}) =>
-    who.agent.post(`${api}/one-on-ones/${id}/action-items`).send({ title: 'Send notes', ...body });
-  const notesOf = async (who: Member) => {
-    await app.get(OutboxWorker).runOnce();
-    return (await who.agent.get(`${api}/notifications`)).body.items as {
-      type: string;
-      params: Record<string, unknown>;
-    }[];
-  };
-  const changes = async (who: Member, meetingId: string) =>
-    (await notesOf(who))
-      .filter((n) => n.type === 'one_on_one.changed' && n.params.meetingId === meetingId)
-      .map((n) => n.params);
-
-  beforeAll(async () => {
-    app = await createTestApp({ env });
-    system = app.get(SystemPrismaService);
-    acme = await workspace('acme');
-    globex = await workspace('globex');
-    await system.tenant.update({ where: { id: acme.tenantId }, data: { defaultTimezone: ZONE } });
-    hr = await onboard(acme, 'hrx', 'hr');
-    mia = await onboard(acme, 'mia', 'manager');
-    ron = await onboard(acme, 'ron', 'manager');
-    dan = await onboard(acme, 'dan');
-    eve = await onboard(acme, 'eve');
-    gus = await onboard(acme, 'gus');
-    await assign(mia, hr.employeeId);
-    await assign(dan, mia.employeeId);
-    await assign(eve, mia.employeeId);
-  });
-  afterAll(async () => {
-    await system.tenant.deleteMany();
-    await app.close();
-  });
+describe.skipIf(!testDbUrls())('1:1 meetings over HTTP (real database)', () => {
+  setUpOneOnOnes();
 
   // ---------------------------------------------------------------------------------------------
   describe('scheduling', () => {
@@ -274,7 +195,7 @@ describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
 
     it('refuses every change to a stranger, and leaves the meeting as it was', async () => {
       const m = await made(dan, { agenda: 'Mine' });
-      const it1 = goalItem(await (await item(dan, m.id)).body);
+      const it1 = lastItem((await item(dan, m.id)).body);
       for (const who of [eve, hr, acme.admin, globex.admin]) {
         const calls = [
           await patch(who, m.id, { agenda: 'Hacked' }),
@@ -400,7 +321,7 @@ describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
 
     it('cancels, tells the other person, and then locks the meeting', async () => {
       const m = await made(dan);
-      const i1 = goalItem((await item(dan, m.id)).body);
+      const i1 = lastItem((await item(dan, m.id)).body);
       expect((await patch(mia, m.id, { status: 'cancelled' })).status).toBe(200);
       expect(await changes(dan, m.id)).toEqual([
         { meetingId: m.id, date: soon, action: 'cancelled' },
@@ -523,7 +444,7 @@ describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
           'not_participant',
         ]);
       }
-      const id = goalItem((await item(dan, m.id)).body);
+      const id = lastItem((await item(dan, m.id)).body);
       const res = await dan.agent
         .patch(`${api}/one-on-ones/${m.id}/action-items/${id}`)
         .send({ ownerEmployeeId: eve.employeeId });
@@ -544,7 +465,7 @@ describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
     it('never reaches an item through another meeting', async () => {
       const a = await made(dan);
       const b = await made(dan);
-      const id = goalItem((await item(dan, a.id)).body);
+      const id = lastItem((await item(dan, a.id)).body);
       const url = `${api}/one-on-ones/${b.id}/action-items/${id}`;
       for (const res of [
         await dan.agent.patch(url).send({ done: true }),
@@ -636,6 +557,7 @@ describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
           scheduledAt: expect.any(String),
           status: 'scheduled',
           role: 'employee',
+          repeatWeeks: null,
           agenda: 'Export agenda',
           sharedNotes: 'Shared words',
           privateNotes: 'Exporter private',
@@ -684,7 +606,7 @@ describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
   describe('tenant isolation and database rules', () => {
     it('keeps another workspace away from meetings, in lists and in every write', async () => {
       const m = await made(dan);
-      const id = goalItem((await item(dan, m.id)).body);
+      const id = lastItem((await item(dan, m.id)).body);
       const x = globex.admin;
       expect(await ids(dan)).toContain(m.id);
       for (const res of [
@@ -774,9 +696,3 @@ describe.skipIf(!urls)('1:1 meetings over HTTP (real database)', () => {
     });
   });
 });
-
-/** The id of the last action item in a meeting response. */
-function goalItem(body: unknown): string {
-  const items = oneOnOneDetailSchema.parse(body).actionItems;
-  return items[items.length - 1]!.id;
-}

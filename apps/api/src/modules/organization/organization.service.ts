@@ -14,6 +14,7 @@ import type {
 import { Prisma } from '../../generated/prisma/client.js';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AppException } from '../../common/errors/app-exception.js';
+import { EmployeeLifecycle } from '../../common/lifecycle/employee-lifecycle.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -34,6 +35,7 @@ export class OrganizationService {
     private readonly db: TenantDb,
     private readonly context: TenantContext,
     private readonly audit: AuditService,
+    private readonly lifecycle: EmployeeLifecycle,
   ) {}
 
   // ----- reading -------------------------------------------------------------------------------
@@ -349,15 +351,7 @@ export class OrganizationService {
         data: { managerId: body.managerId, departmentId: body.departmentId },
       });
       if (employee.managerId !== body.managerId) {
-        // A new manager does not inherit planned 1:1s of the old one (docs/adr/0020-one-on-ones.md).
-        await tx.oneOnOne.updateMany({
-          where: {
-            status: 'scheduled',
-            employeeId,
-            ...(body.managerId ? { managerEmployeeId: { not: body.managerId } } : {}),
-          },
-          data: { status: 'cancelled' },
-        });
+        await this.lifecycle.managerChanged(tx, { employeeId, managerId: body.managerId });
       }
       await this.audit.record(tx, {
         actorUserId: actor.userId,

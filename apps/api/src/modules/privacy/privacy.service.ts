@@ -182,7 +182,10 @@ export class PrivacyService {
           tx.oneOnOne.findMany({
             where: { OR: [{ managerEmployeeId: employeeId }, { employeeId }] },
             orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
-            include: { actionItems: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+            include: {
+              actionItems: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+              series: { select: { intervalWeeks: true } },
+            },
           }),
           tx.feedback.findMany({
             where: { fromEmployeeId: employeeId },
@@ -451,6 +454,7 @@ export class PrivacyService {
           scheduledAt: m.scheduledAt.toISOString(),
           status: m.status,
           role: asManager ? ('manager' as const) : ('employee' as const),
+          repeatWeeks: m.series?.intervalWeeks ?? null,
           agenda: m.agenda,
           sharedNotes: m.sharedNotes,
           privateNotes: asManager ? m.privateNotesManager : m.privateNotesEmployee,
