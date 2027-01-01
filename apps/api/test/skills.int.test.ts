@@ -482,6 +482,32 @@ describe.skipIf(!urls)('skills over HTTP (real database)', () => {
       expect(await names(hr, { skillId: UNKNOWN })).toEqual([]);
     });
 
+    it('puts who knows a skill best first, equal levels by name, also across pages', async () => {
+      await rated(dan, dan, react, 4);
+      await rated(eve, eve, react, 2);
+      await rated(gus, gus, react, 5);
+      await rated(mia, mia, react, 2);
+      const inOrder = async (who: Member, query: object) =>
+        (await people(who, { skillId: react, ...query })).items.map((p) => p.employee.firstName);
+      const all = await people(hr, { skillId: react });
+      const levels = all.items.map((p) => p.ratings.find((r) => r.skillId === react)!.level);
+      expect(levels).toEqual([...levels].sort((a, b) => b - a));
+      const order = all.items.map((p) => p.employee.firstName);
+      expect(order.slice(0, 2)).toEqual(['gus', 'dan']);
+      const twos = all.items.filter((_, i) => levels[i] === 2).map((p) => p.employee);
+      const byName = [...twos].sort(
+        (a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName),
+      );
+      expect(twos.map((p) => p.id)).toEqual(byName.map((p) => p.id));
+      expect([
+        ...(await inOrder(hr, { pageSize: 2, page: 1 })),
+        ...(await inOrder(hr, { pageSize: 2, page: 2 })),
+      ]).toEqual(order.slice(0, 4));
+      // the best of the company is outside the manager's team
+      expect((await inOrder(mia, {}))[0]).toBe('dan');
+      expect(await inOrder(mia, {})).not.toContain('gus');
+    });
+
     it('filters by category and by name, and shows every rating of a person', async () => {
       await rated(eve, eve, docker, 3);
       expect(await names(hr, { categoryId: tools })).toContain('eve');

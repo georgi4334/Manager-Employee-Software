@@ -221,10 +221,14 @@ export class SkillsService {
               ? { skillId: query.skillId, level: { gte: query.minLevel ?? 1 } }
               : { skill: { categoryId: query.categoryId } }),
           },
-          select: { employeeId: true },
+          select: { employeeId: true, level: true },
         });
-        const keep = new Set(matching.map((m) => m.employeeId));
-        candidates = candidates.filter((c) => keep.has(c.id));
+        const levels = new Map(matching.map((m) => [m.employeeId, m.level]));
+        candidates = candidates.filter((c) => levels.has(c.id));
+        // Who knows the skill best comes first; equal levels stay in the order of the names.
+        if (query.skillId) {
+          candidates.sort((a, b) => (levels.get(b.id) ?? 0) - (levels.get(a.id) ?? 0));
+        }
       }
 
       const slice = candidates.slice(
