@@ -1,13 +1,10 @@
 import { formatDuration, timeWeekChart, type TimeWeek } from '@intime/contracts';
-import { Plus } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/utils/cn';
 import { formatDay } from '@/utils/format';
-import { EntryForm } from './entry-form';
-import { EntryRow } from './entry-row';
+import { DayEntries } from './day-entries';
 
 const BILLABLE = 'bg-chart-1';
 const NOT_BILLABLE = 'bg-chart-8';
@@ -53,16 +50,6 @@ export function WeekChart({
   for (let m = STEP; m <= chart.scale; m += STEP) lines.push(m);
   const mostInProject = Math.max(0, ...chart.projects.map((p) => p.total));
   const day = chart.days.find((d) => d.date === selected);
-  const dayEntries = week.entries.filter((e) => e.workDate === selected);
-  const dayName = formatDay(selected, language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-  });
-  const detail = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (adding) detail.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-  }, [adding]);
 
   return (
     <Card className="space-y-4">
@@ -193,41 +180,17 @@ export function WeekChart({
       </div>
       <p className="text-xs text-muted-foreground">{t('chart.pick')}</p>
 
-      <section
-        ref={detail}
-        aria-label={t('chart.dayEntries', { date: dayName })}
-        className="space-y-3 border-t border-border pt-4"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h4 className="text-sm font-semibold">{dayName}</h4>
-          <p className="text-sm tabular-nums text-muted-foreground">
-            {t('hours', { value: formatDuration(day?.total ?? 0) })}
-            {(day?.total ?? 0) > 0 &&
-              ` · ${t('chart.billableShort', { value: formatDuration(day?.billable ?? 0) })}`}
-          </p>
-        </div>
-        {dayEntries.length > 0 ? (
-          <ul className="space-y-2" aria-label={t('chart.dayEntries', { date: dayName })}>
-            {dayEntries.map((entry) => (
-              <EntryRow key={entry.id} entry={entry} />
-            ))}
-          </ul>
-        ) : (
-          !adding && <p className="text-sm text-muted-foreground">{t('chart.dayEmpty')}</p>
-        )}
-        {adding && (
-          <div className="space-y-3 rounded-lg border border-border p-3">
-            <h5 className="text-sm font-semibold">{t('entry.addTitle')}</h5>
-            <EntryForm key={selected} defaultDate={selected} onDone={onAddDone} />
-          </div>
-        )}
-        {canAdd && !adding && (
-          <Button variant="secondary" onClick={onAdd}>
-            <Plus className="mr-1 size-4" aria-hidden="true" />
-            {t('chart.addForDay')}
-          </Button>
-        )}
-      </section>
+      {day && (
+        <DayEntries
+          week={week}
+          day={day}
+          today={today}
+          canAdd={canAdd}
+          adding={adding}
+          onAdd={onAdd}
+          onAddDone={onAddDone}
+        />
+      )}
 
       {chart.projects.length > 0 && (
         <div className="space-y-2">

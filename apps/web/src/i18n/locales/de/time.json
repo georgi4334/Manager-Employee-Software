@@ -23,6 +23,10 @@
     "stop": "Stoppen",
     "runningOn": "Läuft auf {{project}}"
   },
+  "quick": {
+    "other": "Anderes Projekt",
+    "choose": "Projekt wählen"
+  },
   "week": {
     "of": "Woche ab {{date}}",
     "previous": "Vorherige Woche",
@@ -170,6 +174,15 @@
     "dayEmpty": "An diesem Tag ist nichts erfasst.",
     "addForDay": "Eintrag für diesen Tag hinzufügen",
     "billableShort": "{{value}} Std. abrechenbar"
+  },
+  "copy": {
+    "sameAs": "Wie am {{day}} ({{value}} Std.)",
+    "copying": "Wird übernommen…",
+    "done_one": "{{count}} Eintrag hinzugefügt, {{value}} Std.",
+    "done_other": "{{count}} Einträge hinzugefügt, {{value}} Std.",
+    "undo": "Rückgängig",
+    "refused": "{{project}} wurde nicht übernommen: {{reason}}",
+    "dismiss": "Meldung schließen"
   },
   "sheet": {
     "presentFor": "anwesend {{value}} Std.",

@@ -18,10 +18,14 @@
   },
   "timer": {
     "title": "Таймер",
-    "startTitle": "Стартирай таймера",
+    "startTitle": "Пускане на таймера",
     "start": "Старт",
     "stop": "Стоп",
     "runningOn": "Работи по {{project}}"
+  },
+  "quick": {
+    "other": "Друг проект",
+    "choose": "Избор на проект"
   },
   "week": {
     "of": "Седмица от {{date}}",
@@ -170,6 +174,15 @@
     "dayEmpty": "Този ден няма отчетено време.",
     "addForDay": "Добавяне на запис за този ден",
     "billableShort": "{{value}} ч таксуемо"
+  },
+  "copy": {
+    "sameAs": "Копирай {{day}} ({{value}} ч)",
+    "copying": "Копиране…",
+    "done_one": "Добавен е {{count}} запис, {{value}} ч",
+    "done_other": "Добавени са {{count}} записа, {{value}} ч",
+    "undo": "Отмяна",
+    "refused": "{{project}} не е копиран: {{reason}}",
+    "dismiss": "Затвори съобщението"
   },
   "sheet": {
     "presentFor": "присъствие {{value}} ч",
