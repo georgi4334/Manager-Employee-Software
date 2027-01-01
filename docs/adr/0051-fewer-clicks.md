@@ -20,13 +20,13 @@ None of this needs new data: the requests exist. So this step has **no migration
 A pill in the header of every page, between the search and the bell, opens a small panel (the same kind as the bell's:
 not modal, closed by Escape, a tap outside, navigation and when the focus leaves it; both use `useHeaderPanel`).
 
-| State                                | Pill                                        | Panel                                                          |
-| ------------------------------------ | ------------------------------------------- | -------------------------------------------------------------- |
-| not checked in                       | "Check in" (on a phone the clock icon only) | one button per place: Office, Remote, Field work               |
-| checked in                           | a dot and today's hours, `4:12`             | since when and where, today's hours, Check out                 |
-| a check-in of an earlier day is open | a warning dot and that weekday, `Wed`       | since when, in words, Check out (the server's rule may refuse) |
-| timer not running                    |                                             | the last three projects or tasks as one-tap starts, and a link |
-| timer running                        | a small timer icon beside the hours         | project, task, running time, Stop                              |
+| State                                | Pill                                     | Panel                                                          |
+| ------------------------------------ | ---------------------------------------- | -------------------------------------------------------------- |
+| not checked in                       | "Check in" (below 1024px the clock icon) | one button per place: Office, Remote, Field work               |
+| checked in                           | a dot and today's hours, `4:12`          | since when and where, today's hours, Check out                 |
+| a check-in of an earlier day is open | a warning dot and that weekday, `Wed`    | since when, in words, Check out (the server's rule may refuse) |
+| timer not running                    |                                          | the last three projects or tasks as one-tap starts, and a link |
+| timer running                        | a small timer icon beside the hours      | project, task, running time, Stop                              |
 
 - **Two taps to check in, not one.** The place is part of the record, and an employee cannot delete a check-in
   (ADR 0009), so a stray tap in the header must not create one. Check in and Check out take the same place in the panel,
@@ -42,7 +42,10 @@ not modal, closed by Escape, a tap outside, navigation and when the focus leaves
   the week before (`recentTargets`, pure). A project that was finished since is refused by the server and the panel says so.
 - **What follows a check-out belongs to the shell now.** Dropping "Remind me at …" and reading the status again when a
   record checks itself out used to live on the Today tab. They moved to the header (`useClockSync`), so a check-out on any
-  page also cancels the reminder.
+  page also cancels the reminder. All tabs share the reminder but each has its own status, so a tab whose status is older
+  than the reminder reads it again before it cancels anything.
+- **The header never cuts anything off.** Beside the side menu a tablet leaves it about 500px: the search gives way first,
+  its key caps show from 1024px. Below that width this panel and the bell's hang from the group of buttons, not from their own button: there they would open under the side menu. `08-layout.spec.ts` checks 768 and 1024px in all languages, and both panels at 768px.
 
 ### 2. The same hours as the last working day
 
@@ -54,11 +57,14 @@ My time offers "Same as Monday (7:30 h)" for the picked day.
   entries; the week is still submitted and approved as before.
 - The browser sends the existing `POST /time/entries` one after another, like the skill catalog (ADR 0022). Each one passes
   the rules for a new entry; what is refused (a finished project) is named and the others stay. A toast offers **Undo**,
-  which deletes exactly the entries just added.
+  which deletes exactly the entries just added. When that fails, a message names the day and offers Undo again, whatever
+  day is on screen by then.
 
 ### 3. Who else is away
 
 - **Teammates** are the active people with the same manager. Without a manager there is no team and nothing is shown.
+- **Fewer than three teammates: no number** (`LEAVE_TEAM_MIN`). With one teammate, asking day by day would read out that
+  person's whole approved leave, sick days included; with two, "2 of 2" still names both.
 - **For the person asking**, `POST /leave/requests/preview` also answers `team: { size, away }`: how many teammates have
   **approved** leave on at least one of the counted days (half days count). A number only: no names, no type, no dates.
   `leave.view` stays `own` for employees. Requests that still wait are left out, since nobody but the approver should
@@ -73,8 +79,9 @@ My time offers "Same as Monday (7:30 h)" for the picked day.
 
 - Every page reads two more small answers when the app opens. They are shared with the Attendance page, My time and the
   dashboard through the same query keys.
-- In a team of two, "1 of 1" tells who is away. That is accepted: colleagues know it on the day itself, and neither the
-  reason nor the type is part of it.
+- Small teams see nothing while asking for leave. The person who approves still sees names and dates there.
+- When everybody in a larger team is away ("3 of 3"), the number names them all. That is accepted: it is rare, and neither
+  the reason nor the type is part of it.
 - Nothing to export or erase: nothing new is stored.
 
 ## Not in this step
