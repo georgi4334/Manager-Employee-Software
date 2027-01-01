@@ -288,6 +288,8 @@ describe.skipIf(!urls)('reminders over HTTP (real database)', () => {
         timers: expect.any(Number),
         events: expect.any(Number),
         checklists: expect.any(Number),
+        meetingSeries: expect.any(Number),
+        meetings: expect.any(Number),
         autoCheckouts: expect.any(Number),
         signIns: expect.any(Number),
         erased: 0,

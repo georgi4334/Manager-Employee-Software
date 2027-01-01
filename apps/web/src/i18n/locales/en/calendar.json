@@ -31,6 +31,7 @@
     "personal": "My events",
     "team": "Team events",
     "company": "Company events",
+    "one_on_one": "1:1 meetings",
     "leave": "Leave",
     "holiday": "Public holidays"
   },
@@ -67,7 +68,14 @@
     "keep": "Keep it",
     "viewOnly": "You can see this event but not change it.",
     "leaveInfo": "Approved or pending leave of a colleague. Details stay with the person.",
-    "holidayInfo": "A public holiday."
+    "holidayInfo": "A public holiday.",
+    "meetingInfo": "Only the two of you see this.",
+    "openLead": "Open",
+    "kind": {
+      "label": "What to add",
+      "event": "Event",
+      "one_on_one": "1:1"
+    }
   },
   "form": {
     "newTitle": "New event",

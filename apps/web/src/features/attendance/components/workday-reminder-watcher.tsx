@@ -15,7 +15,7 @@ const MAX_DELAY_MS = 2_147_483_647;
 const TAG = 'intime-workday-reminder';
 
 /**
- * Lives in the app shell so the reminder goes off on any page while InTime is open: one timeout to the moment (plus a
+ * Lives in the app shell so the reminder goes off on any page while InTime is open: a timeout to the moment (plus a
  * check when the tab comes back to the front, as background tabs may fire late), then a system notification if the
  * person allowed them and always an in-app message.
  */
@@ -58,7 +58,17 @@ export function WorkdayReminderWatcher() {
       return true;
     };
     if (check()) return;
-    const timer = setTimeout(check, Math.min(MAX_DELAY_MS, at - Date.now()));
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      timer = setTimeout(
+        () => {
+          // A timer and the clock are not the same: one that is early waits for the rest, or nothing would ever go off.
+          if (!check()) wait();
+        },
+        Math.min(MAX_DELAY_MS, Math.max(1, at - Date.now())),
+      );
+    };
+    wait();
     const onVisible = () => {
       if (document.visibilityState === 'visible') check();
     };

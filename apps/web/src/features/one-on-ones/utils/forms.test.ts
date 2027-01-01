@@ -1,10 +1,12 @@
 import {
+  ONE_ON_ONE_INTERVALS,
   createActionItemRequestSchema,
   createOneOnOneRequestSchema,
   updateOneOnOneRequestSchema,
 } from '@intime/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  REPEATS,
   actionItemFormSchema,
   emptyActionItem,
   emptySchedule,
@@ -49,6 +51,19 @@ describe('schedule form', () => {
       agenda: 'Career',
     });
     expect(createOneOnOneRequestSchema.safeParse(body).success).toBe(true);
+  });
+
+  it.each(['1', '2', '4'] as const)('repeats every %s weeks, as the API allows', (repeatWeeks) => {
+    const values = { ...base, repeatWeeks };
+    expect(scheduleFormSchema.safeParse(values).success).toBe(true);
+    const body = toCreateMeeting(values);
+    expect(body.repeatWeeks).toBe(Number(repeatWeeks));
+    expect(createOneOnOneRequestSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('offers every interval of the API, and a single meeting first', () => {
+    expect(REPEATS).toEqual(['', ...ONE_ON_ONE_INTERVALS.map(String)]);
+    expect(scheduleFormSchema.safeParse({ ...base, repeatWeeks: '3' }).success).toBe(false);
   });
 
   it.each([

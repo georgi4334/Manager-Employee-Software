@@ -62,7 +62,8 @@ export const TABLES = {
   },
   calendar: {
     owns: ['calendar_attendee', 'calendar_event', 'calendar_event_exception', 'calendar_reminder'],
-    reads: ['employee', 'leave_request_day', 'team', 'team_member', 'tenant'],
+    // 1:1s only as busy time in "Find a time" (ADR 0052).
+    reads: ['employee', 'leave_request_day', 'one_on_one', 'team', 'team_member', 'tenant'],
     writes: [],
   },
   capacity: {
@@ -125,15 +126,15 @@ export const TABLES = {
     writes: [],
   },
   'one-on-ones': {
-    owns: ['one_on_one', 'one_on_one_action_item'],
+    owns: ['one_on_one', 'one_on_one_action_item', 'one_on_one_series'],
     reads: ['employee', 'tenant'],
     writes: [],
   },
   organization: {
-    // The reporting line lives on `employee`; a removed team takes its team goals, a new manager cancels 1:1s (ADR 0007, 0019, 0020).
+    // The reporting line lives on `employee`; a removed team takes its team goals (ADR 0007, 0019).
     owns: ['department', 'team', 'team_member'],
     reads: [],
-    writes: ['employee', 'goal', 'one_on_one'],
+    writes: ['employee', 'goal'],
   },
   privacy: {
     // Export and erasure reach every table with personal data by design (ADR 0011); a new one is added here too.
@@ -163,6 +164,7 @@ export const TABLES = {
       'notification',
       'notification_preference',
       'one_on_one',
+      'one_on_one_series',
       'outbox_event',
       'project_assignment',
       'review',
@@ -213,6 +215,9 @@ export const TABLES = {
       'leave_approval',
       'leave_request',
       'leave_request_day',
+      'one_on_one',
+      'one_on_one_action_item',
+      'one_on_one_series',
       'project',
       'project_assignment',
       'review',

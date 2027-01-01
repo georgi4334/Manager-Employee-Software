@@ -17,7 +17,9 @@ a developer. `admin.tenant.settings` (Admin, scope `all`) already exists and gua
     allowed). It is the workspace "today" and the zone in which times are typed (`todayIn`/`zonedToUtc` in
     attendance, leave, calendar, 1:1s, time, reminders, retention, audit log days). A change applies **from the next
     request**; stored instants are not rewritten, so past records keep their moment and show in the new zone.
-    People's own `app_user.timezone` is not touched.
+    One exception (ADR 0052): the planned meetings of a repeating 1:1 keep their clock time. A module that has to react
+    registers `timeZoneChanged` with `WorkspaceLifecycle` (`common/lifecycle/workspace-lifecycle.ts`), which runs in
+    the same transaction. People's own `app_user.timezone` is not touched.
   - **Default language** (`tenant.default_locale`, `en` / `de` / `bg`): used for emails when a person has no
     language of their own. The web app keeps following each person's choice.
   - **Default country** (`leave_settings.default_country`, the same value as in the leave settings and validated

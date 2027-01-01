@@ -6,6 +6,7 @@ import {
   Clock,
   Hourglass,
   ListChecks,
+  Repeat,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -70,6 +71,9 @@ export function MeetingSummary({ meeting, title }: { meeting: OneOnOneSummary; t
       </div>
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-border pt-3 text-sm">
         <Detail icon={Hourglass}>{t('card.minutes', { count: meeting.durationMinutes })}</Detail>
+        {meeting.repeatWeeks && (
+          <Detail icon={Repeat}>{t('repeat.every', { count: meeting.repeatWeeks })}</Detail>
+        )}
         <Detail icon={UserRound}>{t(`role.${meeting.role}`)}</Detail>
         {meeting.openActionItems > 0 && (
           <Detail icon={ListChecks}>

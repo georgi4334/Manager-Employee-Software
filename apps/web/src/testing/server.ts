@@ -29,6 +29,9 @@ const defaultHandlers = [
   http.get(`${API}/reviews`, () => HttpResponse.json(emptyPage)),
   http.get(`${API}/feedback`, () => HttpResponse.json(emptyPage)),
   http.get(`${API}/calendar/events`, () => HttpResponse.json({ items: [] })),
+  // The calendar shows the 1:1s too, and offers to schedule one when there is somebody to meet.
+  http.get(`${API}/one-on-ones/calendar`, () => HttpResponse.json({ items: [] })),
+  http.get(`${API}/one-on-ones/people`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/checklists/my-items`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/checklists`, () => HttpResponse.json({ ...emptyPage, pageSize: 25 })),
   http.get(`${API}/employees`, () => HttpResponse.json(emptyPage)),

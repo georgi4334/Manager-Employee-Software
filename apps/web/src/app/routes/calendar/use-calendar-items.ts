@@ -5,16 +5,22 @@ import { useEvents } from '@/features/calendar/api/get-events';
 import { useLeaveLayer } from '@/features/calendar/api/get-leave-layer';
 import { usePublicHolidays } from '@/features/calendar/api/get-public-holidays';
 import { yearsIn } from '@/features/calendar/utils/dates';
-import { itemFromEvent, type CalendarItem, type ItemKind } from '@/features/calendar/utils/items';
+import {
+  itemFromEvent,
+  itemFromMeeting,
+  type CalendarItem,
+  type ItemKind,
+} from '@/features/calendar/utils/items';
 import { useHolidays } from '@/features/leave/api/get-holidays';
 import { useHolidayName, useTypeName } from '@/features/leave/utils/names';
+import { useCalendarMeetings } from '@/features/one-on-ones/api/get-calendar-meetings';
 
 /** The short label shown before a holiday's name ('ENG' because GB here means England). */
 const COUNTRY_SHORT: Record<PublicHolidayCountry, string> = { BG: 'BG', DE: 'DE', GB: 'ENG' };
 
 /**
- * Everything the calendar shows between two days: events, and on top the read-only layers for leave and holidays
- * (docs/adr/0010-calendar.md). Leave and public holidays are asked for only while their layer is shown.
+ * Everything the calendar shows between two days: events, and on top the read-only layers for 1:1s, leave and holidays
+ * (docs/adr/0010-calendar.md, 0052). 1:1s, leave and public holidays are asked for only while their layer is shown.
  */
 export function useCalendarItems({
   from,
@@ -22,19 +28,24 @@ export function useCalendarItems({
   layers,
   countries,
   canSeeLeave,
+  canMeet,
 }: {
   from: string;
   to: string;
   layers: ReadonlySet<ItemKind>;
   countries: ReadonlySet<PublicHolidayCountry>;
   canSeeLeave: boolean;
+  /** Holds 1:1s (`one_on_one.manage`). */
+  canMeet: boolean;
 }) {
   const { t: tLeave, i18n } = useTranslation('leave');
+  const { t: tMeetings } = useTranslation('meetings');
   const language = i18n.resolvedLanguage ?? 'en';
   const typeName = useTypeName();
   const holidayName = useHolidayName();
 
   const events = useEvents(from, to);
+  const meetings = useCalendarMeetings(from, to, canMeet && layers.has('one_on_one'));
   const leave = useLeaveLayer(from, to, canSeeLeave && layers.has('leave'));
   const [firstYear = 0, lastYear = firstYear] = yearsIn(from, to);
   // The workspace's own (HR-defined) days come from the leave endpoint; the national ones from the feed.
@@ -46,6 +57,12 @@ export function useCalendarItems({
   const items = useMemo(() => {
     const list: CalendarItem[] = [];
     for (const event of events.data?.items ?? []) list.push(itemFromEvent(event));
+    if (canMeet) {
+      for (const meeting of meetings.data ?? []) {
+        const name = `${meeting.other.firstName} ${meeting.other.lastName}`;
+        list.push(itemFromMeeting(meeting, tMeetings('card.with', { name })));
+      }
+    }
     if (canSeeLeave) {
       for (const request of leave.data ?? []) {
         list.push({
@@ -98,6 +115,7 @@ export function useCalendarItems({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     events.data,
+    meetings.data,
     leave.data,
     holidaysA.data,
     holidaysB.data,
@@ -105,6 +123,7 @@ export function useCalendarItems({
     countries,
     layers,
     canSeeLeave,
+    canMeet,
     from,
     to,
     language,
@@ -113,7 +132,7 @@ export function useCalendarItems({
   return {
     items,
     loading: events.isPending,
-    error: events.error ?? leave.error,
+    error: events.error ?? meetings.error ?? leave.error,
     /** The holiday service did not answer; the days come from the built-in list. */
     offline: (publicHolidays.data?.items ?? []).some((h) => h.source === 'builtin'),
   };

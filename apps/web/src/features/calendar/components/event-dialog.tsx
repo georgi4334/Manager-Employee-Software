@@ -5,12 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Modal, useDialogBusy } from '@/components/ui/modal';
+import { PathLink } from '@/components/ui/path-link';
+import { paths } from '@/config/paths';
 import { cn } from '@/utils/cn';
 import { formatDay } from '@/utils/format';
 import { useDeleteEvent } from '../api/delete-event';
 import { useRespond } from '../api/respond-to-event';
 import { useCalendarErrors } from '../hooks/use-calendar-errors';
-import type { CalendarItem } from '../utils/items';
+import { itemRepeat, type CalendarItem } from '../utils/items';
 import { KIND_DOT, KIND_TEXT } from '../utils/kinds';
 import { EventForm } from './event-form';
 import { SeriesScope } from './series-scope';
@@ -100,13 +102,14 @@ function Details({
   onConfirm: (value: boolean) => void;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation('calendar');
+  const { t, i18n } = useTranslation(['calendar', 'nav']);
   const language = i18n.resolvedLanguage ?? 'en';
   const errors = useCalendarErrors();
   const remove = useDeleteEvent();
   useDialogBusy(remove.isPending);
   const [mode, setMode] = useState<SeriesMode>('all');
-  const event = item.event;
+  const { event, meeting } = item;
+  const repeat = itemRepeat(item);
   const respond = useRespond(event?.id ?? '');
   const answers: Exclude<AttendeeResponse, 'needs_action'>[] = [
     'accepted',
@@ -145,10 +148,8 @@ function Details({
           {span && <span className="block text-muted-foreground">{span}</span>}
         </Row>
         {event?.team && <Row icon={Users}>{event.team.name}</Row>}
-        {event?.recurrence && (
-          <Row icon={Repeat}>
-            {t(`repeat.summary.${event.recurrence.freq}`, { count: event.recurrence.interval })}
-          </Row>
+        {repeat && (
+          <Row icon={Repeat}>{t(`repeat.summary.${repeat.freq}`, { count: repeat.interval })}</Row>
         )}
         {event?.reminderMinutes && (
           <Row icon={Bell}>{t(`reminder.shown.${event.reminderMinutes === 1440 ? 1440 : 60}`)}</Row>
@@ -223,8 +224,21 @@ function Details({
       {!event && (
         <p className="flex items-center gap-2 border-t border-border pt-4 text-sm text-muted-foreground">
           <Eye className="size-4 shrink-0" aria-hidden="true" />
-          {t(item.kind === 'holiday' ? 'event.holidayInfo' : 'event.leaveInfo')}
+          {t(
+            meeting
+              ? 'event.meetingInfo'
+              : item.kind === 'holiday'
+                ? 'event.holidayInfo'
+                : 'event.leaveInfo',
+          )}
         </p>
+      )}
+      {meeting && (
+        <PathLink
+          to={paths.oneOnOnes.detail.getHref(meeting.id)}
+          lead={t('event.openLead')}
+          parts={[t('nav:oneOnOnes'), `${meeting.other.firstName} ${meeting.other.lastName}`]}
+        />
       )}
       {event && confirming && (
         <div

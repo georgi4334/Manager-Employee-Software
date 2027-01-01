@@ -14,11 +14,20 @@ const SIGNED_OUT = [
   '/accept-invitation?token=invalid',
 ];
 
-/** Earlier specs erase the employee of the 1:1 spec, so the scan makes sure there is one meeting to open. */
-async function ensureMeeting(page: Page): Promise<void> {
+/**
+ * Earlier specs erase the employee of the 1:1 spec, so the scan makes sure there is a series of
+ * 1:1s with something open from the first one. Returns the id of the second meeting.
+ */
+async function ensureMeetings(page: Page): Promise<string> {
   const api = '/api/v1';
-  const existing = await (await page.request.get(`${api}/one-on-ones?status=all`)).json();
-  if (existing.total > 0) return;
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const meetings = async () => {
+    const range = `from=${inDays(0)}&to=${inDays(60)}`;
+    const answer = await page.request.get(`${api}/one-on-ones/calendar?${range}`);
+    return ((await answer.json()) as { items: { id: string }[] }).items;
+  };
+  const existing = await meetings();
+  if (existing.length > 1) return existing[1]!.id;
   const created = await page.request.post(`${api}/employees`, {
     data: { firstName: 'Olga', lastName: 'Scan', employmentType: 'full_time' },
   });
@@ -31,12 +40,16 @@ async function ensureMeeting(page: Page): Promise<void> {
       })
     ).status(),
   ).toBe(204);
-  const day = new Date();
-  day.setUTCDate(day.getUTCDate() + 5);
   const made = await page.request.post(`${api}/one-on-ones`, {
-    data: { employeeId: olga.id, date: day.toISOString().slice(0, 10), time: '09:00' },
+    data: { employeeId: olga.id, date: inDays(5), time: '09:00', repeatWeeks: 2 },
   });
   expect(made.status()).toBe(201);
+  const first = (await made.json()) as { id: string };
+  const open = await page.request.post(`${api}/one-on-ones/${first.id}/action-items`, {
+    data: { title: 'Send the course list', ownerEmployeeId: olga.id, dueDate: inDays(6) },
+  });
+  expect(open.ok()).toBe(true);
+  return (await meetings())[1]!.id;
 }
 
 /** An employee to scan, created once (earlier specs erase the others). Returns the id. */
@@ -106,6 +119,7 @@ for (const variant of variants) {
     test('signed-in pages have no WCAG A/AA violations', async ({ page }) => {
       test.setTimeout(240_000); // about twenty pages, each loaded and scanned
       await signIn(page, ADMIN_EMAIL);
+      const secondMeeting = await ensureMeetings(page);
       const found: string[] = [];
       for (const path of SIGNED_IN) {
         await settle(page, path);
@@ -129,7 +143,7 @@ for (const variant of variants) {
       await settle(page, '/');
       await page.getByRole('button', { name: 'Customize' }).click();
       found.push(...(await scan(page, '/ (dashboard edit mode)')));
-      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       // the collapsed side menu (an icon rail) with an entry's tooltip; desktop only
       if (variant.viewport.width >= 768) {
         await page.getByRole('button', { name: 'Collapse menu' }).click();
@@ -173,6 +187,16 @@ for (const variant of variants) {
       await eventForm.getByRole('button', { name: 'Search' }).click();
       await eventForm.getByRole('list', { name: 'Suggested times' }).waitFor();
       found.push(...(await scan(page, '/calendar (repeat, find a time)')));
+      // a 1:1 instead of an event, with the free times of both
+      await page
+        .getByRole('dialog', { name: 'New event' })
+        .getByText('1:1', { exact: true })
+        .click();
+      const meetingForm = page.getByRole('form', { name: 'Schedule a 1:1' });
+      await meetingForm.getByText('Every 2 weeks').click();
+      await meetingForm.getByRole('button', { name: 'Find a time' }).click();
+      await meetingForm.getByRole('list', { name: 'Suggested times' }).waitFor();
+      found.push(...(await scan(page, '/calendar (1:1 with free times)')));
       await settle(page, '/leave');
       await page.getByRole('button', { name: 'Request leave' }).click();
       await page.getByRole('dialog', { name: 'Request leave' }).waitFor();
@@ -214,7 +238,7 @@ for (const variant of variants) {
       await settle(page, '/tasks');
       await page.getByRole('button', { name: 'New task' }).click();
       found.push(...(await scan(page, '/tasks (new task form)')));
-      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await page.getByRole('button', { name: 'Edit' }).first().click();
       found.push(...(await scan(page, '/tasks (edit form)')));
       await settle(page, '/time');
@@ -233,15 +257,19 @@ for (const variant of variants) {
       await page.waitForLoadState('networkidle');
       await page.getByRole('button', { name: 'Add a key result' }).click();
       found.push(...(await scan(page, 'goal detail (key result form open)')));
-      await ensureMeeting(page);
       await settle(page, '/one-on-ones');
       await page.getByRole('button', { name: 'Schedule a 1:1' }).click();
       found.push(...(await scan(page, '/one-on-ones (schedule form)')));
-      await settle(page, '/one-on-ones?status=all');
-      await page.locator('main a[href^="/one-on-ones/"]').first().click();
-      await page.waitForLoadState('networkidle');
+      // the second one of a series, with what is open from the first
+      await settle(page, `/one-on-ones/${secondMeeting}`);
+      await page.getByRole('list', { name: 'Open from last time' }).waitFor();
+      found.push(...(await scan(page, '1:1 detail')));
       await page.getByRole('button', { name: 'Change the time' }).click();
-      found.push(...(await scan(page, '1:1 detail (time form open)')));
+      found.push(...(await scan(page, '1:1 detail (time dialog)')));
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Cancel the meeting' }).click();
+      await page.getByRole('dialog', { name: 'Cancel this 1:1?' }).waitFor();
+      found.push(...(await scan(page, '1:1 detail (cancel dialog)')));
       await settle(page, '/feedback');
       await page.getByRole('button', { name: 'Give feedback' }).click();
       found.push(...(await scan(page, '/feedback (give form)')));

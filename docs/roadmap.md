@@ -74,8 +74,9 @@ AI assistant (BYOK, tool-calling, read-only) (ADR 0025) — **done**; calendar a
 Small things people do every day, and where work waits for no good reason. Each step gets its own design before any code.
 
 1. Fewer clicks: check in, check out and the timer from every page, the same hours as the last working day, who else is away when asking for leave (ADR 0051) — **done**.
+2. 1:1 meetings in the calendar: every 1, 2 or 4 weeks, a reminder the day before, free times of both, what is open from last time (ADR 0052) — **done**.
 
-Later, in no fixed order: 1:1 meetings in the calendar (series and reminders), comments on tasks, a calendar link for Outlook and Google, simple requests (equipment, access, certificates).
+Later, in no fixed order: comments on tasks, a calendar link for Outlook and Google, simple requests (equipment, access, certificates).
 
 ## Free-tier stack (EU) — to verify at setup time
 

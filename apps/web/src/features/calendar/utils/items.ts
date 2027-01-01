@@ -1,9 +1,16 @@
-import type { CalendarEvent } from '@intime/contracts';
+import type { CalendarEvent, OneOnOneCalendarItem, RecurrenceFreq } from '@intime/contracts';
 
-export type ItemKind = 'personal' | 'team' | 'company' | 'leave' | 'holiday';
-export const ITEM_KINDS: readonly ItemKind[] = ['personal', 'team', 'company', 'leave', 'holiday'];
+export const ITEM_KINDS = [
+  'personal',
+  'team',
+  'company',
+  'one_on_one',
+  'leave',
+  'holiday',
+] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
 
-/** Everything the calendar shows, from events and from the read-only leave and holiday layers. */
+/** Everything the calendar shows, from events and from the read-only layers: 1:1s, leave and holidays. */
 export interface CalendarItem {
   key: string;
   kind: ItemKind;
@@ -18,6 +25,8 @@ export interface CalendarItem {
   /** Leave that still waits for a decision. */
   pending?: boolean;
   event?: CalendarEvent;
+  /** A 1:1, which is changed on its own page (docs/adr/0052-one-on-ones-in-the-calendar.md). */
+  meeting?: OneOnOneCalendarItem;
 }
 
 export const itemFromEvent = (event: CalendarEvent): CalendarItem => ({
@@ -32,11 +41,40 @@ export const itemFromEvent = (event: CalendarEvent): CalendarItem => ({
   event,
 });
 
+/** A 1:1 of the signed-in person; `title` names the other one. */
+export const itemFromMeeting = (meeting: OneOnOneCalendarItem, title: string): CalendarItem => ({
+  key: `one_on_one:${meeting.id}`,
+  kind: 'one_on_one',
+  title,
+  startDate: meeting.startDate,
+  endDate: meeting.endDate,
+  allDay: false,
+  startTime: meeting.startTime,
+  endTime: meeting.endTime,
+  meeting,
+});
+
+/** How often an item repeats, or null. */
+export function itemRepeat({
+  event,
+  meeting,
+}: CalendarItem): { freq: RecurrenceFreq; interval: number } | null {
+  if (event?.recurrence) return event.recurrence;
+  return meeting?.repeatWeeks ? { freq: 'weekly', interval: meeting.repeatWeeks } : null;
+}
+
 export const onDay = (item: CalendarItem, date: string): boolean =>
   item.startDate <= date && date <= item.endDate;
 
 /** All-day items first (holidays, leave, then events), then timed ones by time, then by title. */
-const ORDER: Record<ItemKind, number> = { holiday: 0, leave: 1, company: 2, team: 3, personal: 4 };
+const ORDER: Record<ItemKind, number> = {
+  holiday: 0,
+  leave: 1,
+  company: 2,
+  team: 3,
+  one_on_one: 4,
+  personal: 5,
+};
 export function itemsOnDay(items: readonly CalendarItem[], date: string): CalendarItem[] {
   return items
     .filter((item) => onDay(item, date))

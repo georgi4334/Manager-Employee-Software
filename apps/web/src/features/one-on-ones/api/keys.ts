@@ -11,4 +11,5 @@ export const meetingKeys = {
   list: (params: ListParams) => ['one-on-ones', 'list', params] as const,
   detail: (id: string) => ['one-on-ones', 'detail', id] as const,
   people: ['one-on-ones', 'people'] as const,
+  calendar: (from: string, to: string) => ['one-on-ones', 'calendar', from, to] as const,
 };

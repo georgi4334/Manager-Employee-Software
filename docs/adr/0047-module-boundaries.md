@@ -60,7 +60,9 @@ Reviews don't catch these links. They are also what makes a module hard to chang
 - **Employees import no feature.** A start or a departure used to call seven modules from `EmployeesService`.
   Modules now register hooks with `EmployeeLifecycle` (`common/lifecycle/employee-lifecycle.ts`, a global provider)
   from a small `*.lifecycle.ts` provider each: `projects`, `time`, `goals`, `one-on-ones`, `leave` (inherited leave
-  approvals) and `checklists` (also on creation). `employees` keeps only what belongs to the record itself: the account
+  approvals) and `checklists` (also on creation). `OrganizationService.assign` calls the hook `managerChanged` the same way
+  (ADR 0052: `one-on-ones` ends what was planned with the former manager). A new time zone of the workspace is announced the
+  same way through `WorkspaceLifecycle`. `employees` keeps only what belongs to the record itself: the account
   (`users`) and the reporting line (`organization`).
   - Order of a deactivation, in one transaction: account disabled, reports move up (ADR 0007), the record becomes
     `inactive` with its termination date, then the hooks in registration order. Hooks see that state, get the former
@@ -74,7 +76,7 @@ Reviews don't catch these links. They are also what makes a module hard to chang
   Reading another module's table stays allowed, because joining through services would cost queries for no safety
   gain (RLS already scopes every read), but it must be declared, so the coupling shows up in review. Writes into another
   module's table are the exception, each with its reason in the map: auth creates accounts, organization keeps the
-  reporting line on `employee` and touches team goals and 1:1s, workspace settings edit the tenant row and the default
+  reporting line on `employee` and touches team goals, workspace settings edit the tenant row and the default
   country, privacy reaches every table with personal data (ADR 0011: a new such table is added to its lists too), and
   tenants provisions workspaces and fills the demo seed.
 

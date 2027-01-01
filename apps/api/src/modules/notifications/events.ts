@@ -167,6 +167,17 @@ export const ONE_ON_ONE_EVENTS = {
       { recipientUserId, type: 'one_on_one.changed' as const, params },
     ],
   }),
+  /** One of your 1:1 meetings is tomorrow, or on Monday: the meeting and the date, never with whom (ADR 0052). */
+  'one_on_one.reminder': eventDef({
+    params: z.object({
+      recipientUserId: z.uuid(),
+      meetingId: z.uuid(),
+      date: z.string().regex(DATE),
+    }),
+    notify: ({ recipientUserId, ...params }) => [
+      { recipientUserId, type: 'one_on_one.reminder' as const, params },
+    ],
+  }),
 } as const;
 
 export const FEEDBACK_EVENTS = {

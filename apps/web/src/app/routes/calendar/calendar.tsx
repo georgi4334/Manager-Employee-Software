@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/ui/modal';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { TabList } from '@/components/ui/tabs';
 import { BottomToast } from '@/components/ui/toast';
@@ -18,7 +17,6 @@ import { CalendarHeader } from '@/features/calendar/components/calendar-header';
 import { DayList } from '@/features/calendar/components/day-list';
 import { DayPanel } from '@/features/calendar/components/day-panel';
 import { EventDialog } from '@/features/calendar/components/event-dialog';
-import { EventForm } from '@/features/calendar/components/event-form';
 import { FilterMenu } from '@/features/calendar/components/filter-menu';
 import { MonthGrid } from '@/features/calendar/components/month-grid';
 import { TimeGrid } from '@/features/calendar/components/time-grid';
@@ -40,6 +38,7 @@ import { useTimeZone } from '@/hooks/use-today';
 import { usePermission } from '@/lib/authorization';
 import { cn } from '@/utils/cn';
 import { formatDay } from '@/utils/format';
+import { NewEntryDialog } from './new-entry-dialog';
 import { useCalendarItems } from './use-calendar-items';
 
 /** The grid and the day panel side by side; seven time columns need more room, so the week waits longer. */
@@ -64,6 +63,7 @@ export default function CalendarPage() {
   const language = i18n.resolvedLanguage ?? 'en';
   const errors = useCalendarErrors();
   const canSeeLeave = usePermission('leave.view');
+  const canMeet = usePermission('one_on_one.manage');
   const [params, setParams] = useSearchParams();
   const [layers, setLayers] = useState<ReadonlySet<ItemKind>>(new Set(ITEM_KINDS));
   const [countries, setCountries] = useState<ReadonlySet<PublicHolidayCountry>>(
@@ -72,7 +72,7 @@ export default function CalendarPage() {
   // The stamp gives every opening a fresh form.
   const [creating, setCreating] = useState({ open: false, stamp: 0 });
   const closeCreating = () => setCreating((current) => ({ ...current, open: false }));
-  const [toast, setToast] = useState<number | null>(null);
+  const [toast, setToast] = useState<{ message: string; stamp: number } | null>(null);
   const [opened, setOpened] = useState<{ key: string; date: string } | null>(null);
 
   const zone = useTimeZone();
@@ -104,6 +104,7 @@ export default function CalendarPage() {
     layers,
     countries,
     canSeeLeave,
+    canMeet,
   });
 
   const days = eachDay(from, to);
@@ -151,7 +152,9 @@ export default function CalendarPage() {
       month={view === 'month' ? firstOfMonth(anchor) : null}
       filter={
         <FilterMenu
-          kinds={ITEM_KINDS.filter((kind) => kind !== 'leave' || canSeeLeave)}
+          kinds={ITEM_KINDS.filter(
+            (kind) => (kind !== 'leave' || canSeeLeave) && (kind !== 'one_on_one' || canMeet),
+          )}
           layers={layers}
           onToggleLayer={toggle}
           countries={countries}
@@ -244,21 +247,21 @@ export default function CalendarPage() {
         date={opened?.date ?? selected}
         onClose={() => setOpened(null)}
       />
-      <Modal open={creating.open} onClose={closeCreating} title={t('form.newTitle')}>
-        <EventForm
-          key={creating.stamp}
-          defaultDate={selected}
-          defaultTimes={suggestedTimes(selected, today, now)}
-          onDone={closeCreating}
-          onSaved={() => {
-            closeCreating();
-            setToast(Date.now());
-          }}
-        />
-      </Modal>
+      <NewEntryDialog
+        key={creating.stamp}
+        open={creating.open}
+        date={selected}
+        times={suggestedTimes(selected, today, now)}
+        canMeet={canMeet}
+        onClose={closeCreating}
+        onAdded={(message) => {
+          closeCreating();
+          setToast({ message, stamp: Date.now() });
+        }}
+      />
       <BottomToast
-        message={toast === null ? null : t('event.added')}
-        stamp={toast ?? 0}
+        message={toast?.message ?? null}
+        stamp={toast?.stamp ?? 0}
         dismissLabel={t('event.dismiss')}
         onDismiss={() => setToast(null)}
       />

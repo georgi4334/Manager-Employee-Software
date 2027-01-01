@@ -46,7 +46,7 @@ export function NotesForm({
         const body = toUpdateNotes(v, initial);
         if (Object.keys(body).length === 0) return;
         onSaved(false);
-        update.mutate(body, { onSuccess: () => onSaved(true) });
+        update.mutate({ body }, { onSuccess: () => onSaved(true) });
       })}
     >
       <Field label={t('notes.agenda')} error={messages.validation(e.agenda)}>

@@ -89,3 +89,66 @@ test('the manager sees the shared notes but never the private ones', async ({ pa
   await page.goto('/one-on-ones?status=past');
   await expect(page.getByRole('link', { name: '1:1 with Eva Employee' })).toBeVisible();
 });
+
+test('a 1:1 every two weeks: scheduled in the calendar, moved once, ended by the other', async ({
+  page,
+  browser,
+}) => {
+  const [first, second, third] = [inDays(14), inDays(28), inDays(42)];
+  await signIn(page, ADMIN_EMAIL);
+  await page.goto(`/calendar?view=month&date=${first}&day=${first}`);
+  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('dialog', { name: 'New event' }).getByText('1:1', { exact: true }).click();
+  const form = page.getByRole('form', { name: 'Schedule a 1:1' });
+  await form.getByLabel('With').selectOption({ label: 'Eva Employee' });
+  await expect(form.getByLabel('Date')).toHaveValue(first);
+  await form.getByRole('button', { name: 'Find a time' }).click();
+  await expect(form.getByRole('list', { name: 'Suggested times' })).toBeVisible();
+  await form.getByLabel('Time', { exact: true }).fill('11:00');
+  await form.getByText('Every 2 weeks').click();
+  await expect(form.getByText('Only the first meeting is checked.')).toBeVisible();
+  await form.getByRole('button', { name: 'Schedule' }).click();
+  await expect(page.getByText('1:1 scheduled.')).toBeVisible();
+
+  // it is in the calendar at once, and leads to the meeting with what is open from last time
+  const meeting = { name: '1:1 with Eva Employee' };
+  await page.getByRole('main').getByRole('button', meeting).first().click();
+  const dialog = page.getByRole('dialog', meeting);
+  await expect(dialog.getByText('Repeats every 2 weeks')).toBeVisible();
+  await dialog.getByRole('link', { name: 'Open 1:1 meetings › Eva Employee' }).click();
+  await expect(page.getByRole('heading', meeting)).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Done: Send the course list' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Done: Send the course list' })).toBeChecked();
+
+  // only this one moves
+  await page.getByRole('button', { name: 'Change the time' }).click();
+  const change = page.getByRole('dialog', { name: 'Change the time' });
+  await change.getByLabel('Time', { exact: true }).fill('12:00');
+  await change.getByRole('button', { name: 'Save' }).click();
+  await expect(change).toHaveCount(0);
+  await expect(page.getByText('12:00–12:30')).toBeVisible();
+
+  // Eva finds the next one at the usual time, and ends the series from there on
+  const eva = await (await browser.newContext()).newPage();
+  await signIn(eva, EMPLOYEE_EMAIL);
+  const entry = eva.getByRole('main').getByRole('button', { name: /1:1 with Ada Admin/ });
+  await eva.goto(`/calendar?view=day&date=${third}`);
+  await expect(entry.first()).toBeVisible();
+  await eva.goto(`/calendar?view=day&date=${second}`);
+  await entry.first().click();
+  const details = eva.getByRole('dialog', { name: '1:1 with Ada Admin' });
+  await expect(details.getByText('11:00 – 11:30')).toBeVisible();
+  await details.getByRole('link', { name: /^Open 1:1 meetings/ }).click();
+  await eva.getByRole('button', { name: 'Cancel the meeting' }).click();
+  const cancel = eva.getByRole('dialog', { name: 'Cancel this 1:1?' });
+  await cancel.getByText('This and all later ones').click();
+  await cancel.getByRole('button', { name: 'Yes, cancel it' }).click();
+  await expect(cancel).toHaveCount(0);
+  for (const gone of [second, third]) {
+    await eva.goto(`/calendar?view=day&date=${gone}`);
+    await eva.waitForLoadState('networkidle');
+    await expect(entry).toHaveCount(0);
+  }
+  await eva.goto('/one-on-ones');
+  await expect(eva.getByRole('link', { name: '1:1 with Ada Admin' })).toHaveCount(1);
+});

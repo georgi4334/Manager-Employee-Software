@@ -55,6 +55,7 @@ export function notificationTone(type: string, params: Record<string, unknown>):
     case 'attendance.reminder':
     case 'time.timer_reminder':
     case 'calendar.reminder':
+    case 'one_on_one.reminder':
     case 'checklist.due':
       return 'warning';
     default:

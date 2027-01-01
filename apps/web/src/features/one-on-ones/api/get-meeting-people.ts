@@ -12,4 +12,5 @@ export const getMeetingPeopleQueryOptions = () =>
     retry: false,
   });
 
-export const useMeetingPeople = () => useQuery(getMeetingPeopleQueryOptions());
+export const useMeetingPeople = (enabled = true) =>
+  useQuery({ ...getMeetingPeopleQueryOptions(), enabled });

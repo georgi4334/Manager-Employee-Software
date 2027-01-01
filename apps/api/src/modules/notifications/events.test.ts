@@ -53,6 +53,7 @@ describe('event catalog', () => {
         date: '2026-11-02',
         action: 'scheduled',
       },
+      'one_on_one.reminder': { recipientUserId: USER, meetingId: USER, date: '2026-11-02' },
       'attendance.reminder': { recipientUserId: USER, date: '2026-10-26' },
       'attendance.auto_checked_out': { recipientUserId: USER, date: '2026-10-26', time: '16:00' },
       'time.timer_reminder': { recipientUserId: USER, date: '2026-10-26' },
@@ -316,6 +317,30 @@ describe('goal.assigned', () => {
     ['a bad goal id', { recipientUserId: USER, goalId: 'x' }],
   ])('rejects %s', (_label, params) => {
     expect(definition.params.safeParse(params).success).toBe(false);
+  });
+});
+
+describe('one_on_one.reminder', () => {
+  const definition = EVENT_DEFINITIONS['one_on_one.reminder'];
+  const params = { recipientUserId: USER, meetingId: USER, date: '2026-11-02' };
+
+  it('tells the person the meeting and the date, and never with whom or what about', () => {
+    const extra = { ...params, agenda: 'secret', name: 'Eva' };
+    expect(definition.notify(definition.params.parse(extra))).toEqual([
+      {
+        recipientUserId: USER,
+        type: 'one_on_one.reminder',
+        params: { meetingId: USER, date: '2026-11-02' },
+      },
+    ]);
+  });
+
+  it.each([
+    ['no recipient', { ...params, recipientUserId: undefined }],
+    ['no meeting', { ...params, meetingId: undefined }],
+    ['a bad date', { ...params, date: 'tomorrow' }],
+  ])('refuses %s', (_label, body) => {
+    expect(definition.params.safeParse(body).success).toBe(false);
   });
 });
 

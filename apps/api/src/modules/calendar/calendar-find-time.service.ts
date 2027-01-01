@@ -133,6 +133,21 @@ export class CalendarFindTimeService {
         take: 2000,
       });
 
+      // 1:1s are busy time like any other event (ADR 0052); nothing of them is ever told.
+      const meetings = await tx.oneOnOne.findMany({
+        where: {
+          status: { not: 'cancelled' },
+          scheduledAt: { gte: dateIn(addDays(from, -1)), lt: dateIn(addDays(to, 2)) },
+          OR: [{ managerEmployeeId: { in: ids } }, { employeeId: { in: ids } }],
+        },
+        select: {
+          managerEmployeeId: true,
+          employeeId: true,
+          scheduledAt: true,
+          durationMinutes: true,
+        },
+      });
+
       const busy = new Map<string, Map<string, Interval[]>>(ids.map((id) => [id, new Map()]));
       const addBusy = (employeeId: string, date: string, interval: Interval) => {
         const days = busy.get(employeeId)!;
@@ -166,6 +181,18 @@ export class CalendarFindTimeService {
             };
             for (const id of who) addBusy(id, date, interval);
           }
+        }
+      }
+
+      for (const meeting of meetings) {
+        const at = utcToZoned(meeting.scheduledAt, zone);
+        const start = toMinutes(at.time);
+        const interval: Interval = {
+          start,
+          end: Math.min(start + meeting.durationMinutes, 24 * 60),
+        };
+        for (const id of [meeting.managerEmployeeId, meeting.employeeId]) {
+          if (busy.has(id)) addBusy(id, at.date, interval);
         }
       }
 

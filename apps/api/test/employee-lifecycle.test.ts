@@ -3,6 +3,7 @@ import {
   EmployeeLifecycle,
   type EmployeeDeactivated,
 } from '../src/common/lifecycle/employee-lifecycle.js';
+import { WorkspaceLifecycle } from '../src/common/lifecycle/workspace-lifecycle.js';
 import type { TenantTx } from '../src/infrastructure/tenancy/tenant-context.js';
 import type { ChecklistsService } from '../src/modules/checklists/checklists.service.js';
 import { ChecklistsLifecycle } from '../src/modules/checklists/checklists.lifecycle.js';
@@ -41,7 +42,11 @@ describe('employee hooks of the modules', () => {
     new ProjectsLifecycle(lifecycle, projects as unknown as AssignmentsService).onModuleInit();
     new TimeLifecycle(lifecycle, time as unknown as TimeService).onModuleInit();
     new GoalsLifecycle(lifecycle, goals as unknown as GoalsService).onModuleInit();
-    new OneOnOnesLifecycle(lifecycle, oneOnOnes as unknown as OneOnOnesService).onModuleInit();
+    new OneOnOnesLifecycle(
+      lifecycle,
+      new WorkspaceLifecycle(),
+      oneOnOnes as unknown as OneOnOnesService,
+    ).onModuleInit();
     new LeaveLifecycle(lifecycle, leave as unknown as LeaveRequestsService).onModuleInit();
     new ChecklistsLifecycle(lifecycle, checklists as unknown as ChecklistsService).onModuleInit();
     return { lifecycle, projects, time, goals, oneOnOnes, leave, checklists };

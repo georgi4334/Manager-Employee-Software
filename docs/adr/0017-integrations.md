@@ -68,6 +68,8 @@ The sweep itself knows no feature (ADR 0047). Each module registers its timed wo
 | `timers`        | `TimeSweep` (time)             | the reminder about a timer running for 10 hours               |
 | `events`        | `CalendarSweep` (calendar)     | event reminders (ADR 0029)                                    |
 | `checklists`    | `ChecklistsSweep` (checklists) | reminders of checklist steps due today or tomorrow (ADR 0040) |
+| `meetingSeries` | `OneOnOnesSweep` (one-on-ones) | adds the next 12 weeks of every 1:1 series (ADR 0052)         |
+| `meetings`      | `OneOnOnesSweep` (one-on-ones) | the reminder the day before a 1:1 (ADR 0052)                  |
 | `signIns`       | `AuthSweep` (auth)             | deletes ended sign-ins and one-time links (ADR 0002)          |
 
 - For every workspace the sweep runs the steps in the order they were registered, **each in a transaction of its own**
@@ -78,7 +80,7 @@ The sweep itself knows no feature (ADR 0047). Each module registers its timed wo
 - A step gets the workspace's `tenantId`, `now`, `zone()` and `queue(type, params)`. `queue` validates the event like
   `OutboxService` and inserts it in the same transaction (the sweep cannot use `OutboxService`, see above).
 - A step's count appears under its name in the stats and in the hook's answer, which therefore still lists
-  `attendance`, `timers`, `events`, `checklists` and `autoCheckouts`, and now `signIns`. Names are one camelCase word
+  `attendance`, `timers`, `events`, `checklists`, `autoCheckouts` and `signIns`, and now `meetingSeries` and `meetings`. Names are one camelCase word
   and unique.
 - Work that does not fit one workspace's transaction is a **job** (`SweepRegistry.registerJob({ name, run(now) })`):
   it runs once per sweep, after the steps of every workspace, with its own connections and transactions, and keeps its

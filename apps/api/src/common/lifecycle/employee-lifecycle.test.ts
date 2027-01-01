@@ -31,6 +31,19 @@ describe('EmployeeLifecycle', () => {
     expect(calls).toEqual(['first:e1', 'second:e2', 'second-created:e9']);
   });
 
+  it('tells who reports to whom from now on, also when it is nobody', async () => {
+    const lifecycle = new EmployeeLifecycle();
+    const managerChanged = vi.fn(async () => undefined);
+    lifecycle.register({ name: 'checklists' });
+    lifecycle.register({ name: 'one-on-ones', managerChanged });
+    await lifecycle.managerChanged(tx, { employeeId: 'e1', managerId: 'e2' });
+    await lifecycle.managerChanged(tx, { employeeId: 'e1', managerId: null });
+    expect(managerChanged.mock.calls).toEqual([
+      [tx, { employeeId: 'e1', managerId: 'e2' }],
+      [tx, { employeeId: 'e1', managerId: null }],
+    ]);
+  });
+
   it('skips hooks that do not handle the event and does nothing without hooks', async () => {
     const lifecycle = new EmployeeLifecycle();
     await expect(lifecycle.deactivated(tx, LEFT)).resolves.toBeUndefined();

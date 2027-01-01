@@ -115,6 +115,10 @@ export function useNotificationText() {
               : t('types.one_on_one.changed.titleScheduled'),
         detail: day(params.date),
       }),
+      'one_on_one.reminder': () => ({
+        title: t('types.one_on_one.reminder.title'),
+        detail: day(params.date),
+      }),
       'feedback.received': () => ({ title: t('types.feedback.received.title') }),
       'review.cycle_opened': () => ({ title: t('types.review.cycle_opened.title') }),
       'review.released': () => ({ title: t('types.review.released.title') }),

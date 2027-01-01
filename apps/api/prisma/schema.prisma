@@ -48,6 +48,7 @@ model Tenant {
   leaveRequestDays        LeaveRequestDay[]
   leaveApprovals          LeaveApproval[]
   oneOnOnes               OneOnOne[]
+  oneOnOneSeries          OneOnOneSeries[]
   oneOnOneActionItems     OneOnOneActionItem[]
   feedback                Feedback[]
   skillCategories         SkillCategory[]
@@ -393,6 +394,8 @@ model Employee {
   goalUpdates          GoalUpdate[]
   oneOnOnesAsManager   OneOnOne[]           @relation("OneOnOneManager")
   oneOnOnesAsEmployee  OneOnOne[]           @relation("OneOnOneEmployee")
+  seriesAsManager      OneOnOneSeries[]     @relation("OneOnOneSeriesManager")
+  seriesAsEmployee     OneOnOneSeries[]     @relation("OneOnOneSeriesEmployee")
   actionItems          OneOnOneActionItem[] @relation("ActionItemOwner")
   feedbackGiven        Feedback[]           @relation("FeedbackGiven")
   feedbackReceived     Feedback[]           @relation("FeedbackReceived")
@@ -992,31 +995,68 @@ model GoalUpdate {
 // ----- 1:1 meetings (docs/adr/0020-one-on-ones.md) ---------------------------------------------------------
 
 model OneOnOne {
-  id                   String   @id @default(uuid(7)) @db.Uuid
-  tenantId             String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
-  managerEmployeeId    String   @map("manager_employee_id") @db.Uuid
-  employeeId           String   @map("employee_id") @db.Uuid
-  scheduledAt          DateTime @map("scheduled_at") @db.Timestamptz(6)
-  durationMinutes      Int      @default(30) @map("duration_minutes")
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  tenantId             String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  managerEmployeeId    String    @map("manager_employee_id") @db.Uuid
+  employeeId           String    @map("employee_id") @db.Uuid
+  scheduledAt          DateTime  @map("scheduled_at") @db.Timestamptz(6)
+  durationMinutes      Int       @default(30) @map("duration_minutes")
   /// scheduled | done | cancelled
-  status               String   @default("scheduled")
+  status               String    @default("scheduled")
   agenda               String?
-  sharedNotes          String?  @map("shared_notes")
+  sharedNotes          String?   @map("shared_notes")
   /// Readable by the manager only; the employee's own are in privateNotesEmployee.
-  privateNotesManager  String?  @map("private_notes_manager")
-  privateNotesEmployee String?  @map("private_notes_employee")
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  privateNotesManager  String?   @map("private_notes_manager")
+  privateNotesEmployee String?   @map("private_notes_employee")
+  /// Set when it came from a series (docs/adr/0052-one-on-ones-in-the-calendar.md): the date the series planned it for,
+  /// kept when the meeting is moved or cancelled, so that no date is created twice.
+  seriesId             String?   @map("series_id") @db.Uuid
+  seriesDate           DateTime? @map("series_date") @db.Date
+  /// The reminder went out, or was not needed because the meeting was made or moved too late for one.
+  remindedAt           DateTime? @map("reminded_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   manager     Employee             @relation("OneOnOneManager", fields: [tenantId, managerEmployeeId], references: [tenantId, id], onDelete: NoAction)
   employee    Employee             @relation("OneOnOneEmployee", fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction)
+  series      OneOnOneSeries?      @relation(fields: [tenantId, seriesId], references: [tenantId, id], onDelete: NoAction)
   actionItems OneOnOneActionItem[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, seriesId, seriesDate])
+  @@index([tenantId, scheduledAt])
   @@index([tenantId, managerEmployeeId, scheduledAt])
   @@index([tenantId, employeeId, scheduledAt])
   @@map("one_on_one")
+}
+
+/// A 1:1 every 1, 2 or 4 weeks (docs/adr/0052-one-on-ones-in-the-calendar.md). Its meetings are rows of `one_on_one`,
+/// created ahead of time; at most one open series per pair (a partial unique index in the migration).
+model OneOnOneSeries {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  managerEmployeeId String    @map("manager_employee_id") @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  intervalWeeks     Int       @map("interval_weeks")
+  startDate         DateTime  @map("start_date") @db.Date
+  /// "HH:MM" in the workspace time zone: the clock time stays the same in summer and winter.
+  startTime         String    @map("start_time")
+  durationMinutes   Int       @map("duration_minutes")
+  /// The last day it may have a meeting on; null while it goes on.
+  endedOn           DateTime? @map("ended_on") @db.Date
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  manager  Employee   @relation("OneOnOneSeriesManager", fields: [tenantId, managerEmployeeId], references: [tenantId, id], onDelete: NoAction)
+  employee Employee   @relation("OneOnOneSeriesEmployee", fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction)
+  meetings OneOnOne[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, managerEmployeeId])
+  @@index([tenantId, employeeId])
+  @@map("one_on_one_series")
 }
 
 model OneOnOneActionItem {

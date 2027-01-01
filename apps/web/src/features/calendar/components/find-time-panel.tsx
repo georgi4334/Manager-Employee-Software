@@ -1,14 +1,14 @@
 import { addDays } from '@intime/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useFindTime } from '@/api/calendar/find-time';
 import { useOwnEmployee } from '@/api/employees/get-own-employee';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { FreeSlots } from '@/components/ui/free-slots';
 import { Select } from '@/components/ui/select';
 import { useMessages } from '@/hooks/use-messages';
-import { formatDay } from '@/utils/format';
-import { useFindTime } from '../api/find-time';
 
 const DURATIONS = [30, 60, 90, 120];
 const DAYS = 7;
@@ -22,8 +22,7 @@ interface FindTimePanelProps {
 
 /** Suggests times when you and the guests are free (slots only; the server never says why anyone is busy). */
 export function FindTimePanel({ from, guestIds, onPick }: FindTimePanelProps) {
-  const { t, i18n } = useTranslation('calendar');
-  const language = i18n.resolvedLanguage ?? 'en';
+  const { t } = useTranslation('calendar');
   const messages = useMessages();
   const own = useOwnEmployee();
   const search = useFindTime();
@@ -70,28 +69,7 @@ export function FindTimePanel({ from, guestIds, onPick }: FindTimePanelProps) {
         </Button>
       </div>
       {search.isError && <Alert tone="danger">{messages.apiError(search.error)}</Alert>}
-      {search.data && search.data.slots.length === 0 && (
-        <p className="text-sm">{t('findTime.none')}</p>
-      )}
-      {search.data && search.data.slots.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={t('findTime.results')}>
-          {search.data.slots.map((slot) => (
-            <li key={`${slot.date}${slot.startTime}`}>
-              <Button type="button" variant="secondary" onClick={() => onPick(slot)}>
-                {t('findTime.slot', {
-                  date: formatDay(slot.date, language, {
-                    weekday: 'short',
-                    day: 'numeric',
-                    month: 'short',
-                  }),
-                  start: slot.startTime,
-                  end: slot.endTime,
-                })}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {search.data && <FreeSlots slots={search.data.slots} onPick={onPick} />}
     </section>
   );
 }

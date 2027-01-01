@@ -5,6 +5,7 @@ import {
   Clock,
   Flag,
   MapPin,
+  MessagesSquare,
   Repeat,
   Users,
   type LucideIcon,
@@ -14,7 +15,7 @@ import { initials } from '@/components/ui/tiles';
 import { cn } from '@/utils/cn';
 import { formatDay } from '@/utils/format';
 import { itemLength } from '../utils/day-groups';
-import type { CalendarItem, ItemKind } from '../utils/items';
+import { itemRepeat, type CalendarItem, type ItemKind } from '../utils/items';
 import { KIND_EVENT } from '../utils/kinds';
 import { useLengthText } from '../utils/length';
 
@@ -23,6 +24,7 @@ const KIND_ICON: Record<Exclude<ItemKind, 'leave'>, LucideIcon> = {
   personal: CalendarDays,
   team: Users,
   company: Building2,
+  one_on_one: MessagesSquare,
   holiday: Flag,
 };
 
@@ -40,6 +42,7 @@ export function ItemRow({ item, date, onOpen }: ItemRowProps) {
   const event = item.event;
   const lengthText = useLengthText();
   const length = itemLength(item);
+  const repeat = itemRepeat(item);
   const Icon = item.kind === 'leave' ? null : KIND_ICON[item.kind];
   const [firstName = '', ...names] = (item.who ?? '').split(' ');
 
@@ -106,10 +109,10 @@ export function ItemRow({ item, date, onOpen }: ItemRowProps) {
                 <span className="min-w-0 break-words">{event.location}</span>
               </li>
             )}
-            {event?.recurrence && (
+            {repeat && (
               <li className="inline-flex items-center gap-1.5">
                 <Repeat className="size-3.5 shrink-0" aria-hidden="true" />
-                {t(`repeat.summary.${event.recurrence.freq}`, { count: event.recurrence.interval })}
+                {t(`repeat.summary.${repeat.freq}`, { count: repeat.interval })}
               </li>
             )}
             {event?.reminderMinutes && (

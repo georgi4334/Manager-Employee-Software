@@ -53,8 +53,8 @@ own ADR section when built). ICS import/export, several calendars per person, ro
 - A person is **unavailable** on a day when it is a weekend or public holiday of their country, a day off in their working hours
   (ADR 0026), an approved leave day (any fraction: half-days are skipped to stay simple), or before their hire / after their
   termination date. Within an available day the common window is **09:00–18:00 workspace time** (a product default), and a
-  person is **busy** during timed events they organize or have not declined, timed company events, and timed events of their
-  teams. All-day events block nobody.
+  person is **busy** during timed events they organize or have not declined, timed company events, timed events of their
+  teams, and their 1:1 meetings (ADR 0052). All-day events block nobody.
 - Slots start on a 30-minute grid. The pure function `findSlots` lives in contracts; the API gathers the busy intervals.
 
 ### 4. Permissions and privacy

@@ -5,16 +5,18 @@ import {
   MAX_ONE_ON_ONE_MINUTES,
   MAX_ONE_ON_ONE_NOTES,
   MIN_ONE_ON_ONE_MINUTES,
+  ONE_ON_ONE_INTERVALS,
   type CreateActionItemRequest,
   type CreateOneOnOneRequest,
   type OneOnOneDetail,
+  type OneOnOneInterval,
   type UpdateOneOnOneRequest,
 } from '@intime/contracts';
 import { z } from 'zod';
 
-const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+export const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const isMinutes = (v: string) =>
+export const isMinutes = (v: string) =>
   /^\d{1,3}$/.test(v.trim()) &&
   Number(v) >= MIN_ONE_ON_ONE_MINUTES &&
   Number(v) <= MAX_ONE_ON_ONE_MINUTES;
@@ -25,6 +27,9 @@ export function endTime(start: string, minutes: number): string {
   const end = (hour * 60 + minute + minutes) % (24 * 60);
   return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
 }
+
+/** How often, as the radio buttons hold it; empty = a single meeting. */
+export const REPEATS = ['', ...ONE_ON_ONE_INTERVALS.map((weeks) => `${weeks}` as const)] as const;
 
 /** Messages are keys of `errors:validation`; rules mirror @intime/contracts (see forms.test.ts). */
 export const scheduleFormSchema = z.object({
@@ -39,6 +44,7 @@ export const scheduleFormSchema = z.object({
     .min(1, { error: 'required' })
     .refine((v) => v === '' || isTime(v), { error: 'invalidTime' }),
   durationMinutes: z.string().refine(isMinutes, { error: 'invalidMinutes' }),
+  repeatWeeks: z.enum(REPEATS),
   agenda: z.string().trim().max(MAX_ONE_ON_ONE_AGENDA, { error: 'tooLong' }),
 });
 export type ScheduleFormValues = z.input<typeof scheduleFormSchema>;
@@ -48,6 +54,7 @@ export const emptySchedule = (): ScheduleFormValues => ({
   date: '',
   time: '',
   durationMinutes: String(DEFAULT_ONE_ON_ONE_MINUTES),
+  repeatWeeks: '',
   agenda: '',
 });
 
@@ -56,6 +63,7 @@ export const toCreateMeeting = (v: ScheduleFormValues): CreateOneOnOneRequest =>
   date: v.date,
   time: v.time,
   durationMinutes: Number(v.durationMinutes),
+  ...(v.repeatWeeks ? { repeatWeeks: Number(v.repeatWeeks) as OneOnOneInterval } : {}),
   ...(v.agenda.trim() ? { agenda: v.agenda.trim() } : {}),
 });
 

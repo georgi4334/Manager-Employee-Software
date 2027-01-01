@@ -8,6 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MODULES } from '../eslint/modules.mjs';
 import { EmployeeLifecycle } from '../src/common/lifecycle/employee-lifecycle.js';
+import { WorkspaceLifecycle } from '../src/common/lifecycle/workspace-lifecycle.js';
 import { SweepRegistry } from '../src/modules/notifications/sweep.js';
 import { createTestApp } from './helpers.js';
 
@@ -122,10 +123,12 @@ describe('dependency injection matches the module map', () => {
         'timers',
         'events',
         'checklists',
+        'meetingSeries',
+        'meetings',
         'signIns',
       ]),
     );
-    expect(sweep.list()).toHaveLength(6);
+    expect(sweep.list()).toHaveLength(8);
     // Attendance closes auto check-outs before it reminds about open records (ADR 0009).
     const names = sweep.list().map((step) => step.name);
     expect(names.indexOf('autoCheckouts')).toBeLessThan(names.indexOf('attendance'));
@@ -138,5 +141,6 @@ describe('dependency injection matches the module map', () => {
       'projects',
       'time',
     ]);
+    expect(app.get(WorkspaceLifecycle).names()).toEqual(['one-on-ones']);
   });
 });

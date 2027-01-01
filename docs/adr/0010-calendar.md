@@ -16,7 +16,8 @@ data).
 Leave and holidays already have scoped, masked endpoints (`GET /leave/requests`, `GET /leave/holidays`: sick types
 hidden from colleagues, scope applied). The calendar page **reads those and merges them client-side** as read-only
 layers. The server never copies leave into events, so a decision about leave can never leave a stale calendar entry
-and the sick-leave masking rules exist in exactly one place.
+and the sick-leave masking rules exist in exactly one place. 1:1 meetings are a third such layer (`GET /one-on-ones/calendar`,
+ADR 0052): only the two people see them, and the calendar links to the meeting's own page.
 
 ### 2. Data model (`calendar_event`, tenant-scoped, RLS)
 
@@ -48,7 +49,7 @@ no notifications in this step (invitations arrive with Phase 4).
 
 "Calendar" page, 375 px first: views **Month** (grid with markers; tapping a day lists it), **Week** and **Day**
 (stacked day sections, all-day first), **Agenda** (next days as a list; default on narrow screens). Layer toggles:
-Mine, Team, Company, Leave, Holidays (the last two follow the viewer's permissions). The create form opens in a dialog (see "Update: month view"), delete with confirmation. All strings en/de/bg.
+Mine, Team, Company, 1:1 meetings, Leave, Holidays (the last three follow the viewer's permissions). The create form opens in a dialog (see "Update: month view"), delete with confirmation. All strings en/de/bg.
 
 ## Update: time grid and weekends (2026-10)
 
