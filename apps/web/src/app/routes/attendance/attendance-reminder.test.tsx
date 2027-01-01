@@ -277,6 +277,28 @@ describe('the clock', () => {
       }
     });
 
+    it('goes off as well when the timer of the browser is a moment ahead of the clock', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        // the clock stands still just before the moment, while the timer runs out
+        vi.setSystemTime(new Date('2026-10-20T13:59:59.990Z'));
+        window.localStorage.setItem(
+          REMINDER_STORAGE_KEY,
+          JSON.stringify({ recordId: uuid(109), at: '2026-10-20T14:00:00.000Z', time: '16:00' }),
+        );
+        reloadReminderState();
+        serve({ status: at08() });
+        await renderApp('/notifications');
+        await new Promise((done) => setTimeout(done, 50));
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        vi.setSystemTime(new Date('2026-10-20T14:00:00.000Z'));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Your 8 hours are done');
+        expect(stored()).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('is dropped on any page once the record is checked out', async () => {
       window.localStorage.setItem(
         REMINDER_STORAGE_KEY,
