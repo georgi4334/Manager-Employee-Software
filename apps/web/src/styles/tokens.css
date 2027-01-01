@@ -32,6 +32,8 @@
   /* time beyond the day's target (attendance): its own hue, apart from short (danger) and almost (warning) */
   --overtime: #6d28d9;
   --overtime-foreground: #ffffff;
+  /* 1:1 meetings in the calendar; 4.5:1 on a card and, mixed like every event, on its own tint */
+  --meeting: #5b4bd6;
 
   --ring: #e0502d;
 
@@ -135,6 +137,7 @@
   --info-foreground: #031c2c;
   --overtime: #a78bfa;
   --overtime-foreground: #1e0b3d;
+  --meeting: #9d8cf7;
 
   --ring: #ff7a59;
 
@@ -211,6 +214,7 @@
   --color-info-foreground: var(--info-foreground);
   --color-overtime: var(--overtime);
   --color-overtime-foreground: var(--overtime-foreground);
+  --color-meeting: var(--meeting);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
   --color-sidebar: var(--sidebar);

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { initials } from '@/components/ui/tiles';
 import { formatDay, formatList } from '@/utils/format';
 import { itemLength } from '../utils/day-groups';
+import { itemRepeat } from '../utils/items';
 import { useLengthText } from '../utils/length';
 import { Bar, OpenButton, type PanelItemProps } from './panel-parts';
 
@@ -20,6 +21,7 @@ export function PanelEvent(props: PanelItemProps) {
   const last = item.endDate === date;
   const lengthText = useLengthText();
   const length = itemLength(item);
+  const repeat = itemRepeat(item);
   const whole = item.allDay || (!first && !last);
   const when = whole
     ? t('day.allDay')
@@ -71,12 +73,10 @@ export function PanelEvent(props: PanelItemProps) {
             <span className="min-w-0 break-words">{event.location}</span>
           </p>
         )}
-        {event?.recurrence && (
+        {repeat && (
           <p className="flex items-start gap-1.5 text-sm">
             <Repeat className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {t(`repeat.summary.${event.recurrence.freq}`, { count: event.recurrence.interval })}
-            </span>
+            <span>{t(`repeat.summary.${repeat.freq}`, { count: repeat.interval })}</span>
           </p>
         )}
         {guests.length > 0 && (
