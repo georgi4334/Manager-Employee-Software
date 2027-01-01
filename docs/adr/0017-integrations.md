@@ -23,7 +23,7 @@ For the dates of a leave request of the employee, the approver sees:
 Scope: the request must be inside the approver's `leave.approve` scope (otherwise `404`). Each part is
 filtered to what the caller may see anyway: projects through `project.view`, tasks through `task.view` (`ProjectAccess`).
 A manager without project access simply sees no warnings. Warnings never change the decision; the web shows them on
-demand in the approvals tab ("Check project impact"). No role text, comments or leave type are used.
+demand in the approvals tab ("Check impact"). No role text, comments or leave type are used.
 
 ### 2. Attendance versus logged time (`GET /time/compare?weekStart&employeeId`)
 
@@ -93,14 +93,14 @@ Notification params carry the date only. The e-mail never carries details (ADR 0
 
 ### 4. Web
 
-Leave approvals: "Check project impact" per pending request, a full-width row that opens in place into one block each
-for projects (share of time as a bar and in words), milestones and tasks due (date on the right), with counts. My time: "Compare with attendance" under the week (hidden
+Leave approvals: "Check impact" per pending request, a full-width row that opens in place into one block each
+for teammates who are away on those days ([ADR 0051](0051-fewer-clicks.md)), projects (share of time as a bar and in words), milestones and tasks due (date on the right), with counts. My time: "Compare with attendance" under the week (hidden
 without `attendance.view`), in the approvals detail of a timesheet merged into the row of each day (ADR 0015). Notification texts and settings entries
 for the two reminders in en/de/bg.
 
 ### 5. Out of scope
 
-Blocking approvals, conflict checks for team members' leave overlapping each other, automatic corrections, reminder
+Blocking approvals, a limit on how many of a team may be away at once, automatic corrections, reminder
 digests, push notifications, configurable thresholds (constants for now), daily targets and expected hours (Capacity).
 
 ## Consequences

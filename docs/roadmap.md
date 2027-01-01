@@ -69,6 +69,14 @@ Performance reviews (cycles, self/manager review, ratings, calibration) (ADR 002
 
 AI assistant (BYOK, tool-calling, read-only) (ADR 0025) — **done**; calendar advanced (recurrence, invitations/RSVP, find-a-time; ADR 0028) — **done**; event reminders (ADR 0029) — **done**; per-person working hours + overtime (ADR 0026) — **done**; automatic GDPR retention for Bulgaria (ADR 0027) — **done**; compensation / hourly rates, records only (ADR 0030) — **done**; role editor UI (custom roles, ADR 0031) — **done**; "Waiting for me" inbox (ADR 0038) — **done**; command palette (ADR 0039) — **done**; onboarding/offboarding checklists (ADR 0040) — **done**; daily encrypted backups and error alerts (ADR 0048) — **done** (to be switched on with the first deployment); safer releases (ADR 0050) — steps 1 to 5 of 6 done; polish.
 
+## Phase 6 — Everyday work
+
+Small things people do every day, and where work waits for no good reason. Each step gets its own design before any code.
+
+1. Fewer clicks: check in, check out and the timer from every page, the same hours as the last working day, who else is away when asking for leave (ADR 0051) — **done**.
+
+Later, in no fixed order: 1:1 meetings in the calendar (series and reminders), comments on tasks, a calendar link for Outlook and Google, simple requests (equipment, access, certificates).
+
 ## Free-tier stack (EU) — to verify at setup time
 
 | Need             | Choice (primary)                                           | Fallback            |

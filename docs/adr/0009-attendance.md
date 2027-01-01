@@ -105,6 +105,14 @@ window focused); **no timer runs in between**. The status query also re-reads on
 show up then. The dashboard attendance card uses the same. "Add a period" sits next to the "Today's records" heading and
 opens the form right under it; on the Team tab "Add a record for someone" sits next to the "Records" heading the same way.
 
+## Update: the total moves on, and the header has it too
+
+Since [ADR 0051](0051-fewer-clicks.md) the header of every page shows today's hours and checks in and out. The pill, the
+Today tab and the dashboard card count with `useMinute` (`hooks/use-minute.ts`): a step with every full minute since the
+check-in while the page is in front, and at once when it comes back. This replaces "no timer runs in between" above.
+Dropping "Remind me at …" after a check-out and reading the status again after an automatic one are in `useClockSync`,
+called by the header, so they work on every page.
+
 ## Update: History a page of days at a time
 
 A long period (up to 93 days, and the Team tab later) could not stay a single list of up to 200 records sorted in the

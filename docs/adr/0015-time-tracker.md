@@ -116,3 +116,9 @@ hours of the week are one line of text above the days, and an entry says only wh
 `GET /time/timesheets/:id` with `GET /time/compare` (`sheetDays`, pure); when the comparison is refused, everything about
 presence is left out. A day opens to its entries, read only; the first day with time starts open. Empty weekend days are
 not listed.
+
+## Update: fewer clicks
+
+[ADR 0051](0051-fewer-clicks.md): the header of every page starts the timer on one of the last three projects or tasks and
+stops it, and an empty working day on My time offers the hours of the last day that has some ("Same as Monday (7:30 h)",
+without the notes, with Undo). Both use the requests above and their rules.
