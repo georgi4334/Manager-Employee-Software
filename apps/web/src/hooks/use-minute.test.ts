@@ -35,6 +35,8 @@ describe('useMinute', () => {
     expect(result.current).toEqual(at('07:30:00'));
     expect(vi.getTimerCount()).toBe(0);
     rerender({ since: SINCE });
+    pass(0);
+    expect(result.current).toEqual(at('07:35:00')); // not the time the page was opened
     pass(60_000);
     expect(result.current).toEqual(at('07:36:00'));
     rerender({ since: undefined });

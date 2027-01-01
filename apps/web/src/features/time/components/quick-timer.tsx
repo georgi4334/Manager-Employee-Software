@@ -77,7 +77,10 @@ export function QuickTimer({ onLeave }: { onLeave: () => void }) {
             variant="secondary"
             className="w-full"
             disabled={busy}
-            onClick={() => stop.mutate(undefined, keepFocus)}
+            onClick={() => {
+              start.reset(); // an old refusal must not come back with the next change
+              stop.mutate(undefined, keepFocus);
+            }}
           >
             <Square className="size-4 text-primary" aria-hidden="true" />
             {t('timer.stop')}
@@ -102,15 +105,16 @@ export function QuickTimer({ onLeave }: { onLeave: () => void }) {
                 variant="secondary"
                 className="w-full justify-start py-2 text-left"
                 disabled={busy}
-                onClick={() =>
+                onClick={() => {
+                  stop.reset();
                   start.mutate(
                     {
                       projectId: target.project.id,
                       ...(target.task ? { taskId: target.task.id } : {}),
                     },
                     keepFocus,
-                  )
-                }
+                  );
+                }}
               >
                 <Play className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span className="min-w-0 break-words">{name}</span>

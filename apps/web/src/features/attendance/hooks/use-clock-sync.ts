@@ -1,6 +1,6 @@
 import type { AttendanceStatus } from '@intime/contracts';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useReminderStore } from '../stores/reminder-store';
 
 /** `setTimeout` takes at most ~24.8 days and would fire a longer wait at once. */
@@ -12,16 +12,24 @@ const MAX_DELAY_MS = 2_147_483_647;
  */
 export function useClockSync({
   data,
+  dataUpdatedAt,
   refetch,
-}: Pick<UseQueryResult<AttendanceStatus>, 'data' | 'refetch'>) {
+}: Pick<UseQueryResult<AttendanceStatus>, 'data' | 'dataUpdatedAt' | 'refetch'>) {
   const reminder = useReminderStore((s) => s.reminder);
   const cancelReminder = useReminderStore((s) => s.cancel);
 
-  // Checked out, here or elsewhere: a reminder for that record has nothing left to wait for.
+  // Checked out, here or elsewhere: a reminder for that record has nothing left to wait for. All tabs share the
+  // reminder, so a tab that knows an older status than the reminder asks first: the record may be a new one.
   const openId = data ? (data.open?.id ?? null) : undefined;
+  const reminderSeenAt = useRef(0);
   useEffect(() => {
-    if (reminder && openId !== undefined && reminder.recordId !== openId) cancelReminder();
-  }, [reminder, openId, cancelReminder]);
+    reminderSeenAt.current = Date.now();
+  }, [reminder]);
+  useEffect(() => {
+    if (!reminder || openId === undefined || reminder.recordId === openId) return;
+    if (dataUpdatedAt >= reminderSeenAt.current) cancelReminder();
+    else void refetch();
+  }, [reminder, openId, dataUpdatedAt, cancelReminder, refetch]);
 
   // The record checks out by itself at its moment: read the status again right after it, once.
   const autoAt = data?.autoCheckout?.at;

@@ -86,7 +86,14 @@ export function QuickClock() {
             </h3>
           )}
           {checkOut.isError && <Alert tone="danger">{errors.apiError(checkOut.error)}</Alert>}
-          <Button className="w-full" disabled={busy} onClick={() => checkOut.mutate({}, keepFocus)}>
+          <Button
+            className="w-full"
+            disabled={busy}
+            onClick={() => {
+              checkIn.reset(); // an old refusal must not come back with the next change
+              checkOut.mutate({}, keepFocus);
+            }}
+          >
             {t('clock.checkOut')}
           </Button>
         </>
@@ -105,7 +112,10 @@ export function QuickClock() {
                   variant="secondary"
                   className="flex-col gap-1.5 px-1 py-3 max-[359px]:text-xs"
                   disabled={busy}
-                  onClick={() => checkIn.mutate({ mode }, keepFocus)}
+                  onClick={() => {
+                    checkOut.reset();
+                    checkIn.mutate({ mode }, keepFocus);
+                  }}
                 >
                   <Icon className="size-5 text-primary" aria-hidden="true" />
                   <span className="max-w-full break-words">{t(`mode.${mode}`)}</span>

@@ -57,6 +57,24 @@ describe('the clock', () => {
         expect(screen.getByRole('button', { name: 'Remind me at 16:00' })).toBeInTheDocument();
       });
 
+      it('keeps an open dialog when the 8 hours are reached, and says so', async () => {
+        vi.setSystemTime(new Date('2026-10-20T13:59:59.700Z'));
+        serve({ status: at08() });
+        await renderApp('/attendance');
+        const dialog = await openEndOfDay();
+        expect(within(dialog).getByText('Your 8 hours are done at 16:00.')).toBeInTheDocument();
+        vi.setSystemTime(new Date('2026-10-20T14:00:00.000Z'));
+        expect(await within(dialog).findByText('Your 8 hours are done')).toBeInTheDocument();
+        expect(
+          within(dialog).queryByRole('button', { name: /^Remind me/ }),
+        ).not.toBeInTheDocument();
+        await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Done' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(
+          screen.queryByRole('button', { name: /Reminder and check-out/ }),
+        ).not.toBeInTheDocument();
+      });
+
       it('keeps the settings behind one button that says what is set', async () => {
         serve({
           status: { ...at08(), autoCheckout: { at: '2026-10-20T14:00:00.000Z', time: '16:00' } },

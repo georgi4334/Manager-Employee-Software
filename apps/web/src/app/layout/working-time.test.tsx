@@ -1,5 +1,5 @@
 import type { AttendanceStatus, TimeEntry } from '@intime/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useReminderStore } from '@/features/attendance/stores/reminder-store';
@@ -133,6 +133,25 @@ describe('checking in and out in the header', () => {
     await waitFor(() => expect(useReminderStore.getState().reminder).toBeNull());
   });
 
+  it('keeps a reminder of a check-in this tab has not heard of yet', async () => {
+    at('05:50:00');
+    serveDay();
+    await renderApp('/notifications');
+    expect(await screen.findByRole('button', { name: 'Working time, Check in' })).toBeVisible();
+    // checked in and set a reminder in another tab, which shares it with this one
+    at('05:54:00');
+    server.use(http.get(`${API}/attendance/status`, () => HttpResponse.json(working())));
+    const reminder = {
+      recordId: openRecord().id,
+      at: '2026-10-20T13:52:00.000Z',
+      time: '16:52',
+      lead: 0,
+    };
+    act(() => useReminderStore.setState({ reminder }));
+    expect(await screen.findByRole('button', { name: 'Working time, 0:02' })).toBeVisible();
+    expect(useReminderStore.getState().reminder).toEqual(reminder);
+  });
+
   it('takes no second tap for a moment: a double tap must not check out again', async () => {
     at('10:04:00');
     const calls = serveDay();
@@ -203,6 +222,26 @@ describe('checking in and out in the header', () => {
     expect(
       await panel.findByRole('heading', { name: 'Working since 08:52 (Office)' }),
     ).toBeInTheDocument();
+    expect(panel.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('does not bring an old refusal back after a change that worked', async () => {
+    at('10:04:00');
+    serveDay({ status: working() });
+    const { user, panel } = await openPanel();
+    server.use(
+      http.get(`${API}/attendance/status`, () => HttpResponse.json(status({ today: TODAY })), {
+        once: true,
+      }),
+      http.post(`${API}/attendance/check-out`, () =>
+        errorResponse('CONFLICT', 409, { params: { field: 'not_open' } }),
+      ),
+    );
+    await user.click(panel.getByRole('button', { name: 'Check out' }));
+    const office = await panel.findByRole('button', { name: 'Office' });
+    await waitFor(() => expect(office).toBeEnabled());
+    await user.click(office);
+    expect(await panel.findByRole('button', { name: 'Check out' })).toBeInTheDocument();
     expect(panel.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -314,6 +353,24 @@ describe('the timer in the header', () => {
     const { user, panel } = await openPanel();
     await user.click(await panel.findByRole('button', { name: 'WEB · Website' }));
     expect(await panel.findByText('This project is finished.')).toBeInTheDocument();
+  });
+
+  it('does not bring an old refusal back once the other timer is stopped', async () => {
+    serveDay({ weeks: [[entry(1)], [entry(1)], [entry(1)], [entry(1)]] });
+    const { user, panel } = await openPanel();
+    const target = await panel.findByRole('button', { name: 'WEB · Website' });
+    server.use(
+      http.get(`${API}/time/timer`, () => HttpResponse.json({ timer: running() }), { once: true }),
+      http.post(`${API}/time/timer/start`, () =>
+        errorResponse('CONFLICT', 409, { params: { field: 'running' } }),
+      ),
+    );
+    await user.click(target);
+    const stop = await panel.findByRole('button', { name: 'Stop' });
+    await waitFor(() => expect(stop).toBeEnabled());
+    await user.click(stop);
+    expect(await panel.findByRole('heading', { name: 'Start the timer' })).toBeInTheDocument();
+    expect(panel.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('has nothing to stop any more when it was stopped on another device', async () => {
