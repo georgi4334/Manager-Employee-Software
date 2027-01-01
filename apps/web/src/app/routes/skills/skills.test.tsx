@@ -12,60 +12,25 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/testing/server';
+import {
+  catalog,
+  DAN,
+  DOCKER,
+  managed,
+  ME,
+  OLD,
+  person,
+  rating,
+  REACT,
+  uuid,
+} from '@/testing/skills-fixtures';
 import { expectDialogLocked, holdRequest, renderApp } from '@/testing/utils';
-
-const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const ME = { id: uuid(10), firstName: 'Maria', lastName: 'Mine' };
-const DAN = { id: uuid(70), firstName: 'Dan', lastName: 'Dev' };
-const REACT = uuid(201);
-const DOCKER = uuid(202);
-const OLD = uuid(203);
-
-const catalog = (o: Partial<SkillCatalog> = {}): SkillCatalog => ({
-  canManage: false,
-  categories: [
-    {
-      id: uuid(101),
-      name: 'Languages',
-      canDelete: false,
-      skills: [
-        { id: REACT, name: 'React', description: 'UI library', archived: false, canDelete: false },
-        { id: OLD, name: 'Flash', description: null, archived: true, canDelete: false },
-      ],
-    },
-    {
-      id: uuid(102),
-      name: 'Tools',
-      canDelete: false,
-      skills: [
-        { id: DOCKER, name: 'Docker', description: null, archived: false, canDelete: false },
-      ],
-    },
-  ],
-  ...o,
-});
-
-const rating = (skillId: string, level: number, o: object = {}) => ({
-  skillId,
-  level,
-  assessedBy: ME,
-  selfAssessed: true,
-  assessedAt: '2026-10-20T10:00:00Z',
-  ...o,
-});
-const person = (o: Partial<PersonSkills> = {}): PersonSkills => ({
-  employee: ME,
-  ratings: [],
-  canEdit: true,
-  ...o,
-});
 
 function serve(opts: { cat?: SkillCatalog; mine?: PersonSkills; people?: SkillPeople } = {}) {
   const calls = {
     people: [] as URL[],
     put: [] as unknown[],
     del: [] as string[],
-    catalog: [] as { m: string; url: string; body?: unknown }[],
   };
   let mine = opts.mine ?? person();
   const without = (skillId: string) => mine.ratings.filter((r) => r.skillId !== skillId);
@@ -102,34 +67,6 @@ function serve(opts: { cat?: SkillCatalog; mine?: PersonSkills; people?: SkillPe
         },
       );
     }),
-    http.post(`${API}/skills/categories`, async ({ request }) => {
-      calls.catalog.push({ m: 'POST', url: 'categories', body: await request.json() });
-      return HttpResponse.json(catalog({ canManage: true }), { status: 201 });
-    }),
-    http.patch(`${API}/skills/categories/:id`, async ({ request }) => {
-      calls.catalog.push({ m: 'PATCH', url: 'category', body: await request.json() });
-      return HttpResponse.json(catalog({ canManage: true }));
-    }),
-    http.delete(`${API}/skills/categories/:id`, ({ params }) => {
-      calls.catalog.push({ m: 'DELETE', url: `category ${String(params.id)}` });
-      return new HttpResponse(null, { status: 204 });
-    }),
-    http.post(`${API}/skills`, async ({ request }) => {
-      calls.catalog.push({ m: 'POST', url: 'skill', body: await request.json() });
-      return HttpResponse.json(catalog({ canManage: true }), { status: 201 });
-    }),
-    http.patch(`${API}/skills/:id`, async ({ request, params }) => {
-      calls.catalog.push({
-        m: 'PATCH',
-        url: `skill ${String(params.id)}`,
-        body: await request.json(),
-      });
-      return HttpResponse.json(catalog({ canManage: true }));
-    }),
-    http.delete(`${API}/skills/:id`, ({ params }) => {
-      calls.catalog.push({ m: 'DELETE', url: `skill ${String(params.id)}` });
-      return new HttpResponse(null, { status: 204 });
-    }),
   );
   return calls;
 }
@@ -146,16 +83,6 @@ const plus = (skill: string) => screen.getByRole('button', { name: `Add ${skill}
 
 const as = (role: 'employee' | 'manager' | 'hr') =>
   server.use(...signedInHandlers(userWithRole(role)));
-const manager = (cat: SkillCatalog = catalog()) =>
-  catalog({
-    canManage: true,
-    categories: cat.categories.map((c) => ({
-      ...c,
-      canDelete: c.skills.length === 0,
-      skills: c.skills.map((s) => ({ ...s, canDelete: s.id === DOCKER })),
-    })),
-  });
-
 describe('access and structure', () => {
   it('is not for people without the permission', async () => {
     server.use(
@@ -179,7 +106,7 @@ describe('access and structure', () => {
     );
     unmount();
     as('hr');
-    serve({ cat: manager() });
+    serve({ cat: managed() });
     await renderApp('/skills');
     const hrTabs = within(await screen.findByRole('group', { name: 'Show skills' }));
     await waitFor(() =>
@@ -672,130 +599,5 @@ describe('people', () => {
     serve({ people: two });
     await userEvent.setup().click(again);
     expect((await list()).getByText('Dan Dev')).toBeInTheDocument();
-  });
-});
-
-describe('the catalog', () => {
-  it('adds a category and a skill', async () => {
-    as('hr');
-    const calls = serve({ cat: manager() });
-    await renderApp('/skills?tab=catalog');
-    const user = userEvent.setup();
-    const cat = await screen.findByRole('form', { name: 'New category' });
-    await user.click(within(cat).getByRole('button', { name: 'Add category' }));
-    expect(await within(cat).findByText('This field is required.')).toBeInTheDocument();
-    await user.type(within(cat).getByLabelText('Category name'), ' Methods ');
-    await user.click(within(cat).getByRole('button', { name: 'Add category' }));
-    await waitFor(() =>
-      expect(calls.catalog).toContainEqual({
-        m: 'POST',
-        url: 'categories',
-        body: { name: 'Methods' },
-      }),
-    );
-    const skill = screen.getByRole('form', { name: 'New skill' });
-    await user.selectOptions(within(skill).getByLabelText('Category'), uuid(102));
-    await user.type(within(skill).getByLabelText('Skill name'), 'Kanban');
-    await user.type(within(skill).getByLabelText('Description (optional)'), ' Flow ');
-    await user.click(within(skill).getByRole('button', { name: 'Add skill' }));
-    await waitFor(() =>
-      expect(calls.catalog).toContainEqual({
-        m: 'POST',
-        url: 'skill',
-        body: { categoryId: uuid(102), name: 'Kanban', description: 'Flow' },
-      }),
-    );
-  });
-
-  it('renames a category, archives and restores a skill, and deletes only what may be deleted', async () => {
-    as('hr');
-    const calls = serve({ cat: manager() });
-    await renderApp('/skills?tab=catalog');
-    const user = userEvent.setup();
-    await user.click((await screen.findAllByRole('button', { name: 'Rename' }))[0]!);
-    const form = screen.getByRole('form', { name: 'Rename Languages' });
-    await user.clear(within(form).getByLabelText('Category name'));
-    await user.type(within(form).getByLabelText('Category name'), 'Programming');
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(calls.catalog).toContainEqual({
-        m: 'PATCH',
-        url: 'category',
-        body: { name: 'Programming' },
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Archive React' }));
-    await waitFor(() =>
-      expect(calls.catalog).toContainEqual({
-        m: 'PATCH',
-        url: `skill ${REACT}`,
-        body: { archived: true },
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Restore Flash' }));
-    await waitFor(() =>
-      expect(calls.catalog).toContainEqual({
-        m: 'PATCH',
-        url: `skill ${OLD}`,
-        body: { archived: false },
-      }),
-    );
-    // only Docker can be deleted; skills in use and categories with skills have no delete button
-    expect(screen.queryByRole('button', { name: 'Delete React' })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Delete category Languages' }),
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Delete Docker' }));
-    await waitFor(() =>
-      expect(calls.catalog).toContainEqual({ m: 'DELETE', url: `skill ${DOCKER}` }),
-    );
-  });
-
-  it('deletes an empty category', async () => {
-    as('hr');
-    const empty = manager(
-      catalog({ categories: [{ id: uuid(103), name: 'Empty', canDelete: true, skills: [] }] }),
-    );
-    const calls = serve({ cat: empty });
-    await renderApp('/skills?tab=catalog');
-    await userEvent
-      .setup()
-      .click(await screen.findByRole('button', { name: 'Delete category Empty' }));
-    await waitFor(() =>
-      expect(calls.catalog).toContainEqual({ m: 'DELETE', url: `category ${uuid(103)}` }),
-    );
-    expect(screen.getByText('No skills in this category.')).toBeInTheDocument();
-  });
-
-  it('says what the server refused', async () => {
-    as('hr');
-    serve({ cat: manager() });
-    server.use(
-      http.post(`${API}/skills/categories`, () =>
-        errorResponse('CONFLICT', 409, { params: { field: 'name' } }),
-      ),
-    );
-    await renderApp('/skills?tab=catalog');
-    const user = userEvent.setup();
-    const cat = await screen.findByRole('form', { name: 'New category' });
-    await user.type(within(cat).getByLabelText('Category name'), 'languages');
-    await user.click(within(cat).getByRole('button', { name: 'Add category' }));
-    expect(await screen.findByText('This name is already in use.')).toBeInTheDocument();
-    server.use(
-      http.delete(`${API}/skills/:id`, () =>
-        errorResponse('CONFLICT', 409, { params: { field: 'in_use' } }),
-      ),
-    );
-    await user.click(screen.getByRole('button', { name: 'Delete Docker' }));
-    expect(await screen.findByText(/still in use/)).toBeInTheDocument();
-  });
-
-  it('does not show the catalog tab content to people who cannot manage it', async () => {
-    as('employee');
-    serve();
-    await renderApp('/skills?tab=catalog');
-    await screen.findByRole('heading', { name: 'Skills' });
-    expect(screen.queryByRole('form', { name: 'New category' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Add React' })).toBeInTheDocument(); // falls back to My skills
   });
 });

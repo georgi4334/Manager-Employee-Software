@@ -1,8 +1,8 @@
 import { SKILL_LEVELS } from '@intime/contracts';
-import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceMenu } from '@/components/ui/choice-menu';
 import type { SkillFilter } from '../utils/people-search';
+import { RemovablePill } from './removable-pill';
 
 /** What the list is narrowed to: the skill or category, and for a skill from which level on. */
 export function FilterPills({
@@ -19,15 +19,11 @@ export function FilterPills({
   const { t } = useTranslation('skills');
   return (
     <>
-      <button
-        type="button"
-        aria-label={t('people.removeFilter', { name: filter.name })}
-        onClick={onClear}
-        className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-accent px-4 text-left text-sm font-semibold text-accent-foreground"
-      >
-        <span className="min-w-0 break-words">{filter.name}</span>
-        <X className="size-4 shrink-0" aria-hidden="true" />
-      </button>
+      <RemovablePill
+        text={filter.name}
+        label={t('people.removeFilter', { name: filter.name })}
+        onRemove={onClear}
+      />
       {filter.kind === 'skill' && (
         <ChoiceMenu
           pill

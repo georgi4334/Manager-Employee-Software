@@ -44,6 +44,17 @@ export function PeopleLoading() {
   );
 }
 
+/** The shape of the categories in the catalog. */
+export function CatalogLoading() {
+  const { t } = useTranslation('skills');
+  return (
+    <SkeletonGroup label={t('loading')} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <SkeletonCard rows={6} />
+      <SkeletonCard rows={6} />
+    </SkeletonGroup>
+  );
+}
+
 export function NoSkills({ text }: { text: string }) {
   return (
     <Card className="flex flex-col items-center gap-2 py-10 text-center">

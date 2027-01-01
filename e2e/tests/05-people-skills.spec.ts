@@ -5,22 +5,39 @@ import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
 test('an administrator builds the skill catalog', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   await page.goto('/skills?tab=catalog');
-  const category = page.getByRole('form', { name: 'New category' });
-  await category.getByLabel('Category name').fill('Languages');
-  await category.getByRole('button', { name: 'Add category' }).click();
-  await expect(page.getByRole('heading', { name: 'Languages' })).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  // one dialog for both: a new category together with its first skills
+  await page.getByRole('main').getByRole('button', { name: 'Add to catalog' }).click();
+  await dialog.getByRole('button', { name: 'New category' }).click();
+  await dialog.getByLabel('Category name').fill('Languages');
+  await dialog.getByLabel('Skills', { exact: true }).fill('TypeScript');
+  await page.keyboard.press('Enter');
+  await dialog.getByLabel('Skills', { exact: true }).fill('Pascal');
+  await dialog.getByRole('button', { name: 'Add 2 skills' }).click();
+  await expect(page.getByText('2 skills added to Languages')).toBeVisible();
+  const list = page.getByRole('list', { name: 'Languages', exact: true });
+  await expect(list).toContainText('TypeScript');
 
-  const skill = page.getByRole('form', { name: 'New skill' });
-  await skill.getByLabel('Category').selectOption({ label: 'Languages' });
-  await skill.getByLabel('Skill name').fill('TypeScript');
-  await skill.getByLabel('Description (optional)').fill('Typed JavaScript');
-  await skill.getByRole('button', { name: 'Add skill' }).click();
-  await expect(page.getByRole('list', { name: 'Languages' })).toContainText('TypeScript');
+  await list.getByRole('button', { name: 'Edit TypeScript' }).click();
+  await dialog.getByLabel('Description (optional)').fill('Typed JavaScript');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(list).toContainText('Typed JavaScript');
 
-  // a duplicate name, in another case, is refused with a clear message
-  await skill.getByLabel('Skill name').fill('typescript');
-  await skill.getByRole('button', { name: 'Add skill' }).click();
-  await expect(page.getByText('This name is already in use.')).toBeVisible();
+  // a name the catalog has, in another case, is left out with a clear message
+  await page.getByRole('button', { name: 'Add to Languages' }).click();
+  await dialog.getByLabel('Skills', { exact: true }).fill('typescript');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('Already in the catalog: TypeScript')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // archived with one tap, and brought back
+  await list.getByRole('button', { name: 'Archive Pascal' }).click();
+  await expect(list).not.toContainText('Pascal');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(list).toContainText('Pascal');
+  await list.getByRole('button', { name: 'Archive Pascal' }).click();
+  await expect(page.getByRole('button', { name: 'Archived (1)' })).toBeVisible();
 });
 
 test('an employee rates themself and the administrator finds them by skill', async ({

@@ -14,8 +14,8 @@ export default function SkillsPage() {
   const { t } = useTranslation('skills');
   const [params, setParams] = useSearchParams();
   const catalog = useCatalog();
-  const canManage = catalog.data?.canManage ?? false;
-  // The catalog tab follows the permission (as in the menu); the server's canManage still guards the content.
+  // The catalog tab follows the permission (as in the menu); the server's answer still guards the content.
+  const canManage = catalog.data?.canManage ?? true;
   const tabs: Tab[] = useVisibleSections(paths.skills.path);
   const requested = tabs.find((x) => x === params.get('tab'));
   const tab: Tab = requested ?? 'mine';

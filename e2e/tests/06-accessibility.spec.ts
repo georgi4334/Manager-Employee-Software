@@ -241,6 +241,15 @@ for (const variant of variants) {
       await page.getByRole('list', { name: 'People' }).getByRole('button').first().click();
       await expect(page.getByRole('radiogroup').first()).toBeVisible();
       found.push(...(await scan(page, '/skills (people, dialog open)')));
+      await settle(page, '/skills?tab=catalog');
+      await page.getByRole('button', { name: 'Archived (1)' }).click();
+      found.push(...(await scan(page, '/skills (catalog, archived open)')));
+      await page.getByRole('button', { name: 'Edit Pascal' }).click();
+      found.push(...(await scan(page, '/skills (catalog, edit dialog)')));
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Add to Languages' }).click();
+      await page.getByRole('dialog').getByLabel('Skills', { exact: true }).fill('Rust,typescript,');
+      found.push(...(await scan(page, '/skills (catalog, add dialog)')));
       await settle(page, '/reviews');
       await page.locator('main a[href^="/reviews/"]').first().click();
       await page.waitForLoadState('networkidle');

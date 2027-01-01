@@ -93,6 +93,19 @@ Nav entry for `skill.view`.
 - **A person opens in a dialog** with the same rows as My skills. Those who may not rate the person only see the levels.
   The dialog stays open while a level is being saved.
 
+**Catalog** (redesigned 2027-01-01):
+
+- **One dialog, "Add to catalog", for categories and skills.** A category is a pill to pick, or "New category" opens its name;
+  then skills are typed one after the other (Enter, comma or the plus makes a pill, a pasted list is split). A new category may
+  stay empty. Opened from a category, that one is picked. Descriptions are added later, by editing the skill.
+- Names the catalog has already, archived ones too, are left out and named in the dialog (`checkNames`, pure). The category
+  and the skills are single requests one after the other (`useAddToCatalog`); when one is refused, what was saved leaves the
+  form and the rest stays.
+- **Category cards** like My skills: a row per skill that opens it (name, description, category, and Delete while nobody has
+  the skill) with an archive button at its end. Archiving takes one tap, can be undone in the toast, and puts the skill under
+  "Archived" at the end of the card, from where it can be restored. Nothing asks first, because nothing is lost.
+- Deleting asks first and is offered only where the server allows it (`canDelete`).
+
 ## Consequences
 
 - Without history, "who rated me lower" cannot be answered; that avoids a performance-review shadow system (Phase 4 owns
