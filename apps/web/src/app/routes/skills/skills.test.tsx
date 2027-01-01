@@ -12,7 +12,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/testing/server';
-import { holdRequest, renderApp } from '@/testing/utils';
+import { expectDialogLocked, holdRequest, renderApp } from '@/testing/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ME = { id: uuid(10), firstName: 'Maria', lastName: 'Mine' };
@@ -457,74 +457,221 @@ describe('my skills', () => {
 });
 
 describe('people', () => {
-  it('lists people with their levels and offers editing where allowed', async () => {
+  const box = () => screen.findByRole('combobox', { name: 'Search a name or a skill' });
+  const option = (name: RegExp) => screen.findByRole('option', { name });
+  const list = async () =>
+    within(await within(screen.getByRole('main')).findByRole('list', { name: 'People' }));
+  const last = (calls: { people: URL[] }) => calls.people.at(-1)!.searchParams;
+  const EVA = { id: uuid(71), firstName: 'Eva', lastName: 'Employee' };
+  const two: SkillPeople = {
+    items: [
+      { employee: DAN, ratings: [rating(REACT, 4), rating(DOCKER, 2)], canEdit: true },
+      { employee: EVA, ratings: [], canEdit: false },
+    ],
+    total: 2,
+    page: 1,
+    pageSize: 24,
+  };
+
+  it('shows a small card per person with the best skills in words', async () => {
     as('manager');
-    const calls = serve({ cat: catalog({ categories: catalog().categories.slice(0, 1) }) });
+    serve({ people: two });
     await renderApp('/skills?tab=people');
-    const rows = within(
-      await within(screen.getByRole('main')).findByRole('list', { name: 'People' }),
-    ).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Dan Dev');
-    expect(rows[0]).toHaveTextContent('React · Advanced (4/5)');
-    expect(screen.getByText('1 person')).toBeInTheDocument();
+    const people = await list();
+    const skills = within(people.getByRole('list', { name: 'Skills of Dan Dev' }));
+    expect(skills.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'ReactAdvanced',
+      'DockerBasic',
+    ]);
+    expect(people.getByText('2 skills')).toBeInTheDocument();
+    expect(people.getByText('No skills yet')).toBeInTheDocument();
+    expect(people.queryByRole('list', { name: 'Skills of Eva Employee' })).not.toBeInTheDocument();
+    expect(screen.getByText('2 people')).toBeInTheDocument();
+  });
+
+  it('opens the skills of a person, where a level is set with one tap', async () => {
+    as('manager');
+    const calls = serve({ people: two });
+    await renderApp('/skills?tab=people');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Edit the skills of Dan Dev' }));
-    await user.click(await screen.findByRole('button', { name: 'Add React' }));
+    const card = (await list()).getByRole('button', { name: 'Dan Dev' });
+    await user.click(card);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Dan Dev' }));
+    await user.click(await dialog.findByRole('button', { name: 'Add React' }));
     await user.click(step('React', 'Proficient'));
     await waitFor(() => expect(calls.put).toEqual([{ skillId: REACT, level: 3 }]));
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(await dialog.findByText('Saved: React, Proficient')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
   });
 
-  it('offers no editing when the server says the person cannot be rated', async () => {
+  it('keeps the dialog open while a level is being saved', async () => {
     as('manager');
-    serve({
-      people: {
-        items: [{ employee: DAN, ratings: [], canEdit: false }],
-        total: 1,
-        page: 1,
-        pageSize: 25,
-      },
-    });
+    serve({ people: two });
+    const request = holdRequest();
+    server.use(
+      http.put(`${API}/skills/employees/:id/ratings/:skillId`, async () => {
+        await request.held;
+        return undefined; // on to the handler of serve()
+      }),
+    );
     await renderApp('/skills?tab=people');
-    expect(await screen.findByText('No skills rated yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit the skills/ })).not.toBeInTheDocument();
-  });
-
-  it('passes the filters to the API, and a level only together with a skill', async () => {
-    as('hr');
-    const calls = serve();
-    await renderApp('/skills?tab=people');
-    await screen.findByText('Dan Dev');
-    const level = screen.getByLabelText('Level');
-    expect(level).toBeDisabled();
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Skill'), REACT);
-    expect(level).toBeEnabled();
-    await user.selectOptions(level, '3');
-    await user.selectOptions(screen.getByLabelText('Category'), uuid(101));
-    await user.type(screen.getByRole('searchbox'), 'dan');
-    await waitFor(() => {
-      const p = calls.people.at(-1)!.searchParams;
-      expect([p.get('skillId'), p.get('minLevel'), p.get('categoryId'), p.get('q')]).toEqual([
-        REACT,
-        '3',
-        uuid(101),
-        'dan',
-      ]);
-    });
-    await user.selectOptions(screen.getByLabelText('Skill'), '');
-    await waitFor(() => expect(calls.people.at(-1)!.searchParams.get('minLevel')).toBeNull());
+    await user.click((await list()).getByRole('button', { name: 'Dan Dev' }));
+    await user.click(await screen.findByRole('button', { name: 'Add React' }));
+    await user.click(step('React', 'Proficient'));
+    await expectDialogLocked(user);
+    request.release();
+    const close = screen.getByRole('button', { name: 'Close' });
+    await waitFor(() => expect(close).toBeEnabled());
   });
 
-  it('says so when nobody matches, and when loading fails', async () => {
+  it('only shows the levels when the server says the person cannot be rated', async () => {
+    as('manager');
+    serve({ people: two });
+    server.use(
+      http.get(`${API}/skills/employees/:id`, () =>
+        HttpResponse.json(person({ employee: DAN, ratings: [rating(REACT, 4)], canEdit: false })),
+      ),
+    );
+    await renderApp('/skills?tab=people');
+    const user = userEvent.setup();
+    await user.click((await list()).getByRole('button', { name: 'Dan Dev' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Dan Dev' }));
+    expect(await dialog.findByText('Advanced')).toBeInTheDocument();
+    expect(dialog.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: /^(Add|Remove)/ })).not.toBeInTheDocument();
+    // without buttons the keyboard still reaches the text, to scroll it
+    await user.tab();
+    await user.tab();
+    expect(dialog.getByRole('group', { name: 'Skills of Dan Dev' })).toHaveFocus();
+  });
+
+  it('finds who knows a skill from a level on, and drops the level with the skill', async () => {
     as('hr');
-    serve({ people: { items: [], total: 0, page: 1, pageSize: 25 } });
+    const calls = serve({ people: two });
+    await renderApp('/skills?tab=people');
+    const user = userEvent.setup();
+    expect(screen.queryByRole('button', { name: /^Level/ })).not.toBeInTheDocument();
+    await user.type(await box(), 'rea');
+    await user.click(await option(/React/));
+    // what was typed became the filter
+    expect(await box()).toHaveValue('');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(last(calls).get('skillId')).toBe(REACT));
+    expect(last(calls).get('q')).toBeNull();
+    const skills = within((await list()).getByRole('list', { name: 'Skills of Dan Dev' }));
+    expect(skills.getAllByRole('listitem')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Level: Any level' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'From Proficient' }));
+    await waitFor(() => expect(last(calls).get('minLevel')).toBe('3'));
+    // a name narrows it further
+    await user.type(await box(), 'dan');
+    await waitFor(() => expect(last(calls).get('q')).toBe('dan'));
+    expect([last(calls).get('skillId'), last(calls).get('minLevel')]).toEqual([REACT, '3']);
+    await user.click(screen.getByRole('button', { name: 'Remove the filter React' }));
+    expect(await box()).toHaveFocus();
+    await waitFor(() => expect(last(calls).get('skillId')).toBeNull());
+    expect([last(calls).get('minLevel'), last(calls).get('q')]).toEqual([null, 'dan']);
+    expect(screen.queryByRole('button', { name: /^Level/ })).not.toBeInTheDocument();
+  });
+
+  it('filters by a category, which has no level', async () => {
+    as('hr');
+    const calls = serve({ people: two });
+    await renderApp('/skills?tab=people');
+    const user = userEvent.setup();
+    await user.type(await box(), 'tool');
+    await user.click(await option(/^Tools/));
+    await waitFor(() => expect(last(calls).get('categoryId')).toBe(uuid(102)));
+    expect(last(calls).get('skillId')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove the filter Tools' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Level/ })).not.toBeInTheDocument();
+    const skills = within((await list()).getByRole('list', { name: 'Skills of Dan Dev' }));
+    expect(skills.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['DockerBasic']);
+  });
+
+  it('works with the keyboard: arrows move, Enter picks, Escape closes and then empties', async () => {
+    as('hr');
+    serve({ people: two });
+    await renderApp('/skills?tab=people');
+    const user = userEvent.setup();
+    const input = await box();
+    await screen.findByText('2 people');
+    await user.type(input, 'd');
+    const options = await screen.findAllByRole('option');
+    // Docker, then Dan
+    expect(options).toHaveLength(2);
+    expect(input).toHaveAttribute('aria-activedescendant', options[0]!.id);
+    await user.keyboard('{ArrowDown}');
+    expect(input).toHaveAttribute('aria-activedescendant', options[1]!.id);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveValue('d');
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Dan Dev' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(input).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(input).toHaveValue('');
+  });
+
+  it('offers the skill when nobody has the typed name', async () => {
+    as('hr');
+    const calls = serve({ people: { items: [], total: 0, page: 1, pageSize: 24 } });
     await renderApp('/skills?tab=people');
     expect(await screen.findByText('Nobody matches.')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(await box(), 'docker');
+    expect(await screen.findByText('Nobody is called “docker”.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Docker' }));
+    await waitFor(() => expect(last(calls).get('skillId')).toBe(DOCKER));
+  });
+
+  it('forgets the typed name at once when the box is emptied', async () => {
+    as('hr');
+    serve({ people: { items: [], total: 0, page: 1, pageSize: 24 } });
+    await renderApp('/skills?tab=people');
+    await screen.findByText('Nobody matches.');
+    const user = userEvent.setup();
+    await user.type(await box(), 'docker');
+    await screen.findByText('Nobody is called “docker”.');
+    await user.clear(await box());
+    // no waiting here: the list of everybody is already known
+    expect(screen.getByText('Nobody matches.')).toBeInTheDocument();
+  });
+
+  it('pages, and goes back when the last page is gone', async () => {
+    as('hr');
+    const calls = serve({ people: { ...two, total: 25 } });
+    await renderApp('/skills?tab=people');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(last(calls).get('page')).toBe('2'));
+    expect(last(calls).get('pageSize')).toBe('24');
+    expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument();
+    // somebody no longer matches: only one page is left
+    serve({ people: two });
+    await user.click((await list()).getByRole('button', { name: 'Dan Dev' }));
+    await user.click(await screen.findByRole('button', { name: 'Add React' }));
+    await user.click(step('React', 'Basic'));
+    expect(await screen.findByText('2 people')).toBeInTheDocument();
+    expect(screen.queryByText(/^Page/)).not.toBeInTheDocument();
+  });
+
+  it('offers another try when loading fails', async () => {
+    as('hr');
+    serve({ people: two });
     server.use(http.get(`${API}/skills/people`, () => errorResponse('INTERNAL_ERROR', 500)));
-    await userEvent.setup().selectOptions(screen.getByLabelText('Category'), uuid(102));
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    await renderApp('/skills?tab=people');
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    serve({ people: two });
+    await userEvent.setup().click(again);
+    expect((await list()).getByText('Dan Dev')).toBeInTheDocument();
   });
 });
 

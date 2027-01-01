@@ -11,6 +11,8 @@ interface ChoiceMenuProps<T extends string> {
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   className?: string;
+  /** As a round pill that only shows the choice, next to other pills. */
+  pill?: boolean;
 }
 
 /** A filter with one choice: a button that names it and opens the app's own drop-down. */
@@ -20,12 +22,14 @@ export function ChoiceMenu<T extends string>({
   options,
   onChange,
   className,
+  pill = false,
 }: ChoiceMenuProps<T>) {
   const { t } = useTranslation('common');
   const { open, setOpen, presence, root, trigger, close, onBlur } = usePopup();
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   const menuId = useId();
   const current = options.findIndex((option) => option.value === value);
+  const chosen = options[current]?.label ?? '';
 
   useEffect(() => {
     if (open) items.current[Math.max(0, current)]?.focus();
@@ -53,6 +57,7 @@ export function ChoiceMenu<T extends string>({
       <button
         ref={trigger}
         type="button"
+        aria-label={pill ? t('choice', { label, value: chosen }) : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -63,10 +68,13 @@ export function ChoiceMenu<T extends string>({
             setOpen(true);
           }
         }}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 text-left text-sm font-medium hover:bg-surface-muted aria-expanded:bg-surface-muted"
+        className={cn(
+          'flex min-h-11 w-full items-center justify-between border border-border bg-surface text-left text-sm font-medium hover:bg-surface-muted aria-expanded:bg-surface-muted',
+          pill ? 'gap-2 rounded-full px-4' : 'gap-3 rounded-xl px-3.5',
+        )}
       >
         <span className="min-w-0 truncate">
-          {t('choice', { label, value: options[current]?.label ?? '' })}
+          {pill ? chosen : t('choice', { label, value: chosen })}
         </span>
         <ChevronDown
           className={cn(
@@ -83,7 +91,10 @@ export function ChoiceMenu<T extends string>({
           aria-label={label}
           data-state={presence.state}
           onKeyDown={onKeyDown}
-          className="motion-pop menu-panel absolute inset-x-0 top-full z-20 mt-1.5 space-y-0.5"
+          className={cn(
+            'motion-pop menu-panel absolute top-full z-20 mt-1.5 space-y-0.5',
+            pill ? 'left-0 w-56' : 'inset-x-0',
+          )}
         >
           {options.map((option, index) => {
             const selected = option.value === value;

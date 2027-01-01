@@ -3,7 +3,7 @@
   "intro": "What you can do, and how well. Everybody rates themself; managers can rate their team, and HR keeps the list of skills.",
   "loading": "Loading…",
   "retry": "Try again",
-  "search": "Search by name",
+  "search": "Search a name or a skill",
   "total_one": "{{count}} person",
   "total_other": "{{count}} people",
   "empty": "Nobody matches.",
@@ -29,17 +29,23 @@
     "search": "Search skills",
     "noMatch": "No skill matches your search."
   },
-  "filters": {
-    "category": "Category",
-    "allCategories": "All categories",
-    "skill": "Skill",
-    "anySkill": "Any skill",
-    "minLevel": "Level",
+  "people": {
+    "suggestions": "Suggestions",
+    "kinds": {
+      "skill": "Skills",
+      "category": "Categories",
+      "person": "People"
+    },
+    "found_one": "{{count}} suggestion",
+    "found_other": "{{count}} suggestions",
+    "removeFilter": "Remove the filter {{name}}",
+    "level": "Level",
     "anyLevel": "Any level",
-    "atLeast": "Level {{level}} or more"
+    "fromLevel": "From {{level}}",
+    "none": "No skills yet",
+    "noName": "Nobody is called “{{text}}”.",
+    "whoKnows": "Who knows"
   },
-  "closeEditor": "Close",
-  "editSkills": "Edit the skills of {{name}}",
   "noRatings": "No skills rated yet.",
   "skillsOf": "Skills of {{name}}",
   "noEmployee": "You have no employee record, so there are no skills to rate.",

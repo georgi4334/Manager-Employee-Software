@@ -229,11 +229,18 @@ for (const variant of variants) {
       await page.getByRole('button', { name: 'What the levels mean' }).click();
       found.push(...(await scan(page, '/skills (what the levels mean)')));
       await settle(page, '/skills?tab=people');
-      await page
-        .getByRole('button', { name: /^Edit the skills of/ })
-        .first()
-        .click();
-      found.push(...(await scan(page, '/skills (people, editor open)')));
+      const skillSearch = page.getByRole('combobox', { name: 'Search a name or a skill' });
+      await skillSearch.fill('typescr');
+      const typescript = page.getByRole('option', { name: /TypeScript/ });
+      await expect(typescript).toBeVisible();
+      found.push(...(await scan(page, '/skills (people, suggestions open)')));
+      await typescript.click();
+      await page.getByRole('button', { name: 'Level: Any level' }).click();
+      found.push(...(await scan(page, '/skills (people, level menu open)')));
+      await page.keyboard.press('Escape');
+      await page.getByRole('list', { name: 'People' }).getByRole('button').first().click();
+      await expect(page.getByRole('radiogroup').first()).toBeVisible();
+      found.push(...(await scan(page, '/skills (people, dialog open)')));
       await settle(page, '/reviews');
       await page.locator('main a[href^="/reviews/"]').first().click();
       await page.waitForLoadState('networkidle');

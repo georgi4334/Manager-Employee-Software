@@ -20,6 +20,7 @@ export function useSkillLevels(employeeId: string) {
   return {
     groups,
     canEdit: person.data?.canEdit ?? false,
+    saving: changes.length > 0,
     error: catalog.error ?? person.error,
     retry: () => {
       if (catalog.isError) void catalog.refetch();

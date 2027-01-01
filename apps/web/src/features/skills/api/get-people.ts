@@ -3,7 +3,8 @@ import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { apiRequest } from '@/lib/api-client';
 import { type PeopleParams, skillKeys } from './keys';
 
-export const PAGE_SIZE = 25;
+/** Full rows of two and of three cards. */
+export const PAGE_SIZE = 24;
 
 export const getPeople = (p: PeopleParams) => {
   const query = new URLSearchParams({ page: String(p.page), pageSize: String(PAGE_SIZE) });

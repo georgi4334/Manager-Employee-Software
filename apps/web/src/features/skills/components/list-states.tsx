@@ -1,7 +1,7 @@
 import { Award } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/card';
-import { Skeleton, SkeletonCard, SkeletonGroup } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonCard, SkeletonGroup, SkeletonLines } from '@/components/ui/skeleton';
 
 export function MySkillsLoading() {
   const { t } = useTranslation('skills');
@@ -16,6 +16,30 @@ export function MySkillsLoading() {
         <SkeletonCard rows={6} />
         <SkeletonCard rows={6} />
       </div>
+    </SkeletonGroup>
+  );
+}
+
+/** The shape of the cards in People. */
+export function PeopleLoading() {
+  const { t } = useTranslation('skills');
+  return (
+    <SkeletonGroup
+      label={t('loading')}
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+    >
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <div key={n} className="space-y-4 rounded-xl glass p-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-10 shrink-0 rounded-full" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          </div>
+          <SkeletonLines lines={3} />
+        </div>
+      ))}
     </SkeletonGroup>
   );
 }

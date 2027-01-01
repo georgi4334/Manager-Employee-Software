@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import '@/testing/i18n';
 import { ChoiceMenu } from './choice-menu';
@@ -57,6 +57,30 @@ describe('SearchField', () => {
   });
 });
 
+describe('SearchField as a combobox', () => {
+  it('names the list and the active option, and lets its own keys come first', async () => {
+    const user = userEvent.setup();
+    const onKeyDown = vi.fn((event: KeyboardEvent) => event.preventDefault());
+    const onChange = vi.fn();
+    render(
+      <SearchField
+        label="Search"
+        value="x"
+        onChange={onChange}
+        combobox={{ expanded: true, listId: 'list', activeId: 'one', onKeyDown }}
+      />,
+    );
+    const box = screen.getByRole('combobox', { name: 'Search' });
+    expect(box).toHaveAttribute('aria-expanded', 'true');
+    expect(box).toHaveAttribute('aria-controls', 'list');
+    expect(box).toHaveAttribute('aria-activedescendant', 'one');
+    await user.click(box);
+    await user.keyboard('{Escape}');
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
 describe('ChoiceMenu', () => {
   it('names the choice, marks it in the list and reports a new one', async () => {
     const user = userEvent.setup();
@@ -103,5 +127,10 @@ describe('ChoiceMenu', () => {
     await user.click(screen.getByRole('menuitemradio', { name: 'Open' }));
     await closed();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('as a pill shows only the choice, and still says what it is about', () => {
+    render(<ChoiceMenu pill label="Status" value="open" options={OPTIONS} onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Status: Open' })).toHaveTextContent(/^Open$/);
   });
 });

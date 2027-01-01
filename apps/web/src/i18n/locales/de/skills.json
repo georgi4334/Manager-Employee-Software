@@ -3,7 +3,7 @@
   "intro": "Was Sie können und wie gut. Alle bewerten sich selbst; Führungskräfte können ihr Team bewerten, und HR pflegt die Liste der Skills.",
   "loading": "Lädt…",
   "retry": "Erneut versuchen",
-  "search": "Nach Namen suchen",
+  "search": "Name oder Skill suchen",
   "total_one": "{{count}} Person",
   "total_other": "{{count}} Personen",
   "empty": "Niemand passt.",
@@ -29,17 +29,23 @@
     "search": "Skills suchen",
     "noMatch": "Kein Skill passt zu Ihrer Suche."
   },
-  "filters": {
-    "category": "Kategorie",
-    "allCategories": "Alle Kategorien",
-    "skill": "Skill",
-    "anySkill": "Beliebiger Skill",
-    "minLevel": "Stufe",
-    "anyLevel": "Beliebige Stufe",
-    "atLeast": "Stufe {{level}} oder mehr"
+  "people": {
+    "suggestions": "Vorschläge",
+    "kinds": {
+      "skill": "Skills",
+      "category": "Kategorien",
+      "person": "Personen"
+    },
+    "found_one": "{{count}} Vorschlag",
+    "found_other": "{{count}} Vorschläge",
+    "removeFilter": "Filter {{name}} entfernen",
+    "level": "Stufe",
+    "anyLevel": "Jede Stufe",
+    "fromLevel": "Mindestens {{level}}",
+    "none": "Noch keine Skills",
+    "noName": "Niemand heißt „{{text}}“.",
+    "whoKnows": "Wer kann"
   },
-  "closeEditor": "Schließen",
-  "editSkills": "Skills von {{name}} bearbeiten",
   "noRatings": "Noch keine Skills bewertet.",
   "skillsOf": "Skills von {{name}}",
   "noEmployee": "Sie haben keinen Mitarbeitendeneintrag, daher gibt es nichts zu bewerten.",

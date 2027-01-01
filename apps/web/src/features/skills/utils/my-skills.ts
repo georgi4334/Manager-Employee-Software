@@ -110,15 +110,17 @@ export interface SkillSummary {
   strongest: { id: string; name: string; level: SkillLevel }[];
 }
 
+/** Skills with a level, best first, equal levels by name. */
+export const strongestFirst = (skills: readonly SkillItem[]) =>
+  skills
+    .flatMap(({ id, name, level }) => (level === null ? [] : [{ id, name, level }]))
+    .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
+
 export function skillSummary(groups: readonly SkillGroup[]): SkillSummary {
   return {
     count: groups.reduce((sum, group) => sum + group.count, 0),
-    strongest: groups
-      .flatMap((group) => group.skills)
-      .flatMap(({ id, name, level }) =>
-        level && level >= STRONG_LEVEL ? [{ id, name, level }] : [],
-      )
-      .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name))
+    strongest: strongestFirst(groups.flatMap((group) => group.skills))
+      .filter((skill) => skill.level >= STRONG_LEVEL)
       .slice(0, MAX_STRONGEST),
   };
 }

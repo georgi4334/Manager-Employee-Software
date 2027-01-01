@@ -45,11 +45,21 @@ test('an employee rates themself and the administrator finds them by skill', asy
 
   await signIn(page, ADMIN_EMAIL);
   await page.goto('/skills?tab=people');
-  await page.getByLabel('Skill', { exact: true }).selectOption({ label: 'TypeScript' });
-  await page.getByLabel('Level', { exact: true }).selectOption('3');
+  // one box for names and skills: the picked skill becomes a filter with its own level
+  await page.getByRole('combobox', { name: 'Search a name or a skill' }).fill('typescr');
+  await page.getByRole('option', { name: /TypeScript/ }).click();
+  await page.getByRole('button', { name: 'Level: Any level' }).click();
+  await page.getByRole('menuitemradio', { name: 'From Proficient' }).click();
   const list = page.getByRole('list', { name: 'People' });
-  await expect(list).toContainText('Eva Employee');
-  await expect(list).toContainText('TypeScript · Advanced (4/5)');
-  await page.getByLabel('Level', { exact: true }).selectOption('5');
+  const card = list.getByRole('list', { name: 'Skills of Eva Employee' });
+  await expect(card).toContainText('TypeScript');
+  await expect(card).toContainText('Advanced');
+  await list.getByRole('button', { name: 'Eva Employee' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Eva Employee' });
+  await expect(dialog.getByRole('radio', { name: 'Advanced' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Level: From Proficient' }).click();
+  await page.getByRole('menuitemradio', { name: 'Expert' }).click();
   await expect(page.getByText('Nobody matches.')).toBeVisible();
 });

@@ -47,7 +47,8 @@ deleted only while nobody has rated it (`CONFLICT`, `field: in_use`), a category
 
 `GET /skills/people` lists the active people the caller may see with their ratings, filterable by category, **skill and
 minimum level** ("who knows React at level 3 or more"), and name; paged. The web app shows them as cards (no wide table
-on a phone) with the rated skills as short lines, grouped by category.
+on a phone). **With a skill, who knows it best comes first** (equal levels by name); the order is made on the server
+because the list is paged.
 
 ### 4. Audit, notifications, privacy
 
@@ -80,7 +81,17 @@ Nav entry for `skill.view`.
 - The parts are a radio group ("Level of SQL"): one Tab stop, arrows change the level. The keyboard focus goes along when a
   skill moves from a pill to a row and back. "What the levels mean" opens the table above.
 - **Who rated it is shown only when it was somebody else.** An archived skill shows its level and can only be removed.
-- The editor of a person under People uses the same rows.
+
+**People** (redesigned 2027-01-01):
+
+- **One search box for names and skills.** What is typed filters the names and suggests up to five skills, two categories and
+  three people (`suggestions`, pure; an ARIA combobox). A picked skill or category becomes a pill, one at a time; only a skill
+  has a second pill with the lowest level, in words. A picked person opens. When nobody has the typed name but a skill does,
+  the empty list offers that skill.
+- **Small cards**, three side by side from `xl`: initials, name, number of skills and the three best (`cardSkills`): of the
+  category, or only the skill that was looked for, then with its level bar. The whole card opens the person.
+- **A person opens in a dialog** with the same rows as My skills. Those who may not rate the person only see the levels.
+  The dialog stays open while a level is being saved.
 
 ## Consequences
 
