@@ -143,7 +143,7 @@ for (const variant of variants) {
       await settle(page, '/');
       await page.getByRole('button', { name: 'Customize' }).click();
       found.push(...(await scan(page, '/ (dashboard edit mode)')));
-      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       // the collapsed side menu (an icon rail) with an entry's tooltip; desktop only
       if (variant.viewport.width >= 768) {
         await page.getByRole('button', { name: 'Collapse menu' }).click();
@@ -238,7 +238,7 @@ for (const variant of variants) {
       await settle(page, '/tasks');
       await page.getByRole('button', { name: 'New task' }).click();
       found.push(...(await scan(page, '/tasks (new task form)')));
-      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await page.getByRole('button', { name: 'Edit' }).first().click();
       found.push(...(await scan(page, '/tasks (edit form)')));
       await settle(page, '/time');
