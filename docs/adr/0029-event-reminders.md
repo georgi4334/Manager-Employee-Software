@@ -53,4 +53,5 @@ are therefore whole hours and the page says so.
 
 ### 6. Out of scope
 
-Per-person reminders, several reminders per event, minute-level leads, push/SMS, reminders for 1:1s and leave.
+Per-person reminders, several reminders per event, minute-level leads, push/SMS, reminders for leave. (1:1s have their own
+reminder since ADR 0052.)

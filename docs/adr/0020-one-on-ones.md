@@ -7,8 +7,8 @@ Status: accepted · Phase 3 step 2 · Builds on [ADR 0003](0003-roles-and-permis
 A manager and each of their people meet one to one. They need a place for the **agenda**, **notes both may read**, **notes
 only one may read**, and **action items** that carry over. The permission catalog already says: `one_on_one.manage` is for
 participants only and **nobody, not even HR or an administrator, may read other people's 1:1 notes** (no permission exists
-for it). Out of scope: recurring series, calendar events and reminders (Phase 5), templates, AI summaries, skip-level
-meetings.
+for it). Out of scope: recurring series, calendar events and reminders (added by ADR 0052), templates, AI summaries,
+skip-level meetings.
 
 ## Decisions
 
@@ -43,7 +43,8 @@ items. A cancelled meeting is locked (nothing but reading). Action items may be 
 
 ### 4. API (`/one-on-ones`, all `@RequirePermission('one_on_one.manage')`)
 
-`GET /one-on-ones?status=upcoming|past|all` (paged, upcoming = `scheduled`, ordered by time), `GET /one-on-ones/people`
+`GET /one-on-ones?status=upcoming|past|all` (paged, upcoming = `scheduled` and not before today, ordered by time; only the next
+one of a series, ADR 0052), `GET /one-on-ones/people`
 (who the caller can schedule with: themself with their manager, and their direct reports), `GET /one-on-ones/:id`,
 `POST /one-on-ones`, `PATCH /one-on-ones/:id`, `POST/PATCH/DELETE /one-on-ones/:id/action-items[/:itemId]`. The date and
 time are validated as in attendance (`nonexistent_time`). An action item is always looked up through its own meeting.
@@ -69,6 +70,14 @@ calendar events).
 `/one-on-ones` (upcoming / past; scheduling in a dialog; cards with a date tile, the person, the full date with start and end,
 a status pill, and length, your role and open action items under a thin line) and `/one-on-ones/:id` (when, agenda, shared notes, private notes marked
 "only you can see this", action items with a check box). Nav entry for `one_on_one.manage`.
+
+## Update: series, calendar and reminder (2027-01, ADR 0052)
+
+- A 1:1 may repeat every 1, 2 or 4 weeks and is shown in the calendar of both people, who are reminded the day before.
+- A planned meeting counts as held from the next day on, without anybody marking it. Leaving or a new manager therefore
+  cancels only the meetings **still ahead**; section 6 cancelled past ones too.
+- "Change the time" and "Cancel" are dialogs. For a series they ask: only this one, or this and all later ones.
+- Action items that are still open from earlier meetings are listed on the next one.
 
 ## Consequences
 
