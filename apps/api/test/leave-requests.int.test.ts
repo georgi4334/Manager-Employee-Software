@@ -482,13 +482,16 @@ describe.skipIf(!testDbUrls())('leave over HTTP (real database)', () => {
       expect(await previewTeam(solo, w)).toBeNull(); // the only one who reports to ann
     });
 
-    it('does not count people who left', async () => {
+    it('does not count people who left, and says nothing about fewer than three', async () => {
       const w = week(5);
       await away(cleo, w.startDate, w.endDate);
       expect(await previewTeam(ann, w)).toEqual({ size: 3, away: 1 });
       const res = await hr.agent.post(`/api/v1/employees/${cleo.employeeId}/deactivate`).send({});
       expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect(await previewTeam(ann, w)).toEqual({ size: 2, away: 0 });
+      // bob and dora are left: a number would tell ann who it is, one day after the other
+      expect(await previewTeam(ann, w)).toBeNull();
+      await away(bob, w.startDate, w.endDate);
+      expect(await previewTeam(ann, w)).toBeNull();
     });
   });
 

@@ -1,4 +1,4 @@
-import type { LeavePreview } from '@intime/contracts';
+import { LEAVE_TEAM_MIN, type LeavePreview } from '@intime/contracts';
 import type { TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 
 // Who else is away (docs/adr/0051-fewer-clicks.md). The team of a person is everybody active with the same manager.
@@ -18,14 +18,17 @@ export async function teammateIds(tx: TenantTx, employee: Teamed): Promise<strin
   return rows.map((row) => row.id);
 }
 
-/** For the person asking: how many teammates have approved leave on one of the days. A number, never who. */
+/**
+ * For the person asking: how many teammates have approved leave on one of the days. A number, never who, so a team too
+ * small to hide anybody gets no answer: asking day by day would read out a colleague's leave.
+ */
 export async function teamAway(
   tx: TenantTx,
   employee: Teamed,
   days: Date[],
 ): Promise<LeavePreview['team']> {
   const teammates = await teammateIds(tx, employee);
-  if (teammates.length === 0) return null;
+  if (teammates.length < LEAVE_TEAM_MIN) return null;
   const away = await tx.leaveRequest.findMany({
     where: {
       employeeId: { in: teammates },
