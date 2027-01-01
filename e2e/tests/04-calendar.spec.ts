@@ -65,7 +65,10 @@ test('views switch and the month shows the event day', async ({ page }) => {
   await signIn(page, EMPLOYEE_EMAIL);
   await page.goto('/calendar?view=month');
   await expect(page.getByRole('grid')).toBeVisible();
-  await expect(page.getByRole('gridcell', { name: /, 2 entries$/ }).first()).toBeVisible();
+  // her own event and the company's; a public holiday today adds its own
+  await expect(
+    page.getByRole('gridcell', { name: /, ([2-9]|\d\d) entries$/ }).first(),
+  ).toBeVisible();
   for (const view of ['Week', 'Day', 'Agenda', 'Month']) {
     await page.getByRole('tab', { name: view }).click();
     await expect(page.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true');
