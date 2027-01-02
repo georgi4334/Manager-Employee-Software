@@ -278,6 +278,32 @@ describe.skipIf(!testDbUrls())('calendar links (real database)', () => {
       expect(await titles(gus, ['events'])).toContain('Of another team');
     });
 
+    it('has every day of a daily event up to a year ahead, and one over several weeks once', async () => {
+      const ivy = await onboard(acme, 'ivy');
+      await newEvent(ivy, {
+        title: 'Daily',
+        startDate: addDays(today, -120),
+        endDate: addDays(today, -120),
+        recurrence: { freq: 'daily', interval: 1 },
+      });
+      // Across the day on which the second piece of the period starts.
+      await newEvent(ivy, {
+        title: 'Fair',
+        allDay: true,
+        startTime: undefined,
+        endTime: undefined,
+        startDate: addDays(today, -10),
+        endDate: addDays(today, 10),
+      });
+      const { address } = await connect(ivy, ['events']);
+      const found = await entries(address);
+      const daily = found.filter((entry) => entry.title === 'Daily');
+      expect(daily).toHaveLength(92 + 1 + 366);
+      expect(daily[0]?.DTSTART).toContain(ics(addDays(today, -92)));
+      expect(daily.at(-1)?.DTSTART).toContain(ics(addDays(today, 366)));
+      expect(found.filter((entry) => entry.title === 'Fair')).toHaveLength(1);
+    });
+
     it('speaks the language of the person, and calls sick leave what it calls all leave', async () => {
       await system.user.update({ where: { id: dan.id }, data: { locale: 'bg' } });
       const found = await titles(dan, ['leave', 'meetings']);

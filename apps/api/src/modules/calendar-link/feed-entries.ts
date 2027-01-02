@@ -155,9 +155,19 @@ export function dayOffEntries(
 
 const startOf = ({ when }: IcsEntry): string =>
   'first' in when ? when.first : when.start.toISOString();
+const endOf = ({ when }: IcsEntry): string =>
+  'first' in when ? when.last : when.end.toISOString();
 
-/** The nearest entries when there are too many: what starts last is left out. */
-export const earliest = (entries: readonly IcsEntry[], limit: number): IcsEntry[] =>
-  [...entries]
-    .sort((a, b) => startOf(a).localeCompare(startOf(b)) || a.uid.localeCompare(b.uid))
-    .slice(0, limit);
+/**
+ * Each entry once, in order. When there are too many, what is over goes first, the oldest before the rest, and then
+ * what is furthest ahead.
+ */
+export function nearest(entries: readonly IcsEntry[], limit: number, today: string): IcsEntry[] {
+  const unique = [...new Map(entries.map((entry) => [entry.uid, entry])).values()].sort(
+    (a, b) => startOf(a).localeCompare(startOf(b)) || a.uid.localeCompare(b.uid),
+  );
+  const past = unique.filter((entry) => endOf(entry) < today);
+  const ahead = unique.filter((entry) => endOf(entry) >= today).slice(0, limit);
+  const room = limit - ahead.length;
+  return [...past.slice(Math.max(0, past.length - room)), ...ahead];
+}

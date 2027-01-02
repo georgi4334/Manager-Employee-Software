@@ -2,12 +2,13 @@ import type { CalendarEvent, Holiday, OneOnOneCalendarItem } from '@intime/contr
 import { describe, expect, it } from 'vitest';
 import {
   dayOffEntries,
-  earliest,
   eventEntries,
   leaveEntries,
   meetingEntries,
+  nearest,
   type FeedView,
 } from './feed-entries.js';
+import type { IcsEntry } from './ics.js';
 
 const ID = '0192f5a0-0000-7000-8000-000000000001';
 const view: FeedView = { zone: 'Europe/Sofia', locale: 'en', web: 'https://app.acme.eu' };
@@ -204,10 +205,33 @@ describe('dayOffEntries', () => {
   });
 });
 
-describe('earliest', () => {
-  it('keeps what starts first and puts whole days and times in one order', () => {
+describe('nearest', () => {
+  const on = (...dates: string[]) =>
+    eventEntries(
+      dates.map((date) => event({ id: date, title: date, startDate: date, endDate: date })),
+      view,
+    );
+  const kept = (entries: IcsEntry[], limit: number) =>
+    nearest(entries, limit, '2027-03-01').map((entry) => entry.title);
+
+  it('drops what is over before what is coming, the oldest first', () => {
+    const entries = on('2027-04-01', '2027-01-01', '2027-03-01', '2027-02-01');
+    expect(kept(entries, 9)).toEqual(['2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01']);
+    expect(kept(entries, 3)).toEqual(['2027-02-01', '2027-03-01', '2027-04-01']);
+    expect(kept(entries, 2)).toEqual(['2027-03-01', '2027-04-01']);
+    expect(kept(entries, 1)).toEqual(['2027-03-01']);
+  });
+
+  it('has an entry once that was read twice', () => {
+    expect(kept([...on('2027-03-05'), ...on('2027-03-05', '2027-03-06')], 9)).toEqual([
+      '2027-03-05',
+      '2027-03-06',
+    ]);
+  });
+
+  it('puts whole days and times in one order', () => {
     const entries = [
-      ...eventEntries([event({ title: 'March' })], view),
+      ...eventEntries([event({ id: 'march', title: 'March' })], view),
       ...leaveEntries(
         [
           {
@@ -221,11 +245,10 @@ describe('earliest', () => {
         view,
       ),
       ...eventEntries(
-        [event({ title: 'May', startDate: '2027-05-01', endDate: '2027-05-01' })],
+        [event({ id: 'may', title: 'May', startDate: '2027-05-01', endDate: '2027-05-01' })],
         view,
       ),
     ];
-    expect(earliest(entries, 2).map((e) => e.title)).toEqual(['Leave', 'March']);
-    expect(earliest(entries, 10)).toHaveLength(3);
+    expect(kept(entries, 9)).toEqual(['Leave', 'March', 'May']);
   });
 });

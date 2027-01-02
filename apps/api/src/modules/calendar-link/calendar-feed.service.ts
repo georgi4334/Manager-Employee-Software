@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { addDays, todayIn, yearOf, type CalendarLinkPart } from '@intime/contracts';
+import {
+  addDays,
+  MAX_CALENDAR_RANGE_DAYS,
+  todayIn,
+  yearOf,
+  type CalendarLinkPart,
+} from '@intime/contracts';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AppException } from '../../common/errors/app-exception.js';
 import { notFound } from '../../common/errors/app-errors.js';
@@ -16,10 +22,10 @@ import { OneOnOnesService } from '../one-on-ones/one-on-ones.service.js';
 import { PermissionsService } from '../roles/permissions.service.js';
 import {
   dayOffEntries,
-  earliest,
   eventEntries,
   leaveEntries,
   meetingEntries,
+  nearest,
   type FeedView,
 } from './feed-entries.js';
 import { FeedLimiter } from './feed-limiter.js';
@@ -104,8 +110,14 @@ export class CalendarFeedService {
 
     const entries: IcsEntry[] = [];
     if (has('events')) {
-      const { items } = await this.calendar.list(actor, range, { ownTeamsOnly: true });
-      entries.push(...eventEntries(items, view));
+      // In pieces as long as the page asks for: the limits of the calendar are made for those, and a longer period
+      // would quietly lose what is furthest ahead.
+      for (let from = range.from; from <= range.to; from = addDays(from, MAX_CALENDAR_RANGE_DAYS)) {
+        const last = addDays(from, MAX_CALENDAR_RANGE_DAYS - 1);
+        const piece = { from, to: last < range.to ? last : range.to };
+        const { items } = await this.calendar.list(actor, piece, { ownTeamsOnly: true });
+        entries.push(...eventEntries(items, view));
+      }
     }
     if (has('leave') && employee && access.permissions['leave.view']) {
       const { items } = await this.leave.list(actor, {
@@ -130,6 +142,6 @@ export class CalendarFeedService {
     }
     // updateMany: the person may disconnect it at this very moment.
     await tx.calendarLink.updateMany({ where: { id: link.id }, data: { lastReadAt: now } });
-    return icsFile(earliest(entries, MAX_ENTRIES), now);
+    return icsFile(nearest(entries, MAX_ENTRIES, today), now);
   }
 }

@@ -37,7 +37,8 @@ Four parts, each with a switch, changeable later without a new address:
   without an answer is "tentative".
 - Somebody who may see the calendars of all teams still gets only the teams they belong to or lead, or their calendar would fill up.
 - National holidays are left out, as other calendars have them.
-- From 3 months back to 12 months ahead, at most 2,000 entries.
+- From 3 months back to 12 months ahead, at most 2,000 entries. When there are more, the oldest past ones are left out first, then what is
+  furthest ahead. The calendar is asked in pieces of three months, as its own limits are made for one page.
 - "Leave" and "1:1 with" are written in the person's language, else the workspace's. This is text made by the server, like in e-mails.
 
 ### 3. Every look is a request of that person
@@ -90,7 +91,8 @@ reader is somebody else's server. What makes it acceptable:
 - **Across workspaces only once.** The hash is looked up with the system connection in one file (`link-lookup.service.ts`, lint exception);
   it answers with three ids, and everything after that runs under the Row Level Security of that workspace.
 - **Limits**, counted in memory before the database is asked: 12 looks an hour per address and 120 a minute per sender. They keep a phone that
-  asks every minute from keeping the free database awake.
+  asks every minute from keeping the free database awake. A look also does not count as somebody using the app, which would keep the worker
+  sweeping (ADR 0004): nobody is there when Google looks at night.
 - **No `webcal://` button.** Some calendars turn it into an unencrypted request first, and the address would travel readable.
 - **Not in a backup**, like the sign-in tokens (ADR 0048): a restore must not bring an ended address back to life. People connect again.
 - A new password does not end the links, as they are not sign-ins. The list shows when each one was last read.
