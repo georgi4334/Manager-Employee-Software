@@ -55,7 +55,7 @@ test('an employee connects a calendar, it is read without signing in, and discon
     await page.goto('/notifications');
     await page
       .getByRole('main')
-      .getByRole('link', { name: 'A calendar was connected' })
+      .getByRole('button', { name: 'A calendar was connected' })
       .first()
       .click({ timeout: 2_000 });
   }).toPass();
@@ -64,4 +64,8 @@ test('an employee connects a calendar, it is read without signing in, and discon
   await expect(list.getByText('Add a calendar')).toBeVisible();
   await expect(list.getByRole('listitem')).toHaveCount(0);
   expect((await google.get(address)).status()).toBe(404);
+
+  // The specs after this one count Eva's events.
+  const { id } = await event.json();
+  expect((await page.request.delete(`/api/v1/calendar/events/${id}`)).status()).toBe(204);
 });
