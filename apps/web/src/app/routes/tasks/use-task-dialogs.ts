@@ -25,5 +25,8 @@ export function useTaskDialogs() {
     draftOf: (taskId: string | null) => (taskId ? (drafts[taskId] ?? '') : ''),
     setDraft: (taskId: string, text: string) =>
       setDrafts((current) => ({ ...current, [taskId]: text })),
+    /** It was sent. What was typed since then stays. */
+    clearDraft: (taskId: string, sent: string) =>
+      setDrafts((current) => (current[taskId] === sent ? { ...current, [taskId]: '' } : current)),
   };
 }

@@ -17,4 +17,5 @@ export const taskKeys = {
   detail: (id: string) => ['tasks', 'detail', id] as const,
   activity: (id: string) => ['tasks', 'activity', id] as const,
   people: (id: string) => ['tasks', 'people', id] as const,
+  comment: (id: string) => ['tasks', 'comment', id] as const,
 };

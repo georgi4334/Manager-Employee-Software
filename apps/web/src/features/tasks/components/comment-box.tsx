@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/utils/cn';
 import { useMentions } from '../hooks/use-mentions';
-import { withTokens, type Mentionable } from '../utils/mentions';
+import { hasOpenMention, withTokens, type Mentionable } from '../utils/mentions';
 import { MentionList } from './mention-list';
 
 interface CommentBoxProps {
@@ -24,6 +24,8 @@ interface CommentBoxProps {
   alone?: boolean;
   /** Somebody writes here: time to ask for the people. */
   onFocus?: () => void;
+  /** Given while the people are not known, because they are on their way or could not be loaded: asks for them (again). */
+  askPeople?: () => void;
   sending: boolean;
   /** Why the server refused it. */
   error?: string;
@@ -43,6 +45,7 @@ export function CommentBox({
   people,
   alone = false,
   onFocus,
+  askPeople,
   sending,
   error,
   submitLabel,
@@ -53,7 +56,7 @@ export function CommentBox({
 }: CommentBoxProps) {
   const { t } = useTranslation('tasks');
   const id = useId();
-  const [problem, setProblem] = useState<'tooLong' | 'too_many_mentions' | null>(null);
+  const [problem, setProblem] = useState<'tooLong' | 'too_many_mentions' | 'no_names' | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const mentions = useMentions({
     field,
@@ -71,11 +74,19 @@ export function CommentBox({
       ? t('comments.problem.tooLong', { max: MAX_COMMENT_TEXT })
       : problem === 'too_many_mentions'
         ? t('comments.problem.tooManyMentions', { max: MAX_COMMENT_MENTIONS })
-        : error;
+        : problem === 'no_names' && askPeople
+          ? t('comments.problem.noNames')
+          : error;
 
   const submit = () => {
     if (sending || !text.trim()) return;
-    const body = commentRequestSchema.safeParse({ text: withTokens(text, people) });
+    const stored = withTokens(text, people);
+    if (askPeople && hasOpenMention(stored)) {
+      // sent like this it would be a name and no mention, and nobody would be told
+      setProblem('no_names');
+      return askPeople();
+    }
+    const body = commentRequestSchema.safeParse({ text: stored });
     if (body.success) return onSubmit(body.data);
     setProblem(body.error.issues[0]?.message === 'tooLong' ? 'tooLong' : 'too_many_mentions');
   };

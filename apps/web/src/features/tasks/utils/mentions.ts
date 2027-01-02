@@ -12,6 +12,10 @@ export interface Mentionable extends TaskPerson {
 
 const MAX_SHOWN = 5;
 const isWordCharacter = (character: string | undefined) => /[\p{L}\p{N}]/u.test(character ?? '');
+/** A whole name stands there; capitals and accents do not matter, as in the list that is offered. */
+const standsAt = (text: string, at: number, label: string) =>
+  foldText(text.slice(at, at + label.length)) === foldText(label) &&
+  !isWordCharacter(text[at + label.length]);
 
 /** Everybody once, each with a name of their own. */
 export function mentionables(...lists: (readonly TaskPerson[])[]): Mentionable[] {
@@ -21,8 +25,8 @@ export function mentionables(...lists: (readonly TaskPerson[])[]): Mentionable[]
     if (seen.has(person.id)) return [];
     seen.add(person.id);
     const name = `${person.firstName} ${person.lastName}`;
-    const count = (names.get(name) ?? 0) + 1;
-    names.set(name, count);
+    const count = (names.get(foldText(name)) ?? 0) + 1;
+    names.set(foldText(name), count);
     return { ...person, label: count === 1 ? name : `${name} ${count}` };
   });
 }
@@ -36,22 +40,24 @@ export function mentionQuery(text: string, caret: number): { start: number; quer
   return query.length > 60 || query.includes('\n') ? null : { start, query };
 }
 
-/** The people to offer for it: names that start with it first, then last names; nobody once a name is complete. */
+/**
+ * The people to offer for it: names that start with it first, then last names. Nobody once a name is complete, unless a
+ * longer one starts with it: then the complete one comes first, so Enter never makes somebody else of it.
+ */
 export function matchingPeople(people: readonly Mentionable[], query: string): Mentionable[] {
-  const complete = people.some(
-    ({ label }) =>
-      query.startsWith(label) &&
-      query.length > label.length &&
-      !isWordCharacter(query[label.length]),
+  const finished = people.some(
+    ({ label }) => query.length > label.length && standsAt(query, 0, label),
   );
-  if (complete || query.startsWith(' ')) return [];
+  if (finished || query.startsWith(' ')) return [];
   const words = foldText(query);
-  const rest = people.filter(({ label }) => foldText(label) !== words);
+  const complete = people.filter(({ label }) => foldText(label) === words);
+  const rest = people.filter((person) => !complete.includes(person));
   const starts = rest.filter(({ label }) => foldText(label).startsWith(words));
   const inside = rest.filter(
     (person) => !starts.includes(person) && foldText(person.label).includes(` ${words}`),
   );
-  return [...starts, ...inside].slice(0, MAX_SHOWN);
+  const others = [...starts, ...inside];
+  return others.length > 0 ? [...complete, ...others].slice(0, MAX_SHOWN) : [];
 }
 
 /** The text of the box as it is stored: names after an @ become the person. */
@@ -61,16 +67,16 @@ export function withTokens(text: string, people: readonly Mentionable[]): string
   for (let at = 0; at < text.length;) {
     const person =
       text[at] === '@' && !isWordCharacter(text[at - 1])
-        ? longestFirst.find(
-            ({ label }) =>
-              text.startsWith(label, at + 1) && !isWordCharacter(text[at + 1 + label.length]),
-          )
+        ? longestFirst.find(({ label }) => standsAt(text, at + 1, label))
         : undefined;
     result += person ? mentionToken(person.id) : text[at];
     at += person ? 1 + person.label.length : 1;
   }
   return result;
 }
+
+/** Whether a stored text has an @ with a name behind it that is not a person yet. */
+export const hasOpenMention = (stored: string) => /(^|[^\p{L}\p{N}])@\p{L}/u.test(stored);
 
 /** A stored comment as the text of the box. */
 export const withNames = (text: string, people: readonly Mentionable[]): string =>

@@ -2,7 +2,8 @@ import { MAX_COMMENT_MENTIONS, MAX_COMMENT_TEXT, mentionToken, type Task } from 
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { taskKeys } from '@/api/tasks/keys';
 import { API, errorResponse, server, signedInHandlers, userWithRole } from '@/testing/server';
 import {
   comment,
@@ -230,6 +231,35 @@ describe('reading the talk', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('goes to the newest comment once, not again while somebody reads', async () => {
+    const jumps = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const toEnd = () =>
+      jumps.mock.calls.filter(([to]) => (to as { block?: string })?.block === 'end');
+    const mine = { ...login, canEdit: true };
+    serveList();
+    serveTalk(mine, { pages: [[comment(1, 'Hello')]] });
+    const { client } = await renderApp(`${address()}#comments`);
+    await waitFor(() => expect(toEnd()).toHaveLength(1));
+
+    // a look for news that fails changes nothing that is there
+    const activity = `${API}/tasks/${login.id}/activity`;
+    server.use(
+      http.get(activity, () => errorResponse('INTERNAL_ERROR', 500), { once: true }),
+      http.get(`${API}/projects/${P1}`, () => errorResponse('NOT_FOUND', 404)),
+    );
+    await act(() => client.refetchQueries({ queryKey: taskKeys.activity(login.id) }));
+    expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument();
+    expect(entries()).toHaveLength(1);
+    await act(() => client.refetchQueries({ queryKey: taskKeys.activity(login.id) }));
+
+    const user = userEvent.setup();
+    await user.click(within(dialog()).getByRole('button', { name: 'Edit' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await within(dialog()).findByText('Hello');
+    expect(toEnd()).toHaveLength(1);
+    jumps.mockRestore();
+  });
+
   it('lets a person without an employee record read only', async () => {
     serveList();
     serveTalk(login, { pages: [[comment(1, 'Hello')]], canComment: false });
@@ -287,6 +317,33 @@ describe('writing a comment', () => {
     request.release();
     await waitFor(() => expect(box()).toHaveValue(''));
     expect(sent).toBe(1);
+  });
+
+  it('a comment that was sent is not in the box again after going back at once', async () => {
+    serveList([login]);
+    serveTalk(login);
+    const request = holdRequest();
+    server.use(
+      http.post(`${API}/tasks/${login.id}/comments`, async () => {
+        await request.held;
+        return HttpResponse.json(comment(9, 'Hi'), { status: 201 });
+      }),
+    );
+    const { router } = await renderApp('/tasks');
+    const user = userEvent.setup();
+    const open = () => user.click(screen.getByRole('link', { name: 'Fix the login page' }));
+    await open();
+    await user.type(await screen.findByLabelText('Write a comment'), 'Hi');
+    await user.click(send());
+    await act(() => router.navigate(-1)); // the back button of the phone
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // opened again while it is still on its way: it cannot be sent twice
+    await open();
+    expect(await screen.findByLabelText('Write a comment')).toHaveValue('Hi');
+    expect(within(dialog()).getByRole('button', { name: 'Sending…' })).toBeDisabled();
+    request.release();
+    await waitFor(() => expect(box()).toHaveValue(''));
   });
 
   it('keeps the text and says why when it is refused', async () => {
@@ -379,6 +436,55 @@ describe('mentioning somebody', () => {
       expect(calls.post).toEqual([{ text: `Ask ${mentionToken(PETRA.id)} please` }]),
     );
     await waitFor(() => expect(entries()[0]).toContain('Ask @Petra Lead please'));
+  });
+
+  it('knows a typed name in small letters, and Enter after a whole name keeps that person', async () => {
+    const other = { id: uuid(61), firstName: 'Mia', lastName: 'Managerson' };
+    serveList();
+    const calls = serveTalk(login, { people: [other, ...people] });
+    await renderApp(address());
+    const user = userEvent.setup();
+    await user.type(box(), '@petra lead, ask @mia manager');
+    expect(names(await list())).toEqual([
+      expect.stringMatching(/Mia Manager$/),
+      expect.stringContaining('Mia Managerson'),
+    ]);
+    await user.keyboard('{Enter}today');
+    expect(box()).toHaveValue('@petra lead, ask @Mia Manager today');
+    await user.click(send());
+    await waitFor(() =>
+      expect(calls.post).toEqual([
+        { text: `${mentionToken(PETRA.id)}, ask ${mentionToken(MIA.id)} today` },
+      ]),
+    );
+  });
+
+  it('never loses a mention because the names are not there yet', async () => {
+    serveList();
+    const calls = serveTalk(login, { people });
+    const second = holdRequest();
+    let asked = 0;
+    server.use(
+      http.get(`${API}/tasks/${login.id}/people`, async () => {
+        asked += 1;
+        if (asked === 1) return errorResponse('INTERNAL_ERROR', 500);
+        await second.held;
+        return HttpResponse.json({ items: people });
+      }),
+    );
+    await renderApp(address());
+    const user = userEvent.setup();
+    await user.type(box(), 'Hi @Petra Lead');
+    await user.click(send());
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(
+      'The names are not loaded yet, so nobody would be told. Please try again in a moment.',
+    );
+    expect(calls.post).toEqual([]);
+    // sending asked for them again; once they are there the warning goes
+    second.release();
+    await waitFor(() => expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument());
+    await user.click(send());
+    await waitFor(() => expect(calls.post).toEqual([{ text: `Hi ${mentionToken(PETRA.id)}` }]));
   });
 
   it('works with the @ button and a tap, in the middle of a text', async () => {

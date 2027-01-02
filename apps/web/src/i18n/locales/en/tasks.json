@@ -151,6 +151,7 @@
     "problem": {
       "tooLong": "At most {{max}} characters.",
       "tooManyMentions": "At most {{max}} people can be mentioned.",
+      "noNames": "The names are not loaded yet, so nobody would be told. Please try again in a moment.",
       "unknownEmployee": "Somebody you mentioned is no longer on this task. Take the name out and send it again.",
       "gone": "This comment or task no longer exists."
     }

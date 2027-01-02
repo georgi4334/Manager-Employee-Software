@@ -1,6 +1,13 @@
 import { mentionToken } from '@intime/contracts';
 import { describe, expect, it } from 'vitest';
-import { matchingPeople, mentionables, mentionQuery, withNames, withTokens } from './mentions';
+import {
+  hasOpenMention,
+  matchingPeople,
+  mentionables,
+  mentionQuery,
+  withNames,
+  withTokens,
+} from './mentions';
 
 const id = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const person = (n: number, firstName: string, lastName: string) => ({
@@ -21,6 +28,11 @@ describe('people with their names', () => {
       'Mia Manager',
       'Éva Employee',
       'Mia Manager 2',
+    ]);
+    // capitals and accents do not make it another name
+    expect(mentionables([eva, person(6, 'Eva', 'EMPLOYEE')]).map((p) => p.label)).toEqual([
+      'Éva Employee',
+      'Eva EMPLOYEE 2',
     ]);
   });
 });
@@ -60,12 +72,17 @@ describe('who is offered', () => {
   it('offers nobody for other words, a space or a name that is complete', () => {
     for (const query of ['zoe', 'anager', ' ', 'Mia Manager', 'Mia Manager ', 'Mia Manager, and'])
       expect(names(query), query).toEqual([]);
+    expect(names('eva employee ')).toEqual([]);
   });
 
-  it('still offers the longer of two names, until the shorter one is finished', () => {
-    const two = mentionables([mia, person(5, 'Mia', 'Managerson')]);
-    expect(names('Mia Manager', two)).toEqual(['Mia Managerson']);
+  it('a whole name comes before the longer ones that start with it, until it is finished', () => {
+    const two = mentionables([person(5, 'Mia', 'Managerson'), mia]);
+    expect(names('Mia Manage', two)).toEqual(['Mia Managerson', 'Mia Manager']);
+    expect(names('Mia Manager', two)).toEqual(['Mia Manager', 'Mia Managerson']);
+    expect(names('mia manager', two)).toEqual(['Mia Manager', 'Mia Managerson']);
     expect(names('Mia Manager ', two)).toEqual([]);
+    const same = mentionables([mia, person(4, 'Mia', 'Manager')]);
+    expect(names('Mia Manager', same)).toEqual(['Mia Manager', 'Mia Manager 2']);
   });
 
   it('shows five at most', () => {
@@ -90,10 +107,23 @@ describe('between the box and what is stored', () => {
       '@Mia Managers',
       'x@Mia Manager',
       '@ Mia Manager',
-      '@mia manager',
     ]) {
       expect(withTokens(plain, people), plain).toBe(plain);
     }
+  });
+
+  it('a name counts however it is typed: capitals and accents do not matter', () => {
+    expect(withTokens('@mia manager and @EVA EMPLOYEE', people)).toBe(
+      `${mentionToken(mia.id)} and ${mentionToken(eva.id)}`,
+    );
+    expect(withTokens('@mia managers', people)).toBe('@mia managers');
+  });
+
+  it('knows when a name is still missing', () => {
+    for (const text of ['@Petra', 'Ask @petra lead', '(@Ünal'])
+      expect(hasOpenMention(text), text).toBe(true);
+    for (const text of ['', 'mia@acme.eu', 'at 5 @ home', '@', `${mentionToken(mia.id)} ok`])
+      expect(hasOpenMention(text), text).toBe(false);
   });
 
   it('takes the longer name when one is the beginning of the other', () => {

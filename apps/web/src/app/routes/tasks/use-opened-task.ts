@@ -5,7 +5,7 @@ import type { TaskLinkState } from '@/features/tasks/hooks/use-task-link';
 /** The task in the address (`?task=…`, docs/adr/0053-comments-on-tasks.md) and the way back to the list. */
 export function useOpenedTask() {
   const [params, setParams] = useSearchParams();
-  const { state, hash } = useLocation();
+  const { state, hash, key } = useLocation();
   const navigate = useNavigate();
   const id = params.get('task');
   // Going back takes a moment, and a second click meanwhile must not leave the page.
@@ -22,5 +22,6 @@ export function useOpenedTask() {
     next.delete('task');
     setParams(next, { replace: true });
   };
-  return { id, toNewest: hash === '#comments', close };
+  // The key tells one opening from the next: another notification about the same task is a new one.
+  return { id, toNewest: hash === '#comments' ? key : null, close };
 }

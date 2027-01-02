@@ -151,6 +151,7 @@
     "problem": {
       "tooLong": "Höchstens {{max}} Zeichen.",
       "tooManyMentions": "Höchstens {{max}} Personen können erwähnt werden.",
+      "noNames": "Die Namen sind noch nicht geladen, deshalb würde niemand benachrichtigt. Bitte versuchen Sie es gleich noch einmal.",
       "unknownEmployee": "Eine erwähnte Person gehört nicht mehr zu dieser Aufgabe. Entfernen Sie den Namen und senden Sie erneut.",
       "gone": "Diesen Kommentar oder diese Aufgabe gibt es nicht mehr."
     }

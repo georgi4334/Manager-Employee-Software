@@ -32,6 +32,7 @@ export function TaskDialogs({ dialogs, projects, projectId, items }: TaskDialogs
         onDraft={(text) => {
           if (opened.id) dialogs.setDraft(opened.id, text);
         }}
+        onSent={dialogs.clearDraft}
         toNewest={opened.toNewest}
         onClose={opened.close}
         onDeleted={(task) => {

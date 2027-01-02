@@ -20,10 +20,12 @@ interface CommentItemProps {
   people: readonly Mentionable[];
   /** It is being changed: time to ask who can be mentioned. */
   onEdit: () => void;
+  /** See CommentBox. */
+  askPeople?: () => void;
 }
 
 /** A comment: who, when and what; its author can change it, and delete it like whoever may edit the task. */
-export function CommentItem({ taskId, comment, people, onEdit }: CommentItemProps) {
+export function CommentItem({ taskId, comment, people, onEdit, askPeople }: CommentItemProps) {
   const { t } = useTranslation('tasks');
   const errorText = useCommentErrors();
   const update = useUpdateComment(taskId, comment.id);
@@ -92,6 +94,7 @@ export function CommentItem({ taskId, comment, people, onEdit }: CommentItemProp
             text={draft}
             onText={setDraft}
             people={people}
+            askPeople={askPeople}
             sending={update.isPending}
             error={errorText(update.error)}
             submitLabel={t(update.isPending ? 'form.saving' : 'form.save')}

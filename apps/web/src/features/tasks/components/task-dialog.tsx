@@ -1,5 +1,5 @@
 import type { Task } from '@intime/contracts';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -21,7 +21,10 @@ interface TaskDialogProps {
   known?: Task;
   draft: string;
   onDraft: (text: string) => void;
-  toNewest: boolean;
+  /** A comment that was typed here was sent. */
+  onSent: (taskId: string, text: string) => void;
+  /** Which opening asks for the newest comment, or null: each one shows it once. */
+  toNewest: string | null;
   onClose: () => void;
   onDeleted: (task: Task) => void;
 }
@@ -32,6 +35,7 @@ export function TaskDialog({
   known,
   draft,
   onDraft,
+  onSent,
   toNewest,
   onClose,
   onDeleted,
@@ -42,8 +46,11 @@ export function TaskDialog({
   // The task stays while the dialog closes, and another one starts to be read.
   const [shown, setShown] = useState(id);
   const [seen, setSeen] = useState(id);
+  const [newestFor, setNewestFor] = useState<string | null>(null);
+  const showedNewest = useCallback(() => setNewestFor(toNewest), [toNewest]);
   if (id !== seen) {
     setSeen(id);
+    setNewestFor(null);
     if (id) {
       setShown(id);
       setView('read');
@@ -113,7 +120,15 @@ export function TaskDialog({
             onEdit={() => setView('edit')}
             onDelete={() => setView('delete')}
           />
-          <TaskTalk key={task.id} task={task} draft={draft} onDraft={onDraft} toNewest={toNewest} />
+          <TaskTalk
+            key={task.id}
+            task={task}
+            draft={draft}
+            onDraft={onDraft}
+            onSent={(text) => onSent(task.id, text)}
+            toNewest={toNewest !== null && toNewest !== newestFor}
+            onNewest={showedNewest}
+          />
         </div>
       )}
       {task && !failed && view === 'edit' && (

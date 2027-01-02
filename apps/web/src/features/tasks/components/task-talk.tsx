@@ -7,7 +7,7 @@ import { useDialogBusy } from '@/components/ui/modal';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { useMessages } from '@/hooks/use-messages';
 import { cn } from '@/utils/cn';
-import { useCreateComment } from '../api/create-comment';
+import { useCreateComment, useSendingComment } from '../api/create-comment';
 import { useActivity } from '../api/get-activity';
 import { useTaskPeople } from '../api/get-task-people';
 import { useCommentErrors } from '../hooks/use-comment-errors';
@@ -45,28 +45,39 @@ interface TaskTalkProps {
   /** What was typed and not sent; the page keeps it while the dialog is closed. */
   draft: string;
   onDraft: (text: string) => void;
-  /** Opened from a notification about a comment: show the newest one at once. */
+  /** This text was sent, perhaps after the dialog was closed. */
+  onSent: (text: string) => void;
+  /** Opened from a notification about a comment: show the newest one as soon as it is there. */
   toNewest: boolean;
+  /** It was shown; from now on the person scrolls. */
+  onNewest: () => void;
 }
 
 /** The comments on a task with its moves in between, oldest first, and the box to write (docs/adr/0053-comments-on-tasks.md). */
-export function TaskTalk({ task, draft, onDraft, toNewest }: TaskTalkProps) {
+export function TaskTalk({ task, draft, onDraft, onSent, toNewest, onNewest }: TaskTalkProps) {
   const { t } = useTranslation('tasks');
   const messages = useMessages();
   const errorText = useCommentErrors();
   const query = useActivity(task.id);
   const [writing, setWriting] = useState(draft !== '');
-  const people = useTaskPeople(task.id, writing).data?.items;
+  const peopleQuery = useTaskPeople(task.id, writing);
+  const people = peopleQuery.data?.items;
   const offered = people ?? [];
-  const send = useCreateComment(task.id);
-  useDialogBusy(send.isPending);
+  const askPeople = people ? undefined : () => void peopleQuery.refetch({ cancelRefetch: false });
+  const send = useCreateComment(task.id, () => onSent(draft));
+  const sending = useSendingComment(task.id) || send.isPending;
+  useDialogBusy(sending);
   const end = useRef<HTMLDivElement>(null);
 
   const entries = (query.data?.pages.flatMap((page) => page.items) ?? []).reverse();
-  const loaded = query.isSuccess;
+  const loaded = query.data !== undefined;
+  // A failed look for news changes nothing that is there.
+  const failed = query.isError && (!loaded || query.isFetchNextPageError);
   useEffect(() => {
-    if (toNewest && loaded) end.current?.scrollIntoView?.({ block: 'end' });
-  }, [toNewest, loaded]);
+    if (!toNewest || !loaded) return;
+    end.current?.scrollIntoView?.({ block: 'end' });
+    onNewest();
+  }, [toNewest, loaded, onNewest]);
 
   return (
     <section aria-labelledby="task-comments" className="space-y-4 border-t border-border pt-4">
@@ -95,7 +106,7 @@ export function TaskTalk({ task, draft, onDraft, toNewest }: TaskTalkProps) {
           </div>
         </SkeletonGroup>
       )}
-      {query.isError && (
+      {failed && (
         <div className="space-y-2">
           <Alert tone="danger">{messages.apiError(query.error)}</Alert>
           <Button variant="secondary" onClick={() => void query.refetch()}>
@@ -119,6 +130,7 @@ export function TaskTalk({ task, draft, onDraft, toNewest }: TaskTalkProps) {
                 // its own people first: their names in the box stay the same when the others arrive
                 people={mentionables(entry.mentions, offered)}
                 onEdit={() => setWriting(true)}
+                askPeople={askPeople}
               />
             ),
           )}
@@ -136,10 +148,11 @@ export function TaskTalk({ task, draft, onDraft, toNewest }: TaskTalkProps) {
           people={mentionables(offered)}
           alone={people?.length === 0}
           onFocus={() => setWriting(true)}
-          sending={send.isPending}
+          askPeople={askPeople}
+          sending={sending}
           error={errorText(send.error)}
-          submitLabel={t(send.isPending ? 'comments.sending' : 'comments.send')}
-          onSubmit={(body) => send.mutate(body, { onSuccess: () => onDraft('') })}
+          submitLabel={t(sending ? 'comments.sending' : 'comments.send')}
+          onSubmit={(body) => send.mutate(body)}
         >
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">{t('comments.readers')}</p>
         </CommentBox>
