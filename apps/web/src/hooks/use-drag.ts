@@ -100,6 +100,16 @@ function lift(source: HTMLElement, at: Point, maxWidth: number | undefined) {
   return { outer, inner, rect, x, y, follow };
 }
 
+/** Letting go of something that was dragged is not a click on what is below. The click follows at once, or never. */
+function swallowClick() {
+  const swallow = (click: MouseEvent) => {
+    click.preventDefault();
+    click.stopPropagation();
+  };
+  window.addEventListener('click', swallow, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+}
+
 export function useDrag<T>(options: DragOptions<T>) {
   const latest = useRef(options);
   useLayoutEffect(() => {
@@ -238,13 +248,7 @@ export function useDrag<T>(options: DragOptions<T>) {
       point = { x: e.clientX, y: e.clientY };
       look(true);
       release();
-      // letting go is not a click on what is below
-      const swallow = (click: MouseEvent) => {
-        click.preventDefault();
-        click.stopPropagation();
-      };
-      window.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+      swallowClick();
       flushSync(() => latest.current.onDrop(id));
       settle();
     };
@@ -262,6 +266,19 @@ export function useDrag<T>(options: DragOptions<T>) {
       e.preventDefault();
       e.stopPropagation();
       onLost();
+      // the button is still down: letting it go is no click either, unless a new press comes first
+      const waiting = new AbortController();
+      const over = { capture: true, signal: waiting.signal };
+      window.addEventListener('pointerdown', () => waiting.abort(), over);
+      window.addEventListener(
+        'pointerup',
+        (up) => {
+          if (up.pointerId !== pointer) return;
+          waiting.abort();
+          swallowClick();
+        },
+        over,
+      );
     };
 
     window.addEventListener('pointermove', onMove);

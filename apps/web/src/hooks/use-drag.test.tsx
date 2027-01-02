@@ -101,6 +101,27 @@ describe('useDrag', () => {
     expect(t.clicked).toHaveBeenCalledTimes(1);
   });
 
+  it('letting go after Escape opens nothing, the next click does', () => {
+    const t = setup();
+    const title = screen.getByRole('link', { name: 'Title' });
+    fireEvent.pointerDown(title, mouse);
+    move(250);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+    up(250);
+    fireEvent.click(title);
+    expect(t.clicked).not.toHaveBeenCalled();
+
+    // the button was let go somewhere else: a new press is a new click
+    fireEvent.pointerDown(title, mouse);
+    move(250);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerDown(title, mouse);
+    up(0);
+    fireEvent.click(title);
+    expect(t.clicked).toHaveBeenCalledTimes(1);
+  });
+
   it('other links and buttons of a card never pick it up', () => {
     const t = setup();
     for (const control of [
