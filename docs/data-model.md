@@ -196,6 +196,7 @@ erDiagram
   EMPLOYEE ||--o{ TIME_ENTRY : logs
   PROJECT ||--o{ TIME_ENTRY : "charged to"
   TASK ||--o{ TIME_ENTRY : "charged to"
+  TASK ||--o{ TASK_ACTIVITY : "comments and moves"
   EMPLOYEE ||--o{ TIMESHEET : submits
   TIMESHEET ||--o{ TIME_ENTRY : groups
 ```
@@ -206,6 +207,7 @@ erDiagram
 | `project` (extends §6) | client_id, budget_hours, is_billable, priority, health (`on_track/at_risk/off_track`, computed)                                                                                                                                                             |
 | `milestone`            | project_id, title, due_date, status                                                                                                                                                                                                                         |
 | `task`                 | project_id, milestone_id, title, description, type (`functional/non_functional`), status (`todo/in_progress/review/done`), assignee_id, estimate_hours, due_date, priority                                                                                  |
+| `task_activity`        | task_id, author_employee_id (null = nobody, or erased), kind (`comment/status`), body and edited_at (comment), from_status and to_status (status) — the talk on a task with its moves, deleted with it (ADR 0053)                                           |
 | `time_entry`           | employee_id, project_id, task_id (nullable, same project), work_date, minutes (1–960), is_billable, note, source (`timer/manual`), started_at/ended_at (timer only) — a running timer = `started_at` set, `ended_at` null (max one per employee) (ADR 0015) |
 | `timesheet`            | employee_id, week_start (Monday), status (`submitted/approved/rejected/open`), submitted_at, decided_by_employee_id, decided_at — created on first submit, unique per employee and week; entries belong to the sheet of their week (ADR 0015)               |
 | `daily_target`         | employee_id, project_id, work_date, target_minutes                                                                                                                                                                                                          |

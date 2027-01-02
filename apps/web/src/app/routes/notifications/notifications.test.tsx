@@ -7,7 +7,7 @@ import {
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UNREAD_POLL_MS } from '@/features/notifications/api/get-unread-count';
 import { notificationKeys } from '@/features/notifications/api/keys';
 import { SAMPLES } from '@/features/notifications/utils/samples';
@@ -20,6 +20,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/testing/server';
+import { comment, serveTalk, task } from '@/testing/task-fixtures';
 import { openAccountMenu, renderApp } from '@/testing/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -515,6 +516,28 @@ describe('notifications page', () => {
     );
   });
 
+  it('opens the task somebody was mentioned on, at its newest comment', async () => {
+    const opened = task(12, { title: 'Fix the login page' });
+    serveTalk(opened, { pages: [[comment(1, 'Which browser was it?')]] });
+    server.use(http.get(`${API}/projects`, () => HttpResponse.json({ items: [], total: 0 })));
+    serve(() =>
+      list([
+        item(1, {
+          type: 'task.mentioned',
+          params: { projectId: uuid(9), taskId: opened.id, taskKey: 'WEB-12' },
+          link: '/tasks',
+        }),
+      ]),
+    );
+    const { router } = await renderApp('/notifications');
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /You were mentioned.*WEB-12/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Fix the login page' });
+    expect(await within(dialog).findByText('Which browser was it?')).toBeInTheDocument();
+    expect(router.state.location.search).toBe(`?task=${opened.id}`);
+  });
+
   it('shows an empty state', async () => {
     serve(() => list([]));
     await renderApp('/notifications');
@@ -567,6 +590,27 @@ describe('notifications page', () => {
     expect(requests.some((r) => r.path.startsWith('read:'))).toBe(false);
     await userEvent.setup().click(unread as HTMLElement);
     await waitFor(() => expect(requests.map((r) => r.path)).toContain(`read:${uuid(2)}`));
+  });
+
+  it('a row whose place a newer one took makes room for it instead of showing an error', async () => {
+    let replaced = false;
+    serve(() => list([item(replaced ? 2 : 1)]));
+    server.use(
+      http.post(`${API}/notifications/:id/read`, () => {
+        replaced = true;
+        return errorResponse('NOT_FOUND', 404);
+      }),
+    );
+    await renderApp('/notifications');
+    const main = within(screen.getByRole('main'));
+    const asked = vi.fn();
+    server.events.on('request:start', ({ request }) => asked(new URL(request.url).pathname));
+    await userEvent.setup().click(await main.findByRole('button', { name: 'Mark as read' }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('/api/v1/notifications'));
+    // the newer one is there, and still unread
+    expect(await main.findByRole('button', { name: 'Mark as read' })).toBeEnabled();
+    expect(main.queryByRole('alert')).not.toBeInTheDocument();
+    server.events.removeAllListeners();
   });
 
   it('follows the notification’s link inside the app', async () => {

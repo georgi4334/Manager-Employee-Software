@@ -6,6 +6,7 @@ import {
   type Task,
   type TaskList,
   type TaskQuery,
+  type TaskStatus,
   type UpdateTaskRequest,
 } from '@intime/contracts';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -19,6 +20,8 @@ import { workspaceToday } from '../../infrastructure/tenancy/workspace-today.js'
 import { dateIn, dateOut, escapeLike } from '../../infrastructure/prisma/db-values.js';
 import { forbidden, guardReferenced, invalid, notFound } from '../../common/errors/app-errors.js';
 import { ProjectsService } from './projects.service.js';
+import { TaskAccess } from './task-access.service.js';
+import { recordMove } from './task-moves.js';
 
 const SELECT = {
   id: true,
@@ -49,6 +52,7 @@ export class TasksService {
     private readonly db: TenantDb,
     private readonly context: TenantContext,
     private readonly access: ProjectAccess,
+    private readonly tasks: TaskAccess,
     private readonly projects: ProjectsService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
@@ -56,7 +60,7 @@ export class TasksService {
 
   list(actor: RequestAuth, query: TaskQuery): Promise<TaskList> {
     return this.db.tx(async (tx) => {
-      const visible = await this.visibleWhere(tx, actor);
+      const visible = await this.tasks.visibleWhere(tx, actor);
       const me = await this.access.ownEmployeeId(tx, actor);
       const words = (query.q ?? '').split(/\s+/).filter(Boolean).slice(0, 5);
       const where: Prisma.TaskWhereInput = {
@@ -119,7 +123,7 @@ export class TasksService {
   create(actor: RequestAuth, projectId: string, body: CreateTaskRequest): Promise<Task> {
     return this.db.tx(async (tx) => {
       const project = await this.projects.findVisible(tx, actor, projectId);
-      if (!(await this.mayEditOnProject(actor, project.leadEmployeeId))) {
+      if (!(await this.tasks.mayEdit(actor, project.leadEmployeeId))) {
         throw forbidden('Only the project lead, HR or an administrator can create tasks');
       }
       const assignee = await this.checkAssignee(
@@ -161,7 +165,13 @@ export class TasksService {
         entityId: created.id,
         after: { projectId },
       });
-      if (assignee) await this.notify(tx, actor, assignee, projectId, project.code, taskSeq);
+      if (assignee) {
+        await this.notify(tx, actor, assignee, {
+          projectId,
+          taskId: created.id,
+          taskKey: taskKey(project.code, taskSeq),
+        });
+      }
       return (await this.present(tx, actor, [await this.find(tx, created.id)]))[0]!;
     });
   }
@@ -170,7 +180,7 @@ export class TasksService {
     return this.db.tx(async (tx) => {
       const row = await this.findVisible(tx, actor, id);
       const me = await this.access.ownEmployeeId(tx, actor);
-      const canEdit = await this.mayEditOnProject(actor, row.project.leadEmployeeId);
+      const canEdit = await this.tasks.mayEdit(actor, row.project.leadEmployeeId);
       const onlyStatus = Object.keys(body).length === 1 && body.status !== undefined;
       if (!canEdit && !(onlyStatus && this.mayMove(actor, row, me))) {
         throw forbidden('Not allowed to change this task');
@@ -192,6 +202,9 @@ export class TasksService {
         await this.checkMilestone(tx, row.projectId, body.milestoneId);
       }
       const today = await workspaceToday(tx, this.context);
+      // The row lock keeps simultaneous moves apart, so each starts where the one before ended (ADR 0053).
+      const from = body.status === undefined ? undefined : await this.lockStatus(tx, id);
+      const moved = body.status !== undefined && body.status !== from;
       await tx.task.update({
         where: { id },
         data: {
@@ -207,11 +220,19 @@ export class TasksService {
           ...(body.dueDate !== undefined
             ? { dueDate: body.dueDate ? dateIn(body.dueDate) : null }
             : {}),
-          ...(body.status !== undefined && body.status !== row.status
+          ...(moved
             ? { status: body.status, doneOn: body.status === 'done' ? dateIn(today) : null }
             : {}),
         },
       });
+      if (moved) {
+        await recordMove(tx, id, {
+          authorEmployeeId: me,
+          from: from!,
+          to: body.status!,
+          at: new Date(),
+        });
+      }
       await this.audit.record(tx, {
         actorUserId: actor.userId,
         action: 'task.updated',
@@ -220,7 +241,11 @@ export class TasksService {
         after: { fields: Object.keys(body).sort() },
       });
       if (assignee) {
-        await this.notify(tx, actor, assignee, row.projectId, row.project.code, row.number);
+        await this.notify(tx, actor, assignee, {
+          projectId: row.projectId,
+          taskId: id,
+          taskKey: taskKey(row.project.code, row.number),
+        });
       }
       return (await this.present(tx, actor, [await this.find(tx, id)], me))[0]!;
     });
@@ -229,7 +254,7 @@ export class TasksService {
   remove(actor: RequestAuth, id: string): Promise<void> {
     return this.db.tx(async (tx) => {
       const row = await this.findVisible(tx, actor, id);
-      if (!(await this.mayEditOnProject(actor, row.project.leadEmployeeId))) {
+      if (!(await this.tasks.mayEdit(actor, row.project.leadEmployeeId))) {
         throw forbidden('Only the project lead, HR or an administrator can delete tasks');
       }
       // only time entries point to a task; logged hours are kept, so the task stays with them
@@ -249,37 +274,6 @@ export class TasksService {
   }
 
   // ----- rules ---------------------------------------------------------------------------------
-
-  /** Tasks of the projects the caller sees through the task scope, and tasks given to people inside it. */
-  private async visibleWhere(tx: TenantTx, actor: RequestAuth): Promise<Prisma.TaskWhereInput> {
-    const scope = actor.permissions['task.view'];
-    if (!scope) return { id: { in: [] } };
-    if (scope === 'all') return {};
-    const everyone = (await tx.employee.findMany({ select: { id: true } })).map((e) => e.id);
-    const allowed = [...(await this.accessAllowed(actor, everyone))];
-    const projectWhere = await this.access.visibleWhere(tx, actor, 'task.view');
-    return {
-      OR: [
-        ...(allowed.length > 0 ? [{ assigneeEmployeeId: { in: allowed } }] : []),
-        { project: projectWhere },
-      ],
-    };
-  }
-
-  private accessAllowed(actor: RequestAuth, ids: readonly string[]) {
-    return this.access.allowed(actor, 'task.view', ids);
-  }
-
-  /** May change every field: holds task.manage, and either scope "all" or leads the project (project.manage covers the lead). */
-  private async mayEditOnProject(
-    actor: RequestAuth,
-    leadEmployeeId: string | null,
-  ): Promise<boolean> {
-    const scope = actor.permissions['task.manage'];
-    if (!scope) return false;
-    if (scope === 'all') return true;
-    return this.access.can(actor, 'project.manage', leadEmployeeId);
-  }
 
   /** The assignee moves their own task along (status only). */
   private mayMove(actor: RequestAuth, row: Row, me: string | null): boolean {
@@ -345,19 +339,29 @@ export class TasksService {
     tx: TenantTx,
     actor: RequestAuth,
     assignee: { id: string; userId: string | null },
-    projectId: string,
-    code: string,
-    number: number,
+    task: { projectId: string; taskId: string; taskKey: string },
   ): Promise<void> {
     if (!assignee.userId || assignee.userId === actor.userId) return;
-    await this.outbox.publish(tx, 'task.assigned', {
-      recipientUserId: assignee.userId,
-      projectId,
-      taskKey: taskKey(code, number),
-    });
+    await this.outbox.publish(tx, 'task.assigned', { recipientUserId: assignee.userId, ...task });
   }
 
   // ----- helpers -------------------------------------------------------------------------------
+
+  private async lockStatus(tx: TenantTx, id: string): Promise<TaskStatus> {
+    const [row] = await tx.$queryRaw<{ status: TaskStatus }[]>`
+      SELECT status FROM task WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+    if (!row) throw notFound('Task');
+    return row.status;
+  }
+
+  private async commentCounts(tx: TenantTx, ids: string[]): Promise<Map<string, number>> {
+    const counts = await tx.taskActivity.groupBy({
+      by: ['taskId'],
+      where: { taskId: { in: ids }, kind: 'comment' },
+      _count: true,
+    });
+    return new Map(counts.map((count) => [count.taskId, count._count]));
+  }
 
   private async find(tx: TenantTx, id: string): Promise<Row> {
     const row = await tx.task.findUnique({ where: { id }, select: SELECT });
@@ -366,7 +370,7 @@ export class TasksService {
   }
 
   private async findVisible(tx: TenantTx, actor: RequestAuth, id: string): Promise<Row> {
-    const visible = await this.visibleWhere(tx, actor);
+    const visible = await this.tasks.visibleWhere(tx, actor);
     const row = await tx.task.findFirst({ where: { AND: [{ id }, visible] }, select: SELECT });
     if (!row) throw notFound('Task');
     return row;
@@ -385,6 +389,10 @@ export class TasksService {
       ...new Set(rows.flatMap((r) => (r.project.leadEmployeeId ? [r.project.leadEmployeeId] : []))),
     ];
     const manage = await this.access.coveredLeads(actor, 'project.manage', leads);
+    const comments = await this.commentCounts(
+      tx,
+      rows.map((row) => row.id),
+    );
     const holdsManage = Boolean(actor.permissions['task.manage']);
     const allScope = actor.permissions['task.manage'] === 'all';
     return rows.map((row) => {
@@ -414,6 +422,7 @@ export class TasksService {
         dueDate,
         doneOn: row.doneOn ? dateOut(row.doneOn) : null,
         overdue: isOverdue({ dueDate, status }, today),
+        commentCount: comments.get(row.id) ?? 0,
         canEdit,
         canMove: canEdit || this.mayMove(actor, row, me),
       };

@@ -118,7 +118,7 @@
     "assignment.manage": "Assign people to projects",
     "client.view": "See clients",
     "client.manage": "Manage clients",
-    "task.view": "See tasks",
+    "task.view": "See tasks and comment on them",
     "task.manage": "Manage tasks",
     "time.log": "Log time",
     "time.view": "See logged time",

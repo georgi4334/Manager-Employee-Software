@@ -12,6 +12,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/testing/server';
+import { serveTalk } from '@/testing/task-fixtures';
 import { renderApp } from '@/testing/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -58,6 +59,7 @@ const task: Task = {
   overdue: false,
   canEdit: false,
   canMove: false,
+  commentCount: 0,
 };
 
 /** Answers the three searches and records what was asked. */
@@ -188,10 +190,11 @@ describe('command palette', () => {
     expect(asked).toEqual([]);
   });
 
-  it('searches people, projects and tasks and opens a task by its key', async () => {
+  it('searches people, projects and tasks and opens the task itself', async () => {
     server.use(...signedInHandlers(userWithRole('admin')));
+    serveTalk(task);
     const asked = serveSearch({ people: [eva], projects: [website], tasks: [task] });
-    await renderApp('/');
+    const { router } = await renderApp('/');
     const user = userEvent.setup();
     await user.click(searchButton());
     await user.type(box(), 'web');
@@ -212,9 +215,9 @@ describe('command palette', () => {
     );
     await user.click(within(tasks).getByRole('option', { name: /Hero image/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Tasks' })).toBeInTheDocument();
-    expect(screen.getByRole('searchbox', { name: /search/i })).toHaveValue('WEB-12');
-    // a finished task is found too: the page shows every status for a searched link
-    expect(await within(screen.getByRole('main')).findByText('Hero image')).toBeInTheDocument();
+    const opened = await screen.findByRole('dialog', { name: 'Hero image' });
+    expect(opened).toHaveTextContent('WEB-12 · Website relaunch');
+    expect(router.state.location.search).toBe(`?task=${task.id}`);
   });
 
   it('does not ask the server for one letter', async () => {

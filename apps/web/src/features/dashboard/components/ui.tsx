@@ -190,15 +190,29 @@ export function Row({
   title,
   detail,
   aside,
+  to,
 }: {
   title: ReactNode;
   detail?: ReactNode;
   aside?: ReactNode;
+  /** The whole row leads there. */
+  to?: string;
 }) {
   return (
-    <li className="flex items-center justify-between gap-3 py-2.5">
+    <li className="group relative flex items-center justify-between gap-3 py-2.5">
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{title}</p>
+        <p className="truncate text-sm font-medium">
+          {to ? (
+            <Link
+              to={to}
+              className="underline-offset-4 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-ring group-hover:underline"
+            >
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </p>
         {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
       </div>
       {aside && <div className="shrink-0 text-xs text-muted-foreground">{aside}</div>}

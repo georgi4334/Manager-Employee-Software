@@ -56,16 +56,34 @@ export const PROJECT_EVENTS = {
   }),
 } as const;
 
+const TASK_PARAMS = {
+  recipientUserId: z.uuid(),
+  projectId: z.uuid(),
+  taskId: z.uuid(),
+  taskKey: z.string().trim().min(1).max(30),
+};
+
 export const TASK_EVENTS = {
-  /** A task was given to somebody: the project and the reference (WEB-12) only, never the title. */
+  /** A task was given to somebody: the ids and the reference (WEB-12) only, never the title. */
   'task.assigned': eventDef({
-    params: z.object({
-      recipientUserId: z.uuid(),
-      projectId: z.uuid(),
-      taskKey: z.string().trim().min(1).max(30),
-    }),
+    // Events of the release before ADR 0053 have no task id.
+    params: z.object({ ...TASK_PARAMS, taskId: z.uuid().optional() }),
     notify: ({ recipientUserId, ...params }) => [
       { recipientUserId, type: 'task.assigned' as const, params },
+    ],
+  }),
+  /** Somebody commented on a task they have, lead or commented on (ADR 0053): never the text or who wrote it. */
+  'task.commented': eventDef({
+    params: z.object(TASK_PARAMS),
+    notify: ({ recipientUserId, ...params }) => [
+      { recipientUserId, type: 'task.commented' as const, params },
+    ],
+  }),
+  /** Somebody mentioned them in a comment. */
+  'task.mentioned': eventDef({
+    params: z.object(TASK_PARAMS),
+    notify: ({ recipientUserId, ...params }) => [
+      { recipientUserId, type: 'task.mentioned' as const, params },
     ],
   }),
 } as const;

@@ -54,7 +54,7 @@ the open count. All strings en/de/bg, 375 px first.
 
 - One new table and one new column on `project` (expand-only).
 - Time tracking (next step) references `task.id`; leave-conflict warnings will also read `task.due_date`.
-- Sub-tasks, comments, attachments and labels are out of scope.
+- Sub-tasks, attachments and labels are out of scope. Comments came later: [ADR 0053](0053-comments-on-tasks.md).
 
 ## Update: board and list design
 
@@ -110,3 +110,10 @@ The board card (`BoardCard`) is its own component now; the list row (`TaskCard`)
 - **Logged time keeps a task.** Time entries point to it (`NO ACTION`), so the database always refused such a deletion, but the API
   answered with a general server error. It now answers `CONFLICT` with `field: time_logged` (`guardReferenced`), and the dialog
   suggests setting the task to Done.
+
+## Update (2027-01-02): a task opens
+
+A card opens its task in a dialog with its own address (`/tasks?task=<id>`), where everybody who sees the task reads the description and
+the talk on it ([ADR 0053](0053-comments-on-tasks.md)). The link of the title covers the card; the pen, the bin and the status list lie above it. A card is
+still dragged by its title: that link carries `data-drag-through`, so pressing it opens and moving it drags. Who sees and edits a task is
+decided in `TaskAccess`, shared by the tasks and their comments. Deleting a task deletes its comments, and the question says so.

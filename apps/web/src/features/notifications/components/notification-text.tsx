@@ -94,6 +94,14 @@ export function useNotificationText() {
         title: t('types.task.assigned.title'),
         detail: str(params.taskKey),
       }),
+      'task.commented': () => ({
+        title: t('types.task.commented.title'),
+        detail: str(params.taskKey),
+      }),
+      'task.mentioned': () => ({
+        title: t('types.task.mentioned.title'),
+        detail: str(params.taskKey),
+      }),
       'timesheet.decided': () => ({
         title:
           params.decision === 'approved'

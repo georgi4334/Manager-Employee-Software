@@ -62,7 +62,7 @@ content must never keep a transform or filter once they end.
 
 - `useDrag` (`shared/lib/use-drag.ts`) is the one way to drag, without a library: mouse only, never touch or pen (both
   scroll with the same gesture); whatever can be dragged also has buttons or a list that do the same. A press becomes a drag after 6px;
-  links, buttons and fields inside the handle keep working. Escape, a lost pointer, a missed release, a new press or leaving the window cancels.
+  links, buttons and fields inside the handle keep working; the link that covers a card (`data-drag-through`, ADR 0053) opens when it is pressed and drags when it is moved. Escape, a lost pointer, a missed release, a new press or leaving the window cancels.
 - The element stays in the page as an empty place; an inert, `aria-hidden` copy (`.drag-copy`, on `body`) follows the pointer.
   A new target is previewed after the pointer rested on it for 100 ms, and containers that slide under a resting pointer
   change nothing, so the layout never flickers. The page scrolls near the top and bottom edge. At the end the copy glides

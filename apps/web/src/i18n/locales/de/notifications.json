@@ -98,6 +98,16 @@
         "title": "Neue Aufgabe für Sie",
         "settingsTitle": "Ihnen zugewiesene Aufgaben",
         "settingsHelp": "Wenn Ihnen jemand eine Aufgabe zuweist."
+      },
+      "commented": {
+        "title": "Neuer Kommentar",
+        "settingsTitle": "Kommentare zu Aufgaben",
+        "settingsHelp": "Wenn jemand eine Aufgabe kommentiert, die Sie haben, leiten oder kommentiert haben."
+      },
+      "mentioned": {
+        "title": "Sie wurden erwähnt",
+        "settingsTitle": "Erwähnungen bei Aufgaben",
+        "settingsHelp": "Wenn jemand Sie in einem Kommentar erwähnt."
       }
     },
     "timesheet": {

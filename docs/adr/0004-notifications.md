@@ -108,6 +108,15 @@ During sweeps (at most hourly): notifications read more than 90 days ago, unread
 because read and unread can be switched, any older than 270 days (90 + 180, the longest it could take before),
 finished outbox events older than 30 days, dead events older than 90 days are deleted.
 
+### 9. One line about one thing (update 2027-01-02)
+
+A type can say `replacesUnread: '<parameter>'` in the catalog: a new notification takes the place of the unread ones of the same type about the
+same thing (ADR 0053: ten comments on one task are one line, the newest). The delivery does it in the transaction that stores the new one, so a
+repeated event does no harm. What was read stays, and so does a notification whose e-mail is just being sent.
+
+The unread count does not change when that happens. So its answer also names the newest notification (`latest`: id, read or not), and the bell and
+the toast announce a newer one too. A list that is still open may show the old row: marking it answers "not found", and the list loads again.
+
 ## Consequences
 
 - Every future feature gets notifications by adding a type to the catalog (+ translations) and one `publish` call.

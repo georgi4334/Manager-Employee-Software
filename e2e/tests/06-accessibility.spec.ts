@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL } from '../support/constants';
+import { inDays } from '../support/days';
 import { SIGNED_IN } from '../support/pages';
 
 // WCAG 2.1 A and AA, as far as an automated scan can judge (contrast, names, roles, landmarks, labels).
@@ -20,7 +21,6 @@ const SIGNED_OUT = [
  */
 async function ensureMeetings(page: Page): Promise<string> {
   const api = '/api/v1';
-  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const meetings = async () => {
     const range = `from=${inDays(0)}&to=${inDays(60)}`;
     const answer = await page.request.get(`${api}/one-on-ones/calendar?${range}`);
@@ -65,6 +65,18 @@ async function ensureEmployee(page: Page, firstName: string, lastName: string): 
   });
   expect(created.status()).toBe(201);
   return ((await created.json()) as { id: string }).id;
+}
+
+/** Puts somebody on the project of the tasks spec, so that there is a person to mention in a comment. */
+async function ensureStaffed(page: Page, employeeId: string): Promise<void> {
+  const { items } = (await (await page.request.get('/api/v1/projects?q=WEB-1')).json()) as {
+    items: { id: string; code: string }[];
+  };
+  const project = items.find((p) => p.code === 'WEB-1');
+  const staffed = await page.request.post(`/api/v1/projects/${project?.id}/assignments`, {
+    data: { employeeId, allocationPct: 10, fromDate: inDays(0) },
+  });
+  expect([201, 409]).toContain(staffed.status()); // 409: an earlier scan did it
 }
 
 /** Gives somebody a level in TypeScript: the employee who rated themself in the skills spec is erased by now. */
@@ -241,6 +253,21 @@ for (const variant of variants) {
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await page.getByRole('button', { name: 'Edit' }).first().click();
       found.push(...(await scan(page, '/tasks (edit form)')));
+      // an open task with its talk, and the people offered after an @
+      await ensureStaffed(page, pia);
+      await settle(page, '/tasks');
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: 'Design the login', exact: true })
+        .click();
+      const openTask = page.getByRole('dialog', { name: 'Design the login' });
+      await openTask
+        .getByRole('button', { name: /^Delete the comment/ })
+        .first()
+        .click();
+      await openTask.getByLabel('Write a comment').fill('@');
+      await openTask.getByRole('listbox').waitFor();
+      found.push(...(await scan(page, '/tasks (open task, people to mention)')));
       await settle(page, '/time');
       await page.getByRole('button', { name: 'Add time' }).click();
       found.push(...(await scan(page, '/time (add time form)')));

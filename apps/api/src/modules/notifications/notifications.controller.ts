@@ -6,6 +6,7 @@ import {
   type NotificationList,
   type NotificationPreference,
   type NotificationQuery,
+  type UnreadCount,
   type UpdateNotificationPreference,
 } from '@intime/contracts';
 import { z } from 'zod';
@@ -32,8 +33,8 @@ export class NotificationsController {
   @Get('unread-count')
   @Authenticated()
   @ApiOperation({ summary: 'How many unread notifications I have (cheap; polled by the bell)' })
-  async unreadCount(@CurrentAuth() actor: RequestAuth): Promise<{ unreadCount: number }> {
-    return { unreadCount: await this.notifications.unreadCount(actor) };
+  unreadCount(@CurrentAuth() actor: RequestAuth): Promise<UnreadCount> {
+    return this.notifications.unreadCount(actor);
   }
 
   @Post('read-all')

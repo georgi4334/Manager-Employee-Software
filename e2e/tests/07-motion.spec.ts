@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL } from '../support/constants';
 
@@ -8,15 +8,25 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 const transformOf = (locator: Locator) =>
   locator.evaluate((element) => getComputedStyle(element).transform);
 
+/**
+ * From now on everything that has slid to its place is marked. The page notes it itself: looking in
+ * the middle of a slide of half a second fails on a busy computer.
+ */
+const markSlides = (page: Page) =>
+  page.evaluate(() =>
+    document.addEventListener('transitionend', ({ target, propertyName }) => {
+      if (propertyName === 'transform') (target as HTMLElement).setAttribute('data-slid', 'true');
+    }),
+  );
+
 test('the profile drawer slides in and out instead of jumping', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   await page.goto('/');
+  await markSlides(page);
   await page.getByRole('button', { name: 'Profile and settings' }).click();
   const drawer = page.getByRole('dialog', { name: /@/ });
-  await drawer.waitFor();
-  // right after it appears it is still on its way in from the right edge
-  expect(await transformOf(drawer)).not.toBe('none');
-  await expect.poll(() => transformOf(drawer), { timeout: 3000 }).toBe('none');
+  await expect(drawer).toHaveAttribute('data-slid', 'true');
+  expect(await transformOf(drawer)).toBe('none');
 
   await page.getByRole('button', { name: 'Close' }).click();
   // it stays for the exit and then leaves the page
@@ -56,11 +66,11 @@ test('a new page glides in', async ({ page }) => {
 test('the phone menu sheet rises and lowers', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   await page.goto('/');
+  await markSlides(page);
   await page.getByRole('button', { name: 'More' }).click();
   const sheet = page.getByRole('dialog', { name: 'More navigation' });
-  await sheet.waitFor();
-  expect(await transformOf(sheet)).not.toBe('none');
-  await expect.poll(() => transformOf(sheet), { timeout: 3000 }).toBe('none');
+  await expect(sheet).toHaveAttribute('data-slid', 'true');
+  expect(await transformOf(sheet)).toBe('none');
   await page.getByRole('button', { name: 'More' }).click();
   await expect(sheet).toHaveCount(0, { timeout: 3000 });
 });

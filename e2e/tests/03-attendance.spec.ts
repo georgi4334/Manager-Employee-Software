@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
+import { inDays } from '../support/days';
 
 test('an employee checks in and out, but cannot type in or change periods', async ({ page }) => {
   await signIn(page, EMPLOYEE_EMAIL);
@@ -38,7 +39,7 @@ test('an employee checks in and out from the header of any page', async ({ page 
 test('an administrator types in a forgotten period of their own', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   await page.goto('/attendance');
-  const yesterday = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 10);
+  const yesterday = inDays(-1);
   await page.getByRole('button', { name: 'Add a period' }).click();
   const form = page.getByRole('form', { name: 'Add a period' });
   await form.getByLabel('Date').fill(yesterday);
@@ -56,7 +57,7 @@ test('an administrator types in a forgotten period of their own', async ({ page 
 test('an overlapping period is refused with a clear message', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   await page.goto('/attendance');
-  const yesterday = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 10);
+  const yesterday = inDays(-1);
   await page.getByRole('button', { name: 'Add a period' }).click();
   const form = page.getByRole('form', { name: 'Add a period' });
   await form.getByLabel('Date').fill(yesterday);

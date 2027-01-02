@@ -7,6 +7,7 @@ import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenan
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ErasureService } from './erasure.service.js';
+import { exportTaskActivity } from './task-activity-export.js';
 
 const iso = (value: Date | null): string | null => (value ? value.toISOString() : null);
 const day = (value: Date | null): string | null =>
@@ -108,6 +109,7 @@ export class PrivacyService {
       assignments,
       led,
       tasks,
+      taskActivity,
       timeEntries,
       timesheets,
       goals,
@@ -159,6 +161,11 @@ export class PrivacyService {
             where: { assigneeEmployeeId: employeeId },
             orderBy: [{ project: { code: 'asc' } }, { number: 'asc' }],
             include: { project: { select: { code: true } } },
+          }),
+          tx.taskActivity.findMany({
+            where: { authorEmployeeId: employeeId },
+            orderBy: { id: 'asc' },
+            include: { task: { select: { number: true, project: { select: { code: true } } } } },
           }),
           tx.timeEntry.findMany({
             where: { employeeId },
@@ -228,7 +235,7 @@ export class PrivacyService {
             select: { title: true, dueDate: true, doneAt: true },
           }),
         ])
-      : [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
+      : [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
     const [notifications, preferences, auditEntries] = userId
       ? await Promise.all([
           tx.notification.findMany({
@@ -359,6 +366,7 @@ export class PrivacyService {
         estimateHours: t.estimateHours === null ? null : Number(t.estimateHours),
         dueDate: iso(t.dueDate)?.slice(0, 10) ?? null,
       })),
+      taskActivity: await exportTaskActivity(tx, taskActivity),
       // The manager part only once released: before that it is not the employee's to read (ADR 0023).
       reviews: reviewRows
         .filter((r) => r.cycle.status !== 'draft')

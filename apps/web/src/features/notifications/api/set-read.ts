@@ -1,6 +1,7 @@
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useState } from 'react';
 import { apiRequest } from '@/lib/api-client';
+import { isApiError } from '@/lib/api-error';
 import { useOwnUnreadStore } from '../stores/own-unread.store';
 import { notificationKeys } from './keys';
 import { useRefresh } from './use-refresh';
@@ -36,8 +37,9 @@ export function useSetRead() {
       }
     },
     onMutate: () => setError(null),
-    // Kept here: the mutation itself only remembers the last of several.
-    onError: setError,
+    // Kept here: the mutation itself only remembers the last of several. One that is gone made room for a newer one about
+    // the same thing (ADR 0053): the list shows that one instead.
+    onError: (failure) => (isApiError(failure, 'NOT_FOUND') ? refresh() : setError(failure)),
     onSuccess: refresh,
   });
   return { mutate, error };

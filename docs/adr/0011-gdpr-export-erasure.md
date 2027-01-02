@@ -26,7 +26,8 @@ The answer is one JSON document (`personalDataExportSchema`, `schemaVersion: 1`)
 synchronously (a workspace holds ≤ 250 people; no export queue, no file storage on the free tier). Content:
 account (email, language, time zone, status, dates, role names), employee record (all fields, unmasked: it is the
 person's own data), team memberships (names), leave (requests with reason and decision comments, balances; sick
-leave shows its type to its owner), attendance records, calendar events they created, notifications and preferences,
+leave shows its type to its owner), attendance records, calendar events they created, the comments they wrote on tasks and the
+moves they made (ADR 0053), notifications and preferences,
 and the audit entries they caused (action, entity, time). Never included: password hashes, tokens, sessions, other
 people's personal data (managers and approvers appear by name only where the record itself names them).
 
@@ -49,6 +50,7 @@ leave decisions; every statement is scoped by `tenant_id` and the employee):
 | attendance records                        | kept without their notes (working-time records are statutory)                                                                                                                                                                           |
 | leave                                     | requests, counted days and balances kept; free-text reasons and all decision comments about or by the person are cleared                                                                                                                |
 | calendar                                  | personal events deleted; team and company events they created stay (owner is the anonymised record)                                                                                                                                     |
+| comments on tasks (ADR 0053)              | the person's comments deleted, their name taken off the moves; a mention of them in somebody else's comment shows the anonymised record                                                                                                 |
 | audit log                                 | untouched: it holds only pseudonymous ids (never names, emails or content), appended with `privacy.erased`                                                                                                                              |
 
 The erasure is **irreversible** and says so in the confirmation. A second `privacy.erased` audit entry carries the

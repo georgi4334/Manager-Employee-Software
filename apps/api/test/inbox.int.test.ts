@@ -3,6 +3,7 @@ import {
   NOTIFICATION_TYPE_KEYS,
   apiErrorBodySchema,
   notificationListSchema,
+  unreadCountSchema,
   notificationPreferenceSchema,
 } from '@intime/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -117,6 +118,7 @@ describe.skipIf(!urls)('inbox and notification preferences over HTTP (real datab
       await changeRoles(ws, maria, 'employee');
       expect((await maria.agent.get('/api/v1/notifications/unread-count')).body).toEqual({
         unreadCount: 0,
+        latest: null,
       });
     });
   });
@@ -205,6 +207,23 @@ describe.skipIf(!urls)('inbox and notification preferences over HTTP (real datab
       const res = await maria.agent.get('/api/v1/notifications');
       expect(res.body.items[0]).toMatchObject({ type: 'future.thing', params: { anything: 1 } });
     });
+  });
+
+  it('the unread count names the newest one of the person, and whether it is read', async () => {
+    const ws = await workspace('acme');
+    const maria = await member(ws, 'maria@acme.eu');
+    const ivan = await member(ws, 'ivan@acme.eu');
+    const ask = async () =>
+      unreadCountSchema.parse((await maria.agent.get('/api/v1/notifications/unread-count')).body);
+    expect(await ask()).toEqual({ unreadCount: 0, latest: null });
+
+    await give(ws.tenantId, maria.id, 'a');
+    const newest = await give(ws.tenantId, maria.id, 'b');
+    await give(ws.tenantId, maria.id, 'email-only', { inApp: false });
+    await give(ws.tenantId, ivan.id, 'for-ivan');
+    expect(await ask()).toEqual({ unreadCount: 2, latest: { id: newest.id, read: false } });
+    await maria.agent.post(`/api/v1/notifications/${newest.id}/read`);
+    expect(await ask()).toEqual({ unreadCount: 1, latest: { id: newest.id, read: true } });
   });
 
   describe('marking as read', () => {

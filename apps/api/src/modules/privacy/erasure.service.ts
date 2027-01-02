@@ -76,6 +76,14 @@ export class ErasureService {
         where: { tenantId, authorEmployeeId: employeeId },
         data: { comment: null },
       });
+      // Their comments on tasks are their words; a move stays in the task's history without the name (ADR 0053).
+      await tx.taskActivity.deleteMany({
+        where: { tenantId, authorEmployeeId: employeeId, kind: 'comment' },
+      });
+      await tx.taskActivity.updateMany({
+        where: { tenantId, authorEmployeeId: employeeId },
+        data: { authorEmployeeId: null },
+      });
       // Reviews about the person go with them; what they wrote about others stays with the other person's file (ADR 0023).
       await tx.review.deleteMany({ where: { tenantId, employeeId } });
       // Skill levels are personal data; the catalog is not (ADR 0022).

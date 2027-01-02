@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL } from '../support/constants';
+import { inDays } from '../support/days';
 
 test('an administrator reads the hours per project and person and exports the approved ones', async ({
   page,
@@ -24,7 +25,7 @@ test('an administrator reads the hours per project and person and exports the ap
   await page.getByLabel('To', { exact: true }).fill('2000-01-01');
   await expect(page.getByText('The end cannot be before the start.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export approved hours (CSV)' })).toBeDisabled();
-  await page.getByLabel('To', { exact: true }).fill(new Date().toISOString().slice(0, 10));
+  await page.getByLabel('To', { exact: true }).fill(inDays(0));
 
   // the CSV holds the approved hours with names, but no notes
   const download = page.waitForEvent('download');

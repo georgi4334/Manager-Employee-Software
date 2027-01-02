@@ -84,7 +84,8 @@ export function PresenceSection() {
             <StateCounts counts={first.counts} />
             <SortSelect value={sort} options={PRESENCE_SORTS} onChange={setSort} />
           </div>
-          <ul className="grid gap-3 md:grid-cols-2" aria-label={t('team.today')}>
+          {/* one column as wide as the screen, or a long name would stretch all cards */}
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label={t('team.today')}>
             {items.map((item) => (
               <PresenceCard
                 key={item.employee.id}

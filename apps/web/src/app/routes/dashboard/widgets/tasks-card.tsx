@@ -117,6 +117,7 @@ export function TasksCard() {
                   <Row
                     key={task.id}
                     title={task.title}
+                    to={paths.tasks.getHref({ task: task.id })}
                     detail={`${task.key} · ${task.project.name}`}
                     aside={<DueChip dueDate={task.dueDate} today={today} />}
                   />

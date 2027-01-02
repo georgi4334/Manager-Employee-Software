@@ -156,7 +156,8 @@
     "task": {
       "created": "Task created",
       "updated": "Task changed",
-      "deleted": "Task deleted"
+      "deleted": "Task deleted",
+      "comment_removed": "Comment on a task removed"
     },
     "calendar": {
       "event_created": "Team or company event created",

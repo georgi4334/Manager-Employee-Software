@@ -20,6 +20,7 @@ import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { staleCheckOut } from './demo-seed.attendance.js';
 import { seedDemoChecklists } from './demo-seed.checklists.js';
 import { demoSeedRefusal } from './demo-seed.guard.js';
+import { seedDemoComments } from './demo-seed.comments.js';
 import { seedDemoMeetings } from './demo-seed.meetings.js';
 
 /**
@@ -111,6 +112,7 @@ export interface DemoSeedResult {
   timesheets: number;
   leaveRequests: number;
   tasks: number;
+  taskActivity: number;
   goals: number;
   reviews: number;
   assignments: number;
@@ -167,6 +169,7 @@ export class DemoSeedService {
       timesheets: 0,
       leaveRequests: 0,
       tasks: 0,
+      taskActivity: 0,
       goals: 0,
       reviews: 0,
       assignments: 0,
@@ -716,6 +719,7 @@ export class DemoSeedService {
     const checklists = await seedDemoChecklists(tx, { today, zone, people, admin });
     result.checklistTemplates = checklists.templates;
     result.checklists = checklists.checklists;
+    result.taskActivity = await seedDemoComments(tx, now);
     result.oneOnOnes = await seedDemoMeetings(tx, { today, zone, people, admin });
 
     return result;

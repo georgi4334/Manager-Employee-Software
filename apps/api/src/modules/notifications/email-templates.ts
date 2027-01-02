@@ -61,6 +61,18 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hello,\n\na task was assigned to you in ${v.workspace} on InTime.\n\n` +
         `Open InTime to see it:\n${v.link}`,
     },
+    'task.commented': {
+      subject: (v) => `New comment on a task in ${v.workspace}`,
+      text: (v) =>
+        `Hello,\n\nthere is a new comment on a task you take part in, in ${v.workspace} on InTime.\n\n` +
+        `Open InTime to read it:\n${v.link}`,
+    },
+    'task.mentioned': {
+      subject: (v) => `You were mentioned on a task in ${v.workspace}`,
+      text: (v) =>
+        `Hello,\n\nsomebody mentioned you in a comment on a task in ${v.workspace} on InTime.\n\n` +
+        `Open InTime to read it:\n${v.link}`,
+    },
     'one_on_one.changed': {
       subject: (v) => `A 1:1 meeting in ${v.workspace} changed`,
       text: (v) =>
@@ -202,6 +214,18 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hallo,\n\nIhnen wurde in ${v.workspace} auf InTime eine Aufgabe zugewiesen.\n\n` +
         `Öffnen Sie InTime, um sie zu sehen:\n${v.link}`,
     },
+    'task.commented': {
+      subject: (v) => `Neuer Kommentar zu einer Aufgabe in ${v.workspace}`,
+      text: (v) =>
+        `Hallo,\n\nzu einer Aufgabe, an der Sie in ${v.workspace} auf InTime beteiligt sind, gibt es einen neuen Kommentar.\n\n` +
+        `Öffnen Sie InTime, um ihn zu lesen:\n${v.link}`,
+    },
+    'task.mentioned': {
+      subject: (v) => `Sie wurden in ${v.workspace} bei einer Aufgabe erwähnt`,
+      text: (v) =>
+        `Hallo,\n\njemand hat Sie in ${v.workspace} auf InTime in einem Kommentar zu einer Aufgabe erwähnt.\n\n` +
+        `Öffnen Sie InTime, um ihn zu lesen:\n${v.link}`,
+    },
     'one_on_one.changed': {
       subject: (v) => `Ein 1:1-Gespräch in ${v.workspace} wurde geändert`,
       text: (v) =>
@@ -342,6 +366,18 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
       text: (v) =>
         `Здравейте,\n\nвъзложена ви е задача в ${v.workspace} в InTime.\n\n` +
         `Отворете InTime, за да я видите:\n${v.link}`,
+    },
+    'task.commented': {
+      subject: (v) => `Нов коментар по задача в ${v.workspace}`,
+      text: (v) =>
+        `Здравейте,\n\nима нов коментар по задача, в която участвате, в ${v.workspace} в InTime.\n\n` +
+        `Отворете InTime, за да го прочетете:\n${v.link}`,
+    },
+    'task.mentioned': {
+      subject: (v) => `Споменаха ви в задача в ${v.workspace}`,
+      text: (v) =>
+        `Здравейте,\n\nспоменаха ви в коментар по задача в ${v.workspace} в InTime.\n\n` +
+        `Отворете InTime, за да го прочетете:\n${v.link}`,
     },
     'one_on_one.changed': {
       subject: (v) => `Среща 1:1 в ${v.workspace} беше променена`,

@@ -433,7 +433,8 @@ export const PERMISSIONS = [
   def({
     code: 'task.view',
     module: 'projects',
-    description: 'View tasks (own = tasks assigned to me or on my projects)',
+    description:
+      'View tasks, read and write their comments (own = tasks assigned to me or on my projects)',
     scopes: PEOPLE,
     grants: g('own', 'team', 'all', 'all'),
   }),

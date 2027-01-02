@@ -85,7 +85,7 @@ export function paletteOptions({
         group: 'tasks',
         label: task.title,
         detail: `${task.key} · ${task.project.name}`,
-        to: paths.tasks.getHref({ project: task.project.id, q: task.key }),
+        to: paths.tasks.getHref({ task: task.id }),
         icon: ListChecks,
       }))
     : [];

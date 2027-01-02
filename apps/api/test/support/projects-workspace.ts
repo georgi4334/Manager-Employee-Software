@@ -38,8 +38,8 @@ export let dan: Person; // reports to mia
 export let eve: Person; // unrelated employee
 export let gus: Person; // another unrelated employee
 
-const { workspace, onboard } = httpWorkspaceHelpers(() => app);
-export { onboard };
+const { workspace, member, onboard } = httpWorkspaceHelpers(() => app);
+export { member, onboard };
 
 export const today = todayIn(ZONE);
 export const asTenant = <T>(tenantId: string, fn: (tx: TenantTx) => Promise<T>) =>

@@ -67,7 +67,7 @@ describe('paletteOptions', () => {
     expect(found.find((o) => o.group === 'projects')).toMatchObject({ detail: 'LEA · Acme' });
     expect(found.find((o) => o.group === 'tasks')).toMatchObject({
       detail: 'LEA-1 · Leave portal',
-      to: '/tasks?project=r1&q=LEA-1',
+      to: '/tasks?task=t1',
     });
   });
 

@@ -1,4 +1,3 @@
-import type { Task } from '@intime/contracts';
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,38 +9,25 @@ import { useVisibleSections } from '@/app/navigation/sections';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Modal } from '@/components/ui/modal';
 import { TabList, TabContent } from '@/components/ui/tabs';
-import { BottomToast } from '@/components/ui/toast';
 import { paths } from '@/config/paths';
 import { Board } from '@/features/tasks/components/board';
-import { DeleteTaskDialog } from '@/features/tasks/components/delete-task-dialog';
 import { TaskCard } from '@/features/tasks/components/task-card';
 import { TaskFilters } from '@/features/tasks/components/task-filters';
-import { TaskForm } from '@/features/tasks/components/task-form';
 import { TasksSkeleton } from '@/features/tasks/components/tasks-skeleton';
 import { useTaskErrors } from '@/features/tasks/hooks/use-task-errors';
 import { useSectionPage } from '@/hooks/use-section-page';
 import { usePermission } from '@/lib/authorization';
+import { TaskDialogs } from './task-dialogs';
+import { useTaskDialogs } from './use-task-dialogs';
 
 export default function TasksPage() {
   const { t } = useTranslation('tasks');
   const errors = useTaskErrors();
   const [params, setParams] = useSearchParams();
   const canCreate = usePermission('task.manage');
-  // The task stays while the dialog closes; the stamp gives every opening a fresh form.
-  const [dialog, setDialog] = useState<{ open: boolean; task?: Task; stamp: number }>({
-    open: false,
-    stamp: 0,
-  });
-  const show = (task?: Task) => setDialog({ open: true, task, stamp: Date.now() });
-  const close = () => setDialog((current) => ({ ...current, open: false }));
-  const [deleting, setDeleting] = useState<{ open: boolean; task?: Task }>({ open: false });
-  const ask = (task: Task) => setDeleting({ open: true, task });
-  const closeQuestion = () => setDeleting((current) => ({ ...current, open: false }));
-  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
-  const say = (text: string) => setToast({ text, stamp: Date.now() });
-  // A link may carry a search (the command palette opens a task by its key, docs/adr/0039-command-palette.md).
+  const dialogs = useTaskDialogs();
+  // A link may carry a search (notifications from before ADR 0053 open a task by its key).
   const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [q, setQ] = useState(search);
   const [mine, setMine] = useState(false);
@@ -53,7 +39,7 @@ export default function TasksPage() {
   const views = useVisibleSections(paths.tasks.path);
   const view = views.find((name) => name === params.get('view')) ?? 'list';
   const [page, setPage] = useSectionPage(`${view} ${projectId}`);
-  // A new search in the address (the palette opening a task while this page is open) replaces the current one.
+  // A new search in the address (a link followed while this page is open) replaces the current one.
   const urlQ = params.get('q') ?? '';
   const [seenQ, setSeenQ] = useState(urlQ);
   if (urlQ !== seenQ) {
@@ -103,45 +89,17 @@ export default function TasksPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         {canCreate && editable.length > 0 && (
-          <Button aria-haspopup="dialog" onClick={() => show()}>
+          <Button aria-haspopup="dialog" onClick={() => dialogs.showForm()}>
             <Plus className="size-4" aria-hidden="true" />
             {t('new')}
           </Button>
         )}
       </div>
-      <Modal
-        open={dialog.open}
-        onClose={close}
-        title={t(dialog.task ? 'form.editTitle' : 'form.newTitle')}
-        subtitle={dialog.task?.key}
-      >
-        <TaskForm
-          key={dialog.stamp}
-          task={dialog.task}
-          projects={editable}
-          defaultProjectId={projectId}
-          onCancel={close}
-          onSaved={(saved) => {
-            close();
-            if (!saved) return;
-            say(t(dialog.task ? 'saved' : 'created', { key: saved.key }));
-          }}
-        />
-      </Modal>
-      <DeleteTaskDialog
-        open={deleting.open}
-        task={deleting.task}
-        onClose={closeQuestion}
-        onDeleted={(task) => {
-          closeQuestion();
-          say(t('deleted', { key: task.key }));
-        }}
-      />
-      <BottomToast
-        message={toast?.text ?? null}
-        stamp={toast?.stamp ?? 0}
-        dismissLabel={t('dismiss')}
-        onDismiss={() => setToast(null)}
+      <TaskDialogs
+        dialogs={dialogs}
+        projects={editable}
+        projectId={projectId}
+        items={data?.items ?? []}
       />
 
       <TabList
@@ -183,13 +141,13 @@ export default function TasksPage() {
                   <TaskCard
                     key={task.id}
                     task={task}
-                    onEdit={() => show(task)}
-                    onDelete={() => ask(task)}
+                    onEdit={() => dialogs.showForm(task)}
+                    onDelete={() => dialogs.askDelete(task)}
                   />
                 ))}
               </ul>
             ) : (
-              <Board items={data.items} onEdit={show} onDelete={ask} />
+              <Board items={data.items} onEdit={dialogs.showForm} onDelete={dialogs.askDelete} />
             )}
             {pages > 1 && (
               <nav className="flex items-center justify-between gap-2" aria-label={t('pagination')}>

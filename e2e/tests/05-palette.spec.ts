@@ -18,5 +18,6 @@ test('Ctrl+K finds a person and a task and jumps there', async ({ page }) => {
   await expect(dialog.getByRole('option', { name: /Design the login/ })).toBeVisible();
   await dialog.getByRole('option', { name: /Design the login/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
-  await expect(page.getByRole('main').getByText('Design the login')).toBeVisible();
+  // the task itself opens, not only the list
+  await expect(page.getByRole('dialog', { name: 'Design the login' })).toBeVisible();
 });
