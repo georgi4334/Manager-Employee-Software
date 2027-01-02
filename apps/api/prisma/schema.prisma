@@ -16,6 +16,8 @@ model Tenant {
   defaultTimezone      String   @default("Europe/Sofia") @map("default_timezone")
   /// People may show their InTime calendar in another one (docs/adr/0054-calendar-link.md).
   calendarLinksEnabled Boolean  @default(true) @map("calendar_links_enabled")
+  /// Whether people see where teammates plan to work (docs/adr/0056-who-is-in.md).
+  teamWeekEnabled      Boolean  @default(false) @map("team_week_enabled")
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -35,6 +37,8 @@ model Tenant {
   attendanceRecords       AttendanceRecord[]
   calendarEvents          CalendarEvent[]
   calendarLinks           CalendarLink[]
+  usualWeeks              UsualWeek[]
+  plannedDays             PlannedDay[]
   clients                 Client[]
   projects                Project[]
   milestones              Milestone[]
@@ -376,6 +380,8 @@ model Employee {
 
   calendarAttendances CalendarAttendee[]
   workSchedules       WorkSchedule[]
+  usualWeek           UsualWeek?
+  plannedDays         PlannedDay[]
   compensations       Compensation[]
 
   tenant               Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1712,4 +1718,39 @@ model Request {
   @@index([tenantId, status, handlerEmployeeId])
   @@index([tenantId, closedAt])
   @@map("request")
+}
+
+// ----- Who is in, who is away (docs/adr/0056-who-is-in.md) ---------------------------------------------
+
+/// Where a person usually works, one row per person.
+model UsualWeek {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  /// Seven values, Monday first: office | remote | field | none
+  places     String[]
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId])
+  @@map("usual_week")
+}
+
+/// Another place than usual on one date. Past weeks are deleted.
+model PlannedDay {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  day        DateTime @db.Date
+  /// office | remote | field
+  place      String
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId, day])
+  @@index([tenantId, day])
+  @@map("planned_day")
 }

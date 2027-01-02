@@ -113,16 +113,17 @@ export class AuthService {
           email: true,
           locale: true,
           timezone: true,
-          tenant: { select: { slug: true, name: true } },
+          tenant: { select: { slug: true, name: true, teamWeekEnabled: true } },
         },
       });
       const access = await this.permissions.forUser(tx, userId);
+      const { slug, name, teamWeekEnabled } = user.tenant;
       return {
         id: user.id,
         email: user.email,
         locale: user.locale,
         timezone: user.timezone,
-        workspace: user.tenant,
+        workspace: { slug, name, teamWeek: teamWeekEnabled },
         roles: access.roles,
         permissions: access.permissions,
       };

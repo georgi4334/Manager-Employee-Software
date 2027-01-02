@@ -1,9 +1,17 @@
-import type { GrantedPermissions, PermissionCode, PermissionScope } from '@intime/contracts';
+import type {
+  CurrentUser,
+  GrantedPermissions,
+  PermissionCode,
+  PermissionScope,
+} from '@intime/contracts';
 import { paths } from '@/config/paths';
 import { useCurrentUser } from '@/lib/auth';
 import { userHasPermission, type PermissionRequirement } from '@/lib/authorization';
 
-type Rule = (granted: GrantedPermissions | undefined) => boolean;
+/** What a company can switch on (`workspace` of the signed-in user). */
+export type Features = Partial<Pick<CurrentUser['workspace'], 'teamWeek'>>;
+
+type Rule = (granted: GrantedPermissions | undefined, features: Features) => boolean;
 
 export interface PageSections {
   /** The i18n namespace whose `tabs.<name>` keys label the sections. */
@@ -29,8 +37,8 @@ export interface PageSections {
 }
 
 const has =
-  (requirement: PermissionRequirement, atLeast?: PermissionScope): Rule =>
-  (granted) =>
+  (requirement: PermissionRequirement, atLeast?: PermissionScope) =>
+  (granted: GrantedPermissions | undefined): boolean =>
     userHasPermission(granted, requirement, atLeast);
 const scopeOf = (granted: GrantedPermissions | undefined, code: PermissionCode) => granted?.[code];
 
@@ -45,6 +53,12 @@ export const PAGE_SECTIONS = {
     param: 'tab',
     sections: [
       { name: 'today', when: has('attendance.record') },
+      // docs/adr/0056-who-is-in.md
+      {
+        name: 'week',
+        when: (g, features) =>
+          features.teamWeek === true && has(['attendance.record', 'attendance.view'])(g),
+      },
       {
         name: 'history',
         when: (g) => has('attendance.record')(g) && has('attendance.view')(g),
@@ -165,9 +179,12 @@ export type SectionName<P extends SectionPage> =
 export function visibleSections<P extends SectionPage>(
   page: P,
   granted: GrantedPermissions | undefined,
+  features: Features = {},
 ): SectionName<P>[] {
   const sections: readonly { name: string; when?: Rule }[] = PAGE_SECTIONS[page].sections;
-  return sections.filter((s) => !s.when || s.when(granted)).map((s) => s.name as SectionName<P>);
+  return sections
+    .filter((s) => !s.when || s.when(granted, features))
+    .map((s) => s.name as SectionName<P>);
 }
 
 /** The link to a section: the first one is the page itself. `address` is the open page's, whose shared filters stay. */
@@ -191,5 +208,9 @@ export function sectionHref(
 /** The sections of a page the signed-in user sees. */
 export function useVisibleSections<P extends SectionPage>(page: P): SectionName<P>[] {
   const { data: user } = useCurrentUser();
-  return visibleSections(page, user?.permissions as GrantedPermissions | undefined);
+  return visibleSections(
+    page,
+    user?.permissions as GrantedPermissions | undefined,
+    user?.workspace,
+  );
 }

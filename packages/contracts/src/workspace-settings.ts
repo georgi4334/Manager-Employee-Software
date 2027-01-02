@@ -49,6 +49,8 @@ export const updateWorkspaceSettingsRequestSchema = z
     country: country.nullable().optional(),
     /** Whether people may show their InTime calendar in another one (docs/adr/0054-calendar-link.md). */
     calendarLinks: z.boolean().optional(),
+    /** Whether people see where their teammates plan to work and who is away (docs/adr/0056-who-is-in.md). */
+    teamWeek: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { error: 'required' });
@@ -62,6 +64,7 @@ export const workspaceSettingsSchema = z.object({
   language: z.enum(WORKSPACE_LANGUAGES),
   country: z.string().nullable(),
   calendarLinks: z.boolean(),
+  teamWeek: z.boolean(),
   /** May change the settings (admin.tenant.settings at scope all). */
   canEdit: z.boolean(),
 });

@@ -183,6 +183,11 @@ export const personalDataExportSchema = z.object({
   ),
   /** Their working hours: weekly minutes per weekday, Monday first, from a date on (ADR 0026). */
   workSchedules: z.array(z.object({ validFrom: date, minutes: z.array(z.number().int()) })),
+  /** Where they plan to work: the usual week, Monday first, and the changed days (ADR 0056). */
+  workPlaces: z.object({
+    usualWeek: z.array(z.string()).nullable(),
+    changedDays: z.array(z.object({ date, place: z.string() })),
+  }),
   /** The AI assistant: consent, the stored key's provider (never the key) and their conversations (ADR 0025). */
   ai: z.object({
     consentAt: dateTime.nullable(),

@@ -47,6 +47,7 @@ describe('export document', () => {
     requests: { sent: [], answered: [] },
     compensation: [],
     workSchedules: [],
+    workPlaces: { usualWeek: null, changedDays: [] },
     ai: { consentAt: null, sharePeopleData: false, keys: [], conversations: [] },
     skills: [],
     reviews: [],

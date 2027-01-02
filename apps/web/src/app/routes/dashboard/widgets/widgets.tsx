@@ -1,6 +1,7 @@
 import type { DashboardWidget, GrantedPermissions } from '@intime/contracts';
 import {
   type LucideIcon,
+  MapPinned,
   UserCheck,
   Inbox,
   Timer,
@@ -24,6 +25,7 @@ import {
   Bell,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { Features } from '@/app/navigation/sections';
 import { type PermissionRequirement, userHasPermission } from '@/lib/authorization';
 import { AnalyticsCard } from './analytics-card';
 import { ApprovalsCard } from './approvals-card';
@@ -49,6 +51,7 @@ import { RolesCard } from './roles-card';
 import { SkillsCard } from './skills-card';
 import { TasksCard } from './tasks-card';
 import { TasksStat } from './tasks-stat';
+import { TeamWeekStat } from './team-week-stat';
 import { TimeChartCard } from './time-chart-card';
 import { WaitingCard } from './waiting-card';
 import { WorkloadStat } from './workload-stat';
@@ -58,6 +61,8 @@ export interface WidgetDef {
   icon: LucideIcon;
   /** Who can use the widget (cosmetic: every request it makes is checked by the server). */
   permission?: PermissionRequirement;
+  /** A company switch the widget needs. */
+  feature?: keyof Features;
   Component: () => ReactNode;
 }
 
@@ -91,6 +96,13 @@ export const WIDGETS: Record<DashboardWidget, WidgetDef> = {
     icon: ListChecks,
     permission: 'task.view',
     Component: TasksStat,
+  },
+  stat_team_week: {
+    id: 'stat_team_week',
+    icon: MapPinned,
+    permission: ['attendance.record', 'attendance.view'],
+    feature: 'teamWeek',
+    Component: TeamWeekStat,
   },
   attendance: {
     id: 'attendance',
@@ -203,5 +215,10 @@ export const WIDGETS: Record<DashboardWidget, WidgetDef> = {
   ) as Record<keyof typeof CHART_WIDGETS, WidgetDef>),
 };
 
-export const canUse = (widget: WidgetDef, granted: GrantedPermissions | undefined) =>
-  !widget.permission || userHasPermission(granted, widget.permission);
+export const canUse = (
+  widget: WidgetDef,
+  granted: GrantedPermissions | undefined,
+  features: Features = {},
+) =>
+  (!widget.permission || userHasPermission(granted, widget.permission)) &&
+  (!widget.feature || features[widget.feature] === true);

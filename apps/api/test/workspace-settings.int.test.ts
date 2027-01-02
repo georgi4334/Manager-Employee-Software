@@ -83,6 +83,7 @@ describe.skipIf(!urls)('workspace settings over HTTP (real database)', () => {
       language: tenant.defaultLocale,
       country: null,
       calendarLinks: true,
+      teamWeek: false,
       canEdit: true,
     });
     for (const who of [hr, mia, dan]) {
@@ -143,6 +144,20 @@ describe.skipIf(!urls)('workspace settings over HTTP (real database)', () => {
       after: { fields: ['calendarLinks'] },
     });
     expect((await put(acme.admin, { calendarLinks: true })).status).toBe(200);
+  });
+
+  it('switches "Who is in" on and off; it starts off and the signed-in user is told', async () => {
+    const mine = async () => (await dan.agent.get('/api/v1/auth/me')).body.workspace.teamWeek;
+    expect(await mine()).toBe(false);
+    expect((await put(hr, { teamWeek: true })).status).toBe(403);
+    expect((await put(acme.admin, { teamWeek: 'yes' })).status).toBe(400);
+    expect((await put(acme.admin, { teamWeek: true })).status).toBe(200);
+    expect(await mine()).toBe(true);
+    expect(await read(globex.admin)).toMatchObject({ teamWeek: false });
+    expect((await audits(acme.tenantId)).at(-1)).toMatchObject({
+      after: { fields: ['teamWeek'] },
+    });
+    expect((await put(acme.admin, { teamWeek: false })).status).toBe(200);
   });
 
   it('changes only what is different, and writes nothing when nothing changed', async () => {

@@ -17,6 +17,8 @@
   "noCountry": "Keines",
   "calendarLinks": "Kalenderlinks",
   "calendarLinksHint": "Alle können ihren InTime-Kalender in Google, Outlook oder auf dem Handy anzeigen. Aus beendet sofort alle Adressen.",
+  "teamWeek": "Wer ist da, wer ist weg",
+  "teamWeekHint": "Alle sehen, wo ihr Team arbeiten will, und mit Namen, wer abwesend ist, nie warum. HR und Admin sehen alle. Informiere die Belegschaft vor dem Einschalten.",
   "countries": {
     "BG": "Bulgarien",
     "DE": "Deutschland",

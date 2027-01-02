@@ -155,6 +155,11 @@
       "note_one": "{{count}} просрочена",
       "note_other": "{{count}} просрочени"
     },
+    "stat_team_week": {
+      "title": "Кой къде е",
+      "note_one": "от {{total}} човек в офиса днес",
+      "note_other": "от {{total}} души в офиса днес"
+    },
     "attendance": {
       "title": "Присъствие",
       "in": "Регистриран от {{time}}",

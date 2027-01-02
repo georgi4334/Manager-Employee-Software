@@ -5,6 +5,7 @@
   "tabs": {
     "label": "Attendance views",
     "today": "Today",
+    "week": "Who is in",
     "history": "History",
     "team": "Team"
   },
@@ -107,7 +108,8 @@
     "too_long": "A record can be at most 16 hours long.",
     "nonexistent_time": "That time does not exist on that day (clocks change).",
     "open_record": "An open record is closed by checking out.",
-    "too_far_in_past": "You can only enter the last 7 days yourself. Ask your manager or HR for older days."
+    "too_far_in_past": "You can only enter the last 7 days yourself. Ask your manager or HR for older days.",
+    "out_of_range": "Only this week and the next four can be planned."
   },
   "level": {
     "in_progress": "In progress",
@@ -190,5 +192,40 @@
     "autoAt": "Checks out at {{time}}",
     "subtitle": "Your 8 hours are done at {{time}}.",
     "done": "Done"
+  },
+  "week": {
+    "of": "Week of {{date}}",
+    "previous": "Previous week",
+    "next": "Next week",
+    "thisWeek": "This week",
+    "loading": "Loading the week…",
+    "retry": "Try again",
+    "mine": "My week",
+    "who": "Your managers, your team, HR and administrators see this.",
+    "usualButton": "My usual week",
+    "change": "{{day}}: {{state}}. Change",
+    "asUsual": "As usual ({{state}})",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "usualTitle": "My usual week",
+    "usualHint": "It repeats every week. You can still change single days.",
+    "team": "My team",
+    "everyone": "People",
+    "person": "Name",
+    "pickDay": "Day",
+    "inOffice": "In the office",
+    "empty": "Nobody to show yet. You see your manager, your teammates and your own reports here.",
+    "half": "Half day",
+    "counts": "How many people are where",
+    "loadMore": "Load more people",
+    "shown": "{{shown}} of {{total}}",
+    "state": {
+      "office": "Office",
+      "remote": "Remote",
+      "field": "Field work",
+      "away": "Away",
+      "unset": "Not set"
+    }
   }
 }

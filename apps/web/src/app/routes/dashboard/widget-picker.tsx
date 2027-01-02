@@ -6,6 +6,7 @@ import {
 import { Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Features } from '@/app/navigation/sections';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { SpanGlyph } from '@/features/dashboard/components/width-menu';
@@ -28,12 +29,14 @@ export function WidgetPicker({
   onClose,
   missing,
   granted,
+  features,
   onAdd,
 }: {
   open: boolean;
   onClose: () => void;
   missing: DashboardWidget[];
   granted: GrantedPermissions | undefined;
+  features: Features | undefined;
   onAdd: (id: DashboardWidget) => void;
 }) {
   const { t } = useTranslation('dashboard');
@@ -86,7 +89,7 @@ export function WidgetPicker({
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {items.map((id) => {
                     const Icon = WIDGETS[id].icon;
-                    const usable = canUse(WIDGETS[id], granted);
+                    const usable = canUse(WIDGETS[id], granted, features);
                     const span = WIDGET_DEFAULT_SPAN[id];
                     return (
                       <li key={id}>

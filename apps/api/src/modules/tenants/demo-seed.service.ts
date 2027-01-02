@@ -22,6 +22,7 @@ import { seedDemoChecklists } from './demo-seed.checklists.js';
 import { demoSeedRefusal } from './demo-seed.guard.js';
 import { seedDemoComments } from './demo-seed.comments.js';
 import { seedDemoRequests } from './demo-seed.requests.js';
+import { seedDemoTeamWeek } from './demo-seed.team-week.js';
 import { seedDemoMeetings } from './demo-seed.meetings.js';
 
 /**
@@ -121,6 +122,7 @@ export interface DemoSeedResult {
   checklists: number;
   oneOnOnes: number;
   requests: number;
+  usualWeeks: number;
 }
 
 @Injectable()
@@ -179,6 +181,7 @@ export class DemoSeedService {
       checklists: 0,
       oneOnOnes: 0,
       requests: 0,
+      usualWeeks: 0,
     };
 
     const people = await tx.employee.findMany({
@@ -725,6 +728,8 @@ export class DemoSeedService {
     result.taskActivity = await seedDemoComments(tx, now);
     result.oneOnOnes = await seedDemoMeetings(tx, { today, zone, people, admin });
     result.requests = await seedDemoRequests(tx, { people, admin }, now);
+    const tenantId = this.context.requireTenantId();
+    result.usualWeeks = await seedDemoTeamWeek(tx, { tenantId, people, today });
 
     return result;
   }

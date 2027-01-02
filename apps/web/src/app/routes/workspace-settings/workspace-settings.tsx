@@ -26,7 +26,7 @@ import {
 } from '@/features/workspace/utils/forms';
 import { useMessages } from '@/hooks/use-messages';
 
-/** Workspace settings (docs/adr/0043-workspace-settings.md): name, time zone, default language, country, calendar links. */
+/** Workspace settings (docs/adr/0043-workspace-settings.md): name, time zone, default language, country, calendar links, who is in. */
 export default function WorkspaceSettingsPage() {
   const { t } = useTranslation('settings');
   const messages = useMessages();
@@ -154,6 +154,12 @@ function SettingsForm({
           label={t('calendarLinks')}
           hint={t('calendarLinksHint')}
           {...form.register('calendarLinks')}
+          disabled={disabled}
+        />
+        <SwitchField
+          label={t('teamWeek')}
+          hint={t('teamWeekHint')}
+          {...form.register('teamWeek')}
           disabled={disabled}
         />
         {!current.canEdit && <Alert tone="info">{t('readOnly')}</Alert>}

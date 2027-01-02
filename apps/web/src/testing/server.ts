@@ -83,7 +83,7 @@ export function userWithRole(role: SystemRole): CurrentUser {
     email: 'maria@acme.eu',
     locale: null,
     timezone: null,
-    workspace: { slug: 'acme', name: 'Acme GmbH' },
+    workspace: { slug: 'acme', name: 'Acme GmbH', teamWeek: false },
     roles: [{ key: role, name: SYSTEM_ROLE_LABELS[role] }],
     permissions: mergeGrants([systemRoleGrants(role)]),
   };

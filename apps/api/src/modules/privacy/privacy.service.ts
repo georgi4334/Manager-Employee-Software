@@ -286,6 +286,12 @@ export class PrivacyService {
     const schedules = employeeId
       ? await tx.workSchedule.findMany({ where: { employeeId }, orderBy: { validFrom: 'asc' } })
       : [];
+    const usualWeek = employeeId
+      ? await tx.usualWeek.findFirst({ where: { employeeId }, select: { places: true } })
+      : null;
+    const plannedDays = employeeId
+      ? await tx.plannedDay.findMany({ where: { employeeId }, orderBy: { day: 'asc' } })
+      : [];
     // Pay: the person always gets their own records; an HR export only when the caller may see pay.
     const pay =
       employeeId && withCompensation
@@ -419,6 +425,10 @@ export class PrivacyService {
         currency: c.currency,
       })),
       workSchedules: schedules.map((w) => ({ validFrom: day(w.validFrom)!, minutes: w.minutes })),
+      workPlaces: {
+        usualWeek: usualWeek?.places ?? null,
+        changedDays: plannedDays.map((d) => ({ date: day(d.day)!, place: d.place })),
+      },
       calendarLinks: calendarLinks.map((link) => ({
         kind: link.kind,
         parts: link.parts,

@@ -21,6 +21,7 @@ const settings = (o: Partial<WorkspaceSettings> = {}): WorkspaceSettings => ({
   language: 'en',
   country: 'BG',
   calendarLinks: true,
+  teamWeek: false,
   canEdit: true,
   ...o,
 });
@@ -43,6 +44,7 @@ function serve(initial: WorkspaceSettings = settings()) {
           : {}),
         ...('country' in body ? { country: body.country as string | null } : {}),
         ...('calendarLinks' in body ? { calendarLinks: body.calendarLinks as boolean } : {}),
+        ...('teamWeek' in body ? { teamWeek: body.teamWeek as boolean } : {}),
       };
       return HttpResponse.json(state);
     }),
@@ -103,6 +105,19 @@ describe('workspace settings page', () => {
     await user.selectOptions(within(f).getByLabelText(/Default language/), 'en');
     expect(save).toBeDisabled();
     expect(sent).toEqual([]);
+  });
+
+  it('switches "Who is in" on, saying first what people will see', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    const sent = serve();
+    await renderApp('/settings/workspace');
+    const user = userEvent.setup();
+    const toggle = within(await form()).getByRole('switch', { name: 'Who is in, who is away' });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(/by name who is away, never why/);
+    await user.click(toggle);
+    await user.click(within(await form()).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sent).toEqual([{ teamWeek: true }]));
   });
 
   it('switches calendar links off for everybody', async () => {

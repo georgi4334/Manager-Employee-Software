@@ -17,4 +17,6 @@ export const attendanceKeys = {
   presencePage: (sort: PresenceSort, take: number) =>
     ['attendance', 'presence-page', sort, take] as const,
   days: (params: DayParams) => ['attendance', 'days', params] as const,
+  teamWeeks: ['attendance', 'team-week'] as const,
+  teamWeek: (from: string) => ['attendance', 'team-week', from] as const,
 };

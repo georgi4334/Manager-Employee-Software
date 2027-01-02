@@ -9,6 +9,7 @@ const current: WorkspaceSettings = {
   language: 'en',
   country: 'BG',
   calendarLinks: true,
+  teamWeek: false,
   canEdit: true,
 };
 const valid = { ...formValues(current) };
@@ -57,5 +58,6 @@ describe('workspace settings form', () => {
     expect(changedRequest({ ...valid, calendarLinks: false }, current)).toEqual({
       calendarLinks: false,
     });
+    expect(changedRequest({ ...valid, teamWeek: true }, current)).toEqual({ teamWeek: true });
   });
 });

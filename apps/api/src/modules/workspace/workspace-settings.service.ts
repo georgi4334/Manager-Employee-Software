@@ -44,6 +44,7 @@ export class WorkspaceSettingsService {
         defaultTimezone?: string;
         defaultLocale?: string;
         calendarLinksEnabled?: boolean;
+        teamWeekEnabled?: boolean;
       } = {};
       if (body.name !== undefined && body.name !== before.name) {
         tenant.name = body.name;
@@ -60,6 +61,10 @@ export class WorkspaceSettingsService {
       if (body.calendarLinks !== undefined && body.calendarLinks !== before.calendarLinks) {
         tenant.calendarLinksEnabled = body.calendarLinks;
         changed.push('calendarLinks');
+      }
+      if (body.teamWeek !== undefined && body.teamWeek !== before.teamWeek) {
+        tenant.teamWeekEnabled = body.teamWeek;
+        changed.push('teamWeek');
       }
       if (Object.keys(tenant).length > 0) {
         await tx.tenant.update({ where: { id }, data: tenant });
@@ -97,6 +102,7 @@ export class WorkspaceSettingsService {
         defaultTimezone: true,
         defaultLocale: true,
         calendarLinksEnabled: true,
+        teamWeekEnabled: true,
       },
     });
     const settings = await this.leaveSettings(tx);
@@ -107,6 +113,7 @@ export class WorkspaceSettingsService {
       language: isLanguage(tenant.defaultLocale) ? tenant.defaultLocale : 'en',
       country: settings.defaultCountry,
       calendarLinks: tenant.calendarLinksEnabled,
+      teamWeek: tenant.teamWeekEnabled,
       canEdit: canEdit(actor),
     };
   }

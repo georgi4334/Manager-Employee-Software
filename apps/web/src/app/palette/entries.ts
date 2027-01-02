@@ -20,6 +20,7 @@ import {
   PAGE_SECTIONS,
   sectionHref,
   visibleSections,
+  type Features,
   type SectionPage,
 } from '@/app/navigation/sections';
 import { paths } from '@/config/paths';
@@ -91,7 +92,10 @@ export type PaletteTarget =
   | { kind: 'action'; id: PaletteActionId; to: string; icon: LucideIcon };
 
 /** Pages, their sections and the actions the user may use, in menu order (pure, tested). */
-export function paletteTargets(granted: GrantedPermissions | undefined): PaletteTarget[] {
+export function paletteTargets(
+  granted: GrantedPermissions | undefined,
+  features: Features = {},
+): PaletteTarget[] {
   const targets: PaletteTarget[] = [];
   for (const item of visibleNavItems(granted)) {
     targets.push({
@@ -103,7 +107,7 @@ export function paletteTargets(granted: GrantedPermissions | undefined): Palette
     });
     if (!(item.path in PAGE_SECTIONS)) continue;
     const page = item.path as SectionPage;
-    const sections = visibleSections(page, granted) as string[];
+    const sections = visibleSections(page, granted, features) as string[];
     if (sections.length < 2) continue;
     for (const name of sections)
       targets.push({
@@ -138,10 +142,11 @@ export function useStaticEntries(): PaletteEntry[] {
   const { data: user } = useCurrentUser();
   const { t } = useTranslation(['palette', 'nav']);
   const permissions = user?.permissions as GrantedPermissions | undefined;
+  const features = user?.workspace;
   // Built once per user and language, not on every keystroke of the palette.
   return useMemo(() => {
     const text = t as unknown as (key: string) => string;
-    const entries = paletteTargets(permissions).map((target) => {
+    const entries = paletteTargets(permissions, features).map((target) => {
       switch (target.kind) {
         case 'page':
           return { ...target, label: text(`nav:${target.labelKey}`) };
@@ -165,5 +170,5 @@ export function useStaticEntries(): PaletteEntry[] {
         !('sectionKey' in entry) ||
         text(entry.sectionKey) !== text(`nav:${entry.labelKey}`),
     );
-  }, [permissions, t]);
+  }, [permissions, features, t]);
 }

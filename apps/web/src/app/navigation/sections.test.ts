@@ -25,6 +25,16 @@ describe('visibleSections', () => {
     expect(visibleSections('/projects', none)).toEqual(['projects']);
   });
 
+  it('shows a section a company switches on only when it is on and allowed', () => {
+    const on = { teamWeek: true };
+    expect(visibleSections('/attendance', role('employee'))).not.toContain('week');
+    expect(visibleSections('/attendance', role('employee'), { teamWeek: false })).not.toContain(
+      'week',
+    );
+    expect(visibleSections('/attendance', role('employee'), on)).toContain('week');
+    expect(visibleSections('/attendance', {}, on)).toEqual([]);
+  });
+
   it('applies scopes, not only codes', () => {
     const own: GrantedPermissions = { 'leave.request': 'own', 'leave.view': 'own' };
     expect(visibleSections('/leave', own)).toEqual(['my']);

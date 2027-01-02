@@ -37,9 +37,10 @@ export default function DashboardPage() {
   const { draft, editing, ids, spans, missing, removed } = layout;
   const { dragging, press, cardOf } = useDashboardDrag({ frame, list, layout, columns });
   const granted = user?.permissions as GrantedPermissions | undefined;
+  const features = user?.workspace;
 
   // While arranging every widget is placed (moves follow what is on screen); otherwise only the usable ones.
-  const shown = editing ? ids : ids.filter((id) => canUse(WIDGETS[id], granted));
+  const shown = editing ? ids : ids.filter((id) => canUse(WIDGETS[id], granted, features));
   const title = (id: DashboardWidget) => t(`widgets.${id}.title`);
   const failed = save.error ?? reset.error;
 
@@ -98,6 +99,7 @@ export default function DashboardPage() {
               span={layout.spanOf(id)}
               columns={columns}
               granted={granted}
+              features={features}
               editing={editing}
               dragging={dragging === id}
               toolbar={
@@ -133,6 +135,7 @@ export default function DashboardPage() {
         onClose={() => setPicking(false)}
         missing={missing}
         granted={granted}
+        features={features}
         onAdd={(id) => {
           setPicking(false);
           layout.add(id);

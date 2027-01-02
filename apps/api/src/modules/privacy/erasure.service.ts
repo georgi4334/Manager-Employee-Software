@@ -110,6 +110,9 @@ export class ErasureService {
       });
       // Working hours are not a statutory record (ADR 0026).
       await tx.workSchedule.deleteMany({ where: { tenantId, employeeId } });
+      // Where they planned to work (ADR 0056).
+      await tx.usualWeek.deleteMany({ where: { tenantId, employeeId } });
+      await tx.plannedDay.deleteMany({ where: { tenantId, employeeId } });
       // Pay records are not kept by InTime, which holds no payroll (ADR 0030).
       await tx.compensation.deleteMany({ where: { tenantId, employeeId } });
       // Feedback they gave or received is about people, in words: it goes with them (ADR 0021).

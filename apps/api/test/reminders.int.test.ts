@@ -293,6 +293,7 @@ describe.skipIf(!urls)('reminders over HTTP (real database)', () => {
         autoCheckouts: expect.any(Number),
         signIns: expect.any(Number),
         requests: expect.any(Number),
+        plannedDays: expect.any(Number),
         erased: 0,
         backups: 0,
       });

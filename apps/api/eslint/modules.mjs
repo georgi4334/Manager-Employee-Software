@@ -62,6 +62,8 @@ export const MODULES = {
   },
   schedules: { uses: ['audit'], exposes: ['schedules.service'] },
   skills: { uses: ['audit'], exposes: [] },
+  // Away days come from approved leave, holidays and working hours (ADR 0056).
+  'team-week': { uses: ['leave', 'notifications', 'schedules'], exposes: [] },
   tenants: {
     uses: ['audit', 'auth', 'leave', 'requests', 'roles'],
     // For the commands in src/cli.

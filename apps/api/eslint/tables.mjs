@@ -172,6 +172,7 @@ export const TABLES = {
       'one_on_one',
       'one_on_one_series',
       'outbox_event',
+      'planned_day',
       'project_assignment',
       'request',
       'review',
@@ -180,6 +181,7 @@ export const TABLES = {
       'team_member',
       'time_entry',
       'user_role',
+      'usual_week',
       'work_schedule',
     ],
   },
@@ -213,6 +215,11 @@ export const TABLES = {
     reads: ['employee'],
     writes: [],
   },
+  'team-week': {
+    owns: ['planned_day', 'usual_week'],
+    reads: ['employee', 'leave_request', 'tenant'],
+    writes: [],
+  },
   tenants: {
     // Provisioning and the development-only demo seed (DemoSeedService) fill a workspace.
     owns: ['tenant'],
@@ -231,6 +238,7 @@ export const TABLES = {
       'one_on_one',
       'one_on_one_action_item',
       'one_on_one_series',
+      'planned_day',
       'project',
       'project_assignment',
       'request',
@@ -241,6 +249,7 @@ export const TABLES = {
       'time_entry',
       'timesheet',
       'user_role',
+      'usual_week',
     ],
   },
   time: {

@@ -7,9 +7,10 @@ import { paths } from '@/config/paths';
 import { HistoryTab } from '@/features/attendance/components/history-tab';
 import { TeamTab } from '@/features/attendance/components/team-tab';
 import { TodayTab } from '@/features/attendance/components/today-tab';
+import { WhoIsInTab } from '@/features/attendance/components/who-is-in-tab';
 import { useTimeZone } from '@/hooks/use-today';
 
-type Tab = 'today' | 'history' | 'team';
+type Tab = 'today' | 'week' | 'history' | 'team';
 
 export default function AttendancePage() {
   const { t } = useTranslation('attendance');
@@ -34,6 +35,7 @@ export default function AttendancePage() {
       )}
       <TabPanel value={tab ?? ''} idPrefix="attendance">
         {tab === 'today' && <TodayTab />}
+        {tab === 'week' && <WhoIsInTab today={today} />}
         {tab === 'history' && <HistoryTab today={today} />}
         {tab === 'team' && <TeamTab today={today} />}
       </TabPanel>

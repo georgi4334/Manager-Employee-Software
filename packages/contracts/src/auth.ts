@@ -77,7 +77,8 @@ export const currentUserSchema = z.object({
   email: z.string(),
   locale: z.string().nullable(),
   timezone: z.string().nullable(),
-  workspace: workspaceSchema,
+  /** `teamWeek`: "Who is in" is switched on (docs/adr/0056-who-is-in.md). */
+  workspace: workspaceSchema.extend({ teamWeek: z.boolean() }),
   roles: z.array(roleSummarySchema),
   /** Effective permissions: permission code -> widest scope. For showing/hiding UI only. */
   permissions: z.record(z.string(), z.enum(PERMISSION_SCOPES)),

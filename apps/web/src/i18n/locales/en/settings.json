@@ -17,6 +17,8 @@
   "noCountry": "None",
   "calendarLinks": "Calendar links",
   "calendarLinksHint": "People can show their InTime calendar in Google, Outlook or on their phone. Off stops every address at once.",
+  "teamWeek": "Who is in, who is away",
+  "teamWeekHint": "People see where their teammates plan to work, and by name who is away, never why. HR and Admin see everybody. Tell your people before you switch it on.",
   "countries": {
     "BG": "Bulgaria",
     "DE": "Germany",

@@ -2,6 +2,7 @@ import type { DashboardSpan, DashboardWidget, GrantedPermissions } from '@intime
 import type { ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
+import type { Features } from '@/app/navigation/sections';
 import {
   renderedSpan,
   SPAN_CLASS,
@@ -18,6 +19,7 @@ export function DashboardTile({
   span,
   columns,
   granted,
+  features,
   editing,
   dragging,
   toolbar,
@@ -26,6 +28,7 @@ export function DashboardTile({
   span: DashboardSpan;
   columns: GridColumns;
   granted: GrantedPermissions | undefined;
+  features: Features | undefined;
   editing: boolean;
   dragging: boolean;
   /** Above the widget while the dashboard is arranged. */
@@ -53,7 +56,7 @@ export function DashboardTile({
       {toolbar}
       {/* While arranging, the widgets are a preview: their links must not navigate away. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-1" inert={editing}>
-        {canUse(widget, granted) ? (
+        {canUse(widget, granted, features) ? (
           <WidgetSpanProvider value={renderedSpan(span, columns)}>
             <ErrorBoundary
               fallbackRender={({ resetErrorBoundary }) => (

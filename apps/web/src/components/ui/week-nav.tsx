@@ -10,6 +10,9 @@ interface WeekNavProps {
   currentLabel: string;
   /** The week shown is the current one: the way back is hidden but keeps its place. */
   isCurrent: boolean;
+  /** There is nothing before or after the week shown. */
+  isFirst?: boolean;
+  isLast?: boolean;
   onPrevious: () => void;
   onNext: () => void;
   onCurrent: () => void;
@@ -25,13 +28,21 @@ export function WeekNav({
   nextLabel,
   currentLabel,
   isCurrent,
+  isFirst = false,
+  isLast = false,
   onPrevious,
   onNext,
   onCurrent,
 }: WeekNavProps) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl glass p-2">
-      <Button variant="secondary" size="icon" aria-label={previousLabel} onClick={onPrevious}>
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={previousLabel}
+        disabled={isFirst}
+        onClick={onPrevious}
+      >
         <ChevronLeft className="size-5" aria-hidden="true" />
       </Button>
       <div className="flex min-w-0 flex-col items-center gap-1">
@@ -50,7 +61,13 @@ export function WeekNav({
           {currentLabel}
         </Button>
       </div>
-      <Button variant="secondary" size="icon" aria-label={nextLabel} onClick={onNext}>
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={nextLabel}
+        disabled={isLast}
+        onClick={onNext}
+      >
         <ChevronRight className="size-5" aria-hidden="true" />
       </Button>
     </div>

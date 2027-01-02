@@ -11,6 +11,7 @@ const RULES = [
   'nonexistent_time',
   'open_record',
   'too_far_in_past',
+  'out_of_range',
 ] as const;
 type Rule = (typeof RULES)[number];
 
