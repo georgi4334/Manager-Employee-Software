@@ -19,7 +19,7 @@ people, projects and tasks, and starts the common actions, is the usual answer.
   - **People, projects, tasks**: the existing list endpoints with `q` (`GET /employees?q&status=active`,
     `GET /projects?q&status=all`, `GET /tasks?q&status=all`), five results each, asked only with the permission of
     the page (`employee.view_directory`, `project.view`, `task.view`). The API's scoping decides what comes back;
-    task keys (`WEB-12`) already match through the tasks search. A task opens `/tasks?project=…&q=KEY`.
+    task keys (`WEB-12`) already match through the tasks search. A task opens itself: `/tasks?task=<id>` (ADR 0053).
 - **Matching** (pure, tested, `features/palette/match.ts`): case and accents are ignored; a word start scores above
   a match inside a word; every typed word must match. Pages and actions are ranked locally; remote results keep the
   API's order. Remote searches wait 250 ms after typing and need 2 characters; results are cached by the query.
