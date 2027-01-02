@@ -55,11 +55,13 @@
     "lowPriority": "Niedrige Priorität",
     "status": "Status von {{key}}",
     "edit": "Bearbeiten",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "comments_one": "{{count}} Kommentar",
+    "comments_other": "{{count}} Kommentare"
   },
   "delete": {
     "title": "Diese Aufgabe löschen?",
-    "text": "„{{title}}“ wird für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "text": "„{{title}}“ wird mit allen Kommentaren für alle gelöscht. Das lässt sich nicht rückgängig machen.",
     "confirm": "Ja, löschen"
   },
   "form": {
@@ -116,5 +118,41 @@
     "empty": "Hier ist nichts",
     "hint": "Ziehen Sie eine Karte in eine andere Spalte, um ihren Status zu ändern, oder nutzen Sie die Statusliste der Karte.",
     "moved": "{{key}} verschoben nach {{status}}"
+  },
+  "details": {
+    "title": "Aufgabe",
+    "noDescription": "Keine Beschreibung.",
+    "gone": "Diese Aufgabe gibt es nicht mehr, oder Sie dürfen sie nicht sehen."
+  },
+  "comments": {
+    "title": "Kommentare",
+    "titleCount": "Kommentare ({{count}})",
+    "empty": "Noch keine Kommentare.",
+    "earlier": "Frühere anzeigen",
+    "write": "Kommentar schreiben",
+    "placeholder": "Kommentar schreiben…",
+    "send": "Senden",
+    "sending": "Wird gesendet…",
+    "mention": "Jemanden erwähnen",
+    "people": "Personen, die Sie erwähnen können",
+    "found_one": "{{count}} Person. Mit Enter erwähnen.",
+    "found_other": "{{count}} Personen. Mit den Pfeiltasten auswählen und Enter drücken.",
+    "nobody": "Außer Ihnen ist noch niemand an dieser Aufgabe beteiligt.",
+    "readers": "Alle, die diese Aufgabe sehen, können ihn lesen.",
+    "readOnly": "Nur Personen mit Mitarbeiterprofil können kommentieren.",
+    "today": "Heute, {{time}}",
+    "edited": "bearbeitet",
+    "edit": "Eigenen Kommentar bearbeiten",
+    "delete": "Kommentar von {{name}} löschen",
+    "deleteQuestion": "Diesen Kommentar löschen?",
+    "deleteConfirm": "Ja, löschen",
+    "moved": "{{name}} hat sie auf „{{status}}“ gesetzt",
+    "movedBySomebody": "Auf „{{status}}“ gesetzt",
+    "problem": {
+      "tooLong": "Höchstens {{max}} Zeichen.",
+      "tooManyMentions": "Höchstens {{max}} Personen können erwähnt werden.",
+      "unknownEmployee": "Eine erwähnte Person gehört nicht mehr zu dieser Aufgabe. Entfernen Sie den Namen und senden Sie erneut.",
+      "gone": "Diesen Kommentar oder diese Aufgabe gibt es nicht mehr."
+    }
   }
 }

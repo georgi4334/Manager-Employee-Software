@@ -30,6 +30,10 @@ function setup() {
       >
         text
         <button type="button">Edit</button>
+        <a href="#other">Other</a>
+        <a href="#card" data-drag-through>
+          Title
+        </a>
         <select aria-label="Status" defaultValue="two">
           <option value="one">1</option>
           <option value="two">2</option>
@@ -77,6 +81,37 @@ describe('useDrag', () => {
     // letting go is not a click
     fireEvent.click(t.card);
     expect(t.clicked).not.toHaveBeenCalled();
+  });
+
+  it('the link that covers a card opens it, and picks it up when it is moved', () => {
+    const t = setup();
+    const title = screen.getByRole('link', { name: 'Title' });
+    fireEvent.pointerDown(title, mouse);
+    up(0);
+    fireEvent.click(title);
+    expect(t.onStart).not.toHaveBeenCalled();
+    expect(t.clicked).toHaveBeenCalledTimes(1);
+
+    fireEvent.pointerDown(title, mouse);
+    move(250);
+    expect(t.onStart).toHaveBeenCalledWith('a');
+    up(250);
+    expect(t.onDrop).toHaveBeenCalledTimes(1);
+    fireEvent.click(title); // letting go opens nothing
+    expect(t.clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('other links and buttons of a card never pick it up', () => {
+    const t = setup();
+    for (const control of [
+      screen.getByRole('link', { name: 'Other' }),
+      screen.getByRole('button', { name: 'Edit' }),
+    ]) {
+      fireEvent.pointerDown(control, mouse);
+      move(250);
+      up(250);
+    }
+    expect(t.onStart).not.toHaveBeenCalled();
   });
 
   it('previews a target only once the pointer rests on it', () => {

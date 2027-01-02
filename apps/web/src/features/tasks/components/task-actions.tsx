@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 export function TaskActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   const { t } = useTranslation('tasks');
   return (
-    <span className="flex gap-1">
+    <span className="relative z-10 flex gap-1">
       <Button
         variant="ghost"
         size="icon"

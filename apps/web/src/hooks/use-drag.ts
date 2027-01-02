@@ -115,7 +115,9 @@ export function useDrag<T>(options: DragOptions<T>) {
     // Ctrl+click opens the context menu on a Mac; a pen scrolls the page instead of dragging
     if (!source || event.button !== 0 || event.ctrlKey || event.pointerType !== 'mouse') return;
     const control = (event.target as Element).closest(CONTROLS);
-    if (control && event.currentTarget.contains(control)) return;
+    // the link that covers a card is the card: pressed it opens, moved it drags
+    const through = control?.hasAttribute('data-drag-through');
+    if (control && !through && event.currentTarget.contains(control)) return;
     abort.current?.(false);
 
     const pointer = event.pointerId;

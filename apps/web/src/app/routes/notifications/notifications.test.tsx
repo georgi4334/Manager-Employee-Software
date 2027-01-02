@@ -20,6 +20,7 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/testing/server';
+import { comment, serveTalk, task } from '@/testing/task-fixtures';
 import { openAccountMenu, renderApp } from '@/testing/utils';
 
 const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -513,6 +514,28 @@ describe('notifications page', () => {
         `/tasks?project=${uuid(9)}&q=WEB-12`,
       ),
     );
+  });
+
+  it('opens the task somebody was mentioned on, at its newest comment', async () => {
+    const opened = task(12, { title: 'Fix the login page' });
+    serveTalk(opened, { pages: [[comment(1, 'Which browser was it?')]] });
+    server.use(http.get(`${API}/projects`, () => HttpResponse.json({ items: [], total: 0 })));
+    serve(() =>
+      list([
+        item(1, {
+          type: 'task.mentioned',
+          params: { projectId: uuid(9), taskId: opened.id, taskKey: 'WEB-12' },
+          link: '/tasks',
+        }),
+      ]),
+    );
+    const { router } = await renderApp('/notifications');
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /You were mentioned.*WEB-12/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Fix the login page' });
+    expect(await within(dialog).findByText('Which browser was it?')).toBeInTheDocument();
+    expect(router.state.location.search).toBe(`?task=${opened.id}`);
   });
 
   it('shows an empty state', async () => {

@@ -14,4 +14,7 @@ export interface ListParams {
 export const taskKeys = {
   all: ['tasks'] as const,
   list: (params: ListParams) => ['tasks', 'list', params] as const,
+  detail: (id: string) => ['tasks', 'detail', id] as const,
+  activity: (id: string) => ['tasks', 'activity', id] as const,
+  people: (id: string) => ['tasks', 'people', id] as const,
 };

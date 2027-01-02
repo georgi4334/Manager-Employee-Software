@@ -11,7 +11,9 @@ import { formatDay, formatNumber } from '@/utils/format';
 import { useUpdateTask } from '../api/update-task';
 import { useTaskErrors } from '../hooks/use-task-errors';
 import { STAGE } from '../utils/stages';
+import { CommentCount } from './comment-count';
 import { TaskActions } from './task-actions';
+import { TaskTitle } from './task-title';
 
 function Assignee({ task }: { task: Task }) {
   const { t } = useTranslation('tasks');
@@ -81,7 +83,7 @@ export function TaskCard({
   const keyLink = (
     <Link
       to={paths.projects.detail.getHref(task.project.id)}
-      className="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground hover:underline"
+      className="relative z-10 inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground hover:underline"
     >
       {task.key}
     </Link>
@@ -127,7 +129,7 @@ export function TaskCard({
   );
 
   return (
-    <li className="space-y-3 rounded-xl glass p-4">
+    <li className="relative space-y-3 rounded-xl glass glass-hover p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
         <span
           aria-hidden="true"
@@ -139,10 +141,11 @@ export function TaskCard({
           <StageIcon className="size-5" />
         </span>
         <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="break-words text-base font-semibold leading-snug">{task.title}</p>
+          <TaskTitle task={task} />
           <div className="flex flex-wrap items-center gap-1.5">
             {keyLink}
             {labels}
+            <CommentCount count={task.commentCount} />
           </div>
           {milestone}
         </div>
@@ -150,7 +153,7 @@ export function TaskCard({
           <Assignee task={task} />
           <Dates task={task} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 md:justify-end">
+        <div className="relative z-10 flex w-fit flex-wrap items-center gap-2 md:justify-end">
           {status}
           {task.canEdit && <TaskActions onEdit={onEdit} onDelete={onDelete} />}
         </div>

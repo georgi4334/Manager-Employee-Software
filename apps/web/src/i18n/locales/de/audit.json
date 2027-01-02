@@ -156,7 +156,8 @@
     "task": {
       "created": "Aufgabe angelegt",
       "updated": "Aufgabe geändert",
-      "deleted": "Aufgabe gelöscht"
+      "deleted": "Aufgabe gelöscht",
+      "comment_removed": "Kommentar zu einer Aufgabe entfernt"
     },
     "calendar": {
       "event_created": "Team- oder Firmentermin angelegt",

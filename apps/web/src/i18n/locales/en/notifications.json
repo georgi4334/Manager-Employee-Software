@@ -98,6 +98,16 @@
         "title": "New task for you",
         "settingsTitle": "Tasks assigned to you",
         "settingsHelp": "When somebody gives you a task."
+      },
+      "commented": {
+        "title": "New comment",
+        "settingsTitle": "Comments on tasks",
+        "settingsHelp": "When somebody comments on a task you have, lead or commented on."
+      },
+      "mentioned": {
+        "title": "You were mentioned",
+        "settingsTitle": "Mentions on tasks",
+        "settingsHelp": "When somebody mentions you in a comment."
       }
     },
     "timesheet": {

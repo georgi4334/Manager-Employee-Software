@@ -30,7 +30,13 @@ export function notificationHref({
     case 'review.released':
       return item(paths.reviews.detail, valid.reviewId);
     case 'task.assigned':
-      return paths.tasks.getHref({ project: valid.projectId ?? '', q: valid.taskKey ?? '' });
+      // those from before ADR 0053 only know its reference
+      return valid.taskId
+        ? paths.tasks.getHref({ task: valid.taskId })
+        : paths.tasks.getHref({ project: valid.projectId ?? '', q: valid.taskKey ?? '' });
+    case 'task.commented':
+    case 'task.mentioned':
+      return `${paths.tasks.getHref({ task: valid.taskId ?? '' })}#comments`;
     case 'calendar.invited':
     case 'calendar.response':
     case 'calendar.changed':

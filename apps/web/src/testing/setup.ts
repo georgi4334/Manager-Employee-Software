@@ -11,6 +11,9 @@ import { API, server, signedInHandlers, unhandledRequests } from './server';
 // paging tests timed out now and then. A longer wait only slows tests that would otherwise fail.
 configure({ asyncUtilTimeout: 3000 });
 
+// jsdom cannot scroll. New browsers answer with a promise; an effect that hands it on as its clean-up crashes the page.
+Element.prototype.scrollIntoView = () => Promise.resolve();
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
   // An API call nobody answers fails as a network error and would quietly test the error state instead.

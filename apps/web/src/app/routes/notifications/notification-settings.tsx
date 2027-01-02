@@ -33,6 +33,10 @@ function useTypeTitle() {
         return t('types.project.assigned.settingsTitle');
       case 'task.assigned':
         return t('types.task.assigned.settingsTitle');
+      case 'task.commented':
+        return t('types.task.commented.settingsTitle');
+      case 'task.mentioned':
+        return t('types.task.mentioned.settingsTitle');
       case 'calendar.invited':
         return t('types.calendar.invited.settingsTitle');
       case 'calendar.response':
@@ -167,6 +171,10 @@ function TypeHeading({ type }: { type: string }) {
         ];
       case 'task.assigned':
         return [t('types.task.assigned.settingsTitle'), t('types.task.assigned.settingsHelp')];
+      case 'task.commented':
+        return [t('types.task.commented.settingsTitle'), t('types.task.commented.settingsHelp')];
+      case 'task.mentioned':
+        return [t('types.task.mentioned.settingsTitle'), t('types.task.mentioned.settingsHelp')];
       case 'calendar.invited':
         return [
           t('types.calendar.invited.settingsTitle'),

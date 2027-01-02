@@ -563,6 +563,11 @@ describe('dashboard widgets with better views', () => {
       .map((li) => li.querySelector('p')?.textContent)
       .filter((text) => text && ['Later', 'Today', 'Late'].includes(text));
     expect(titles).toEqual(['Late', 'Today', 'Later']);
+    // each line opens its task
+    expect(within(tasks).getByRole('link', { name: /^Late(?!r)/ })).toHaveAttribute(
+      'href',
+      `/tasks?task=${uuid(3)}`,
+    );
     expect(within(tasks).getByText('1 day overdue').parentElement).toHaveClass('bg-danger');
     expect(within(tasks).getByText('Due today')).toHaveClass('bg-warning');
   });

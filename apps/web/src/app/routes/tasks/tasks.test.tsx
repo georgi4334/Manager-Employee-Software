@@ -20,33 +20,8 @@ import {
   userWithPermissions,
   userWithRole,
 } from '@/testing/server';
+import { DAN, MIA, P1, task, uuid } from '@/testing/task-fixtures';
 import { expectDialogLocked, holdRequest, renderApp } from '@/testing/utils';
-
-const uuid = (n: number) => `0192f5a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const P1 = uuid(1);
-const DAN = { id: uuid(70), firstName: 'Dan', lastName: 'Dev' };
-const MIA = { id: uuid(60), firstName: 'Mia', lastName: 'Manager' };
-
-const task = (n: number, o: Partial<Task> = {}): Task => ({
-  id: uuid(500 + n),
-  key: `WEB-${n}`,
-  number: n,
-  project: { id: P1, code: 'WEB', name: 'Website' },
-  milestone: null,
-  title: `Task ${n}`,
-  description: null,
-  type: 'functional',
-  status: 'todo',
-  priority: 'normal',
-  assignee: DAN,
-  estimateHours: null,
-  dueDate: null,
-  doneOn: null,
-  overdue: false,
-  canEdit: true,
-  canMove: true,
-  ...o,
-});
 
 const summary = (o: Partial<ProjectSummary> = {}): ProjectSummary => ({
   id: P1,

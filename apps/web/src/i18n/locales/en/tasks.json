@@ -55,11 +55,13 @@
     "lowPriority": "Low priority",
     "status": "Status of {{key}}",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "comments_one": "{{count}} comment",
+    "comments_other": "{{count}} comments"
   },
   "delete": {
     "title": "Delete this task?",
-    "text": "“{{title}}” is deleted for everyone. This cannot be undone.",
+    "text": "“{{title}}” is deleted for everyone, together with its comments. This cannot be undone.",
     "confirm": "Yes, delete it"
   },
   "form": {
@@ -116,5 +118,41 @@
     "empty": "Nothing here",
     "hint": "Drag a card to another column to change its status, or use its status list.",
     "moved": "{{key}} moved to {{status}}"
+  },
+  "details": {
+    "title": "Task",
+    "noDescription": "No description.",
+    "gone": "This task no longer exists, or you are not allowed to see it."
+  },
+  "comments": {
+    "title": "Comments",
+    "titleCount": "Comments ({{count}})",
+    "empty": "No comments yet.",
+    "earlier": "Show earlier",
+    "write": "Write a comment",
+    "placeholder": "Write a comment…",
+    "send": "Send",
+    "sending": "Sending…",
+    "mention": "Mention somebody",
+    "people": "People you can mention",
+    "found_one": "{{count}} person. Press Enter to mention them.",
+    "found_other": "{{count}} people. Choose with the arrow keys and press Enter.",
+    "nobody": "Nobody else is on this task yet.",
+    "readers": "Everybody who can see this task can read it.",
+    "readOnly": "Only people with an employee record can write comments.",
+    "today": "Today, {{time}}",
+    "edited": "edited",
+    "edit": "Edit your comment",
+    "delete": "Delete the comment by {{name}}",
+    "deleteQuestion": "Delete this comment?",
+    "deleteConfirm": "Yes, delete it",
+    "moved": "{{name}} moved it to “{{status}}”",
+    "movedBySomebody": "Moved to “{{status}}”",
+    "problem": {
+      "tooLong": "At most {{max}} characters.",
+      "tooManyMentions": "At most {{max}} people can be mentioned.",
+      "unknownEmployee": "Somebody you mentioned is no longer on this task. Take the name out and send it again.",
+      "gone": "This comment or task no longer exists."
+    }
   }
 }
