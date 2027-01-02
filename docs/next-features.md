@@ -45,8 +45,6 @@ Collected on 2027-01-01, most useful first. Nothing here is decided.
 
 ## Small open points
 
-1. **Long names in Attendance › Team, on a phone.** In the list of days the name is squeezed into a narrow column and can run into the hours.
-   Put the hours on a line of their own when there is not enough room (`features/attendance/components/day-card.tsx`), and check at 375px in German.
-2. **The first real release.** Step 6 of [ADR 0050](adr/0050-safer-releases.md). It starts with the owner, who creates the accounts
+1. **The first real release.** Step 6 of [ADR 0050](adr/0050-safer-releases.md). It starts with the owner, who creates the accounts
    (Neon, Render, Cloudflare, Resend) with the [runbook](deployment.md). Passwords and keys never go into a chat. It is also the first
    time Google, Outlook and an iPhone can read a calendar link ([ADR 0054](adr/0054-calendar-link.md)); the runbook says what to look at.

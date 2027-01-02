@@ -24,20 +24,23 @@ export function DayCard({ day, showEmployee }: { day: AttendanceDay; showEmploye
   return (
     <li className="rounded-xl glass p-4">
       <article aria-label={showEmployee ? `${name}, ${date}` : date} className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {showEmployee && (
-            <span
-              aria-hidden="true"
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground"
-            >
-              {initials(day.employee)}
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{showEmployee ? name : date}</p>
-            {showEmployee && <p className="text-sm text-muted-foreground">{date}</p>}
+        {/* as wide as the name is: the hours move to a line of their own before the name has to shrink */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-auto items-center gap-3">
+            {showEmployee && (
+              <span
+                aria-hidden="true"
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground"
+              >
+                {initials(day.employee)}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-semibold">{showEmployee ? name : date}</p>
+              {showEmployee && <p className="text-sm text-muted-foreground">{date}</p>}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <span className="text-lg font-semibold tabular-nums">{duration(day.minutes)}</span>
             <LevelPill level={day.level} />
           </div>

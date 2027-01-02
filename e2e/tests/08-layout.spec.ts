@@ -22,6 +22,43 @@ test('no page scrolls sideways on a phone in German', async ({ page }) => {
   expect(wide).toEqual([]);
 });
 
+test('a long name in the days of the team keeps its room beside the hours', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await signIn(page, ADMIN_EMAIL);
+  await page.evaluate(() => localStorage.setItem('intime.language', 'de'));
+  const names = [
+    ['Maximiliane-Charlotte', 'Schwarzenberger-Hohenstein'],
+    ['Wolfeschlegelsteinhausenbergerdorff', 'Ng'],
+  ];
+  await page.route('**/attendance/days?*', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { items: { employee: object }[] };
+    body.items.forEach((day, i) => {
+      const [firstName, lastName] = names[i % names.length]!;
+      day.employee = { ...day.employee, firstName, lastName };
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto('/attendance?tab=team');
+  for (const name of names) {
+    const card = page.getByRole('article', { name: name.join(' ') }).first();
+    await card.scrollIntoViewIfNeeded();
+    const text = await card.getByText(name.join(' '), { exact: true }).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const { right, bottom } = range.getBoundingClientRect();
+      return { right, bottom, width: element.clientWidth };
+    });
+    const hours = (await card
+      .getByText(/^\d+ Std\. \d+ Min\.$/)
+      .first()
+      .boundingBox())!;
+    expect(text.width, 'room for the name').toBeGreaterThan(200);
+    expect(text.right, 'the name stays in the card').toBeLessThanOrEqual(375 - 32);
+    expect(hours.y, 'the hours are on a line of their own').toBeGreaterThanOrEqual(text.bottom - 1);
+  }
+});
+
 // Beside the side menu the header is at its narrowest; what does not fit is cut off and cannot be scrolled to.
 test('the whole header is in view on tablets and small laptops', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
