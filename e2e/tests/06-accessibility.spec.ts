@@ -209,6 +209,27 @@ for (const variant of variants) {
       await meetingForm.getByRole('button', { name: 'Find a time' }).click();
       await meetingForm.getByRole('list', { name: 'Suggested times' }).waitFor();
       found.push(...(await scan(page, '/calendar (1:1 with free times)')));
+      // connecting another calendar, step by step; the address is ended again
+      await settle(page, '/calendar?connect=1');
+      const connect = page.getByRole('dialog');
+      await connect.getByRole('button', { name: 'iPhone or Mac', exact: true }).click();
+      for (const part of await connect.getByRole('switch').all())
+        await part.uncheck({ force: true });
+      await connect.getByRole('button', { name: 'Create address' }).click();
+      await connect.getByText('Pick at least one.').waitFor();
+      found.push(...(await scan(page, '/calendar (connect, parts)')));
+      await connect.getByText('Events', { exact: true }).click();
+      await connect.getByRole('button', { name: 'Create address' }).click();
+      await connect.getByLabel('Your private address').waitFor();
+      found.push(...(await scan(page, '/calendar (connect, address)')));
+      await connect.getByRole('button', { name: 'Done' }).click();
+      const end = connect.getByRole('button', { name: 'Disconnect iPhone or Mac' });
+      await end.last().waitFor();
+      found.push(...(await scan(page, '/calendar (connected calendars)')));
+      await end.last().click();
+      found.push(...(await scan(page, '/calendar (disconnect question)')));
+      await connect.getByRole('button', { name: 'Disconnect', exact: true }).click();
+      await connect.getByText('Add a calendar').waitFor();
       await settle(page, '/leave');
       await page.getByRole('button', { name: 'Request leave' }).click();
       await page.getByRole('dialog', { name: 'Request leave' }).waitFor();

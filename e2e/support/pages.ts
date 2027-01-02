@@ -16,6 +16,7 @@ export const SIGNED_IN = [
   '/calendar?view=week',
   '/calendar?view=day',
   '/calendar?view=agenda',
+  '/calendar?connect=1',
   '/notifications',
   '/notifications/settings',
   '/projects',
