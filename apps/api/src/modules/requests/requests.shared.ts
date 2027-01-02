@@ -43,9 +43,14 @@ export async function reachablePerson(tx: TenantTx, id: string) {
   return { id, firstName, lastName, userId: user.id };
 }
 
-/** Until the transaction ends nobody can deactivate this person: a request cannot slip past a departure. */
+/** Until the transaction ends nobody can deactivate this person or end their part: a request cannot slip past that. */
 export async function holdEmployee(tx: TenantTx, id: string): Promise<void> {
   await tx.$queryRaw`SELECT "id" FROM "employee" WHERE "id" = ${id}::uuid FOR SHARE`;
+}
+
+/** Waits for requests that are being sent to this person right now, and holds back new ones. */
+export async function claimEmployee(tx: TenantTx, id: string): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "employee" WHERE "id" = ${id}::uuid FOR NO KEY UPDATE`;
 }
 
 /** Whom a kind names for this person; null = HR, also when it would be the person themself. */

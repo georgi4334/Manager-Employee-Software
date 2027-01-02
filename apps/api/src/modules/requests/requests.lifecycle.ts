@@ -2,7 +2,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { EmployeeLifecycle } from '../../common/lifecycle/employee-lifecycle.js';
 import { RequestsService } from './requests.service.js';
 
-/** A leaver's open requests end, and what they took care of goes to HR (ADR 0055). */
+/** A leaver's open requests end. What they, or somebody who cannot sign in any more, took care of goes to HR (ADR 0055). */
 @Injectable()
 export class RequestsLifecycle implements OnModuleInit {
   constructor(
@@ -14,6 +14,7 @@ export class RequestsLifecycle implements OnModuleInit {
     this.lifecycle.register({
       name: 'requests',
       deactivated: (tx, { employeeId }) => this.service.onEmployeeDeactivated(tx, employeeId),
+      accountDisabled: (tx, { userId }) => this.service.onAccountDisabled(tx, userId),
     });
   }
 }

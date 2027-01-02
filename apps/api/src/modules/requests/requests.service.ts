@@ -17,6 +17,7 @@ import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { OutboxService } from '../notifications/outbox.service.js';
 import { inKindOrder } from './request-kinds.service.js';
 import {
+  claimEmployee,
   holdEmployee,
   hrGroupUserIds,
   inHrGroup,
@@ -125,11 +126,11 @@ export class RequestsService {
       const kind = await tx.requestKind.findFirst({ where: { id: body.kindId, isActive: true } });
       if (!kind) throw invalid('kindId', 'unknown_kind', 'This kind does not exist or is off');
 
-      // The handler first, then the sender: a departure holds the leaver's row before it touches their reports.
-      const named = namedHandler(kind, sender);
-      if (named) await holdEmployee(tx, named);
+      // The sender first, then the handler, like a departure: it moves the reports up before it ends the leaver's
+      // record. The other way round the two could wait for each other. The manager counts as of then.
       await holdEmployee(tx, sender.id);
-      await this.sender(tx, actor);
+      const named = namedHandler(kind, await this.sender(tx, actor));
+      if (named) await holdEmployee(tx, named);
       const handler = named ? await reachablePerson(tx, named) : null;
 
       const row = await tx.request.create({
@@ -184,6 +185,21 @@ export class RequestsService {
       where: { handlerEmployeeId: employeeId },
       data: { handler: 'hr', handlerEmployeeId: null },
     });
+    await this.handToHr(tx, employeeId);
+  }
+
+  /** Somebody cannot sign in any more but stays: HR takes over what they had to do. Their own requests stay. */
+  async onAccountDisabled(tx: TenantTx, userId: string): Promise<void> {
+    const employee = await tx.employee.findFirst({ where: { userId }, select: { id: true } });
+    if (!employee) return;
+    await claimEmployee(tx, employee.id);
+    await this.handToHr(tx, employee.id);
+  }
+
+  // ----- helpers -------------------------------------------------------------------------------
+
+  /** The open requests somebody takes care of go to the HR group, which is told. */
+  private async handToHr(tx: TenantTx, employeeId: string): Promise<void> {
     const left = await tx.request.findMany({
       where: { handlerEmployeeId: employeeId, status: OPEN },
       select: { id: true, employee: { select: { userId: true } } },
@@ -197,8 +213,6 @@ export class RequestsService {
       await this.announce(tx, row.id, await hrGroupUserIds(tx, row.employee.userId));
     }
   }
-
-  // ----- helpers -------------------------------------------------------------------------------
 
   /**
    * One step of a request. The update only counts on the status the step starts from, so of two people who act at the

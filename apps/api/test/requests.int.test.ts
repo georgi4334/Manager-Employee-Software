@@ -11,6 +11,8 @@ import {
   type RequestItem,
   type RequestKind,
 } from '@intime/contracts';
+import { readFileSync } from 'node:fs';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SystemPrismaService } from '../src/infrastructure/prisma/system-prisma.service.js';
 import { TenantContext, type TenantTx } from '../src/infrastructure/tenancy/tenant-context.js';
@@ -144,6 +146,48 @@ describe.skipIf(!urls)('simple requests over HTTP (real database)', () => {
         ['access', null, 'manager'],
         ['certificate', null, 'hr'],
       ]);
+    });
+
+    it('gives workspaces from before the feature theirs, also as an ordinary owner of the tables', async () => {
+      const file = new URL(
+        '../prisma/migrations/20270102160000_request_kinds_backfill/migration.sql',
+        import.meta.url,
+      );
+      const sql = readFileSync(file, 'utf8').replace(/^(BEGIN|COMMIT);$/gm, '');
+      const owner = new pg.Client({ connectionString: urls!.owner });
+      await owner.connect();
+      try {
+        // Everything here is rolled back.
+        await owner.query(`
+          BEGIN;
+          CREATE ROLE intime_plain_owner NOLOGIN NOSUPERUSER NOBYPASSRLS;
+          GRANT ALL ON SCHEMA public TO intime_plain_owner;
+          ALTER TABLE tenant OWNER TO intime_plain_owner;
+          ALTER TABLE request_kind OWNER TO intime_plain_owner;`);
+        const count = async (tenantId: string) =>
+          (
+            await owner.query<{ key: string; handler: string }>(
+              'SELECT key, handler FROM request_kind WHERE tenant_id = $1 ORDER BY key',
+              [tenantId],
+            )
+          ).rows;
+        const before = await count(acme.tenantId);
+        await owner.query('DELETE FROM request_kind WHERE tenant_id = $1', [globex.tenantId]);
+        await owner.query(`SET LOCAL ROLE intime_plain_owner; ${sql}; RESET ROLE;`);
+        expect(await count(globex.tenantId)).toEqual([
+          { key: 'access', handler: 'manager' },
+          { key: 'certificate', handler: 'hr' },
+          { key: 'equipment', handler: 'manager' },
+        ]);
+        expect(await count(acme.tenantId)).toEqual(before);
+        const { rows } = await owner.query(
+          `SELECT relname FROM pg_class WHERE relname IN ('tenant', 'request_kind') AND relforcerowsecurity`,
+        );
+        expect(rows).toHaveLength(2);
+      } finally {
+        await owner.query('ROLLBACK');
+        await owner.end();
+      }
     });
 
     it('lets HR add, rename, switch off and hand over a kind, and audits the fields only', async () => {
@@ -510,6 +554,77 @@ describe.skipIf(!urls)('simple requests over HTTP (real database)', () => {
         expect(first).toBe('waits');
       });
       expect((await sending!).handler).toBeNull();
+    });
+
+    it('goes to the new manager when the old one is leaving at that moment', async () => {
+      const ida = await onboard(acme, 'ida', 'manager');
+      const ole = await onboard(acme, 'ole');
+      await reportTo(ole, ida);
+      let sending: Promise<RequestItem> | undefined;
+      // in the order of a deactivation: the reports move up, then the leaver's record ends
+      await system.$transaction(async (tx) => {
+        await tx.employee.update({
+          where: { id: ole.employeeId },
+          data: { managerId: ron.employeeId },
+        });
+        sending = sent(ole, kinds.equipment);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await tx.employee.update({ where: { id: ida.employeeId }, data: { status: 'inactive' } });
+      });
+      expect((await sending!).handler?.id).toBe(ron.employeeId);
+    });
+
+    it('goes to HR when whoever takes care of it cannot sign in any more', async () => {
+      const kai = await onboard(acme, 'kai', 'manager');
+      const liv = await onboard(acme, 'liv');
+      await reportTo(liv, kai);
+      const waiting = await sent(liv, kinds.equipment);
+      const approved = await sent(liv, kinds.access);
+      await approve(kai, approved.id);
+      const declined = await sent(liv, kinds.access);
+      await decline(kai, declined.id);
+      const own = await sent(kai, kinds.certificate);
+
+      const { userId } = await system.employee.findUniqueOrThrow({ where: { id: kai.employeeId } });
+      const disabled = await acme.admin.agent.post(`/api/v1/users/${userId}/disable`);
+      expect(disabled.status, JSON.stringify(disabled.body)).toBe(200);
+
+      const handled = await ids(hanna, 'handle');
+      expect(handled).toEqual(expect.arrayContaining([waiting.id, approved.id, own.id]));
+      expect(handled).not.toContain(declined.id);
+      expect(await notesOf(hanna, 'request.received')).toContainEqual({ requestId: waiting.id });
+      expect((await act(hanna, approved.id, 'done')).status).toBe(200);
+      // the person is still there, so what they asked for stays open
+      expect((await system.request.findUniqueOrThrow({ where: { id: own.id } })).status).toBe(
+        'waiting',
+      );
+    });
+
+    it('goes to HR also when it is sent while the account is being disabled', async () => {
+      const leo = await onboard(acme, 'leo', 'manager');
+      const zoe = await onboard(acme, 'zoe');
+      await reportTo(zoe, leo);
+      const { userId } = await system.employee.findUniqueOrThrow({ where: { id: leo.employeeId } });
+      let disabling: Promise<number> | undefined;
+      // A request that is being sent: it holds the handler and is not committed yet.
+      const id = await asTenant(acme.tenantId, async (tx) => {
+        await tx.$queryRaw`SELECT id FROM employee WHERE id = ${leo.employeeId}::uuid FOR SHARE`;
+        disabling = acme.admin.agent
+          .post(`/api/v1/users/${userId}/disable`)
+          .then((res) => res.status);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        const row = await tx.request.create({
+          data: {
+            employeeId: zoe.employeeId,
+            kindId: kinds.equipment.id,
+            body: 'Just in time',
+            handlerEmployeeId: leo.employeeId,
+          },
+        });
+        return row.id;
+      });
+      expect(await disabling).toBe(200);
+      expect(await ids(hanna, 'handle')).toContain(id);
     });
 
     it('exports what a person sent and answered, and erases both', async () => {

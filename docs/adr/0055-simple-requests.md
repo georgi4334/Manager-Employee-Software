@@ -34,7 +34,8 @@ A person picks a kind, writes up to 500 characters and sends it. Whoever takes c
   are translated like the built-in leave types (ADR 0008). Giving one a name replaces the translation.
 - HR adds, renames and switches off kinds (at most 30, names are unique without regard to case). A kind is never deleted, as old requests point to it.
   Old requests show its name of today.
-- Workspaces that exist already get the three from the migration, new ones from `TenantProvisioningService`.
+- Workspaces that exist already get the three from a migration (`request_kinds_backfill`: the first one missed them where the table owner is bound
+  by RLS), new ones from `TenantProvisioningService`.
 
 ### 3. Who takes care of a request
 
@@ -64,7 +65,11 @@ A manager or a named person needs no permission for what was sent to them, like 
 ### 5. Somebody leaves
 
 In the transaction of the deactivation: their own open requests become `withdrawn`; open requests they took care of go to the HR group, which is told;
-kinds that named them go to HR. Sending locks the employee rows it relies on, so a request cannot slip past a departure at the same moment.
+kinds that named them go to HR. Sending locks the employee rows it relies on, the sender first and then who takes care
+(the order of a deactivation, so the two never wait for each other), and a request cannot slip past a departure at the same moment.
+
+When an administrator only disables an account and the person stays, the open requests they took care of go to the HR group too: nobody could
+decide them. Their own requests and the kinds that name them stay; while they cannot sign in, new requests go to HR anyway.
 
 ### 6. Notifications and audit
 
