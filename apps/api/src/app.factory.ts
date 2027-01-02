@@ -8,6 +8,8 @@ import { TenantContext } from './infrastructure/tenancy/tenant-context.js';
 
 export const API_PREFIX = 'api/v1';
 const UNPREFIXED_ROUTES = ['health/live', 'health/ready'];
+/** Asked by machines on a schedule: the host, and the calendars people connected (ADR 0054). Nobody is there then. */
+const UNATTENDED_PATHS = ['/health', `/${API_PREFIX}/calendar/feed/`];
 
 /** Shared by main.ts and the e2e tests so tests exercise the real HTTP setup. */
 export function configureApp(app: NestExpressApplication, env: Env): void {
@@ -20,10 +22,12 @@ export function configureApp(app: NestExpressApplication, env: Env): void {
   const tenantContext = app.get(TenantContext);
   app.use((_req: unknown, _res: unknown, next: () => void) => tenantContext.runEmpty(next));
 
-  // Real requests keep the background worker sweeping; health probes (pinged by the host) must not.
+  // People's requests keep the background worker sweeping; what runs on a schedule would keep the database awake.
   const activity = app.get(ActivityTracker);
   app.use((req: { path: string }, _res: unknown, next: () => void) => {
-    if (!req.path.startsWith('/health')) activity.touch();
+    // routes do not care about capitals
+    const path = req.path.toLowerCase();
+    if (!UNATTENDED_PATHS.some((start) => path.startsWith(start))) activity.touch();
     next();
   });
 

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Public } from '../src/common/auth/decorators.js';
 import { AppException } from '../src/common/errors/app-exception.js';
 import { ZodValidationPipe } from '../src/common/pipes/zod-validation.pipe.js';
+import { ActivityTracker } from '../src/infrastructure/activity/activity-tracker.js';
 import { TenantContext } from '../src/infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../src/infrastructure/tenancy/tenant-db.service.js';
 import { createTestApp, testEnv } from './helpers.js';
@@ -55,6 +56,22 @@ class TestController {
     return body;
   }
 }
+
+describe('what counts as somebody using the app', () => {
+  it.each([
+    ['/api/v1/auth/me', true],
+    ['/api/v1/calendar/links', true],
+    ['/health/live', false],
+    // Another calendar looks by itself, at night too: it must not keep the database awake (ADR 0054).
+    ['/api/v1/calendar/feed/wrong.ics', false],
+    ['/API/v1/Calendar/Feed/wrong.ics', false],
+  ])('%s: %s', async (path, counts) => {
+    const http = await start();
+    const touch = vi.spyOn(app!.get(ActivityTracker), 'touch');
+    await http.get(path);
+    expect(touch).toHaveBeenCalledTimes(counts ? 1 : 0);
+  });
+});
 
 const dbUp = { $queryRaw: vi.fn().mockResolvedValue([1]), $disconnect: vi.fn() };
 let app: NestExpressApplication | undefined;
