@@ -45,6 +45,8 @@ const TASK = {
   project: { select: { code: true, leadEmployeeId: true } },
 } satisfies Prisma.TaskSelect;
 type TaskRow = Prisma.TaskGetPayload<{ select: typeof TASK }>;
+const involved = (task: TaskRow) =>
+  [task.project.leadEmployeeId, task.assigneeEmployeeId].filter((id) => id !== null);
 
 /** The talk on a task: comments, and the moves in between (docs/adr/0053-comments-on-tasks.md). */
 @Injectable()
@@ -84,7 +86,7 @@ export class TaskActivityService {
       const task = await this.findTask(tx, actor, taskId);
       const me = await this.access.ownEmployeeId(tx, actor);
       const items = await tx.employee.findMany({
-        where: { AND: [this.mentionable(task), me ? { id: { not: me } } : {}] },
+        where: { AND: [await this.mentionable(tx, task), me ? { id: { not: me } } : {}] },
         select: PERSON,
         orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }, { id: 'asc' }],
       });
@@ -163,25 +165,41 @@ export class TaskActivityService {
 
   // ----- rules ---------------------------------------------------------------------------------
 
-  /** Active people who lead the project, are on it, have the task or commented on it. */
-  private mentionable(task: TaskRow): Prisma.EmployeeWhereInput {
-    const named = [task.project.leadEmployeeId, task.assigneeEmployeeId].filter(
-      (id) => id !== null,
-    );
-    return {
-      status: 'active',
-      OR: [
-        { id: { in: named } },
-        { projectAssignments: { some: { projectId: task.projectId } } },
-        { taskActivity: { some: { taskId: task.id, kind: 'comment' } } },
-      ],
-    };
+  /** The project lead, whoever has the task and the people on the project. */
+  private async peopleOn(tx: TenantTx, task: TaskRow): Promise<string[]> {
+    const staffed = await tx.projectAssignment.findMany({
+      where: { projectId: task.projectId },
+      select: { employeeId: true },
+    });
+    return [...new Set([...involved(task), ...staffed.map((row) => row.employeeId)])];
+  }
+
+  /**
+   * Active people of the task, and whoever commented on it and can still see it: nobody else would be told, and the
+   * author would wait for an answer that cannot come.
+   */
+  private async mentionable(tx: TenantTx, task: TaskRow): Promise<Prisma.EmployeeWhereInput> {
+    const onTask = await this.peopleOn(tx, task);
+    const commented = await tx.employee.findMany({
+      where: {
+        status: 'active',
+        userId: { not: null },
+        id: { notIn: onTask },
+        taskActivity: { some: { taskId: task.id, kind: 'comment' } },
+      },
+      select: { id: true, userId: true },
+    });
+    const ids = [...onTask];
+    for (const person of commented) {
+      if (await this.stillSees(tx, person.userId!, onTask)) ids.push(person.id);
+    }
+    return { status: 'active', id: { in: ids } };
   }
 
   private async checkMentions(tx: TenantTx, task: TaskRow, ids: readonly string[]): Promise<void> {
     if (ids.length === 0) return;
     const known = await tx.employee.count({
-      where: { AND: [{ id: { in: [...ids] } }, this.mentionable(task)] },
+      where: { AND: [{ id: { in: [...ids] } }, await this.mentionable(tx, task)] },
     });
     if (known !== ids.length) {
       throw invalid(
@@ -203,15 +221,12 @@ export class TaskActivityService {
     mentioned: readonly string[],
     isNew: boolean,
   ): Promise<void> {
-    const involved = [task.project.leadEmployeeId, task.assigneeEmployeeId].filter(
-      (id) => id !== null,
-    );
     const people = await tx.employee.findMany({
       where: {
         status: 'active',
         userId: { not: null },
         OR: [
-          { id: { in: [...mentioned, ...(isNew ? involved : [])] } },
+          { id: { in: [...mentioned, ...(isNew ? involved(task) : [])] } },
           ...(isNew ? [{ taskActivity: { some: { taskId: task.id, kind: 'comment' } } }] : []),
         ],
       },
@@ -220,11 +235,7 @@ export class TaskActivityService {
     const others = people.filter((person) => person.userId !== actor.userId);
     if (others.length === 0) return;
 
-    const staffed = await tx.projectAssignment.findMany({
-      where: { projectId: task.projectId },
-      select: { employeeId: true },
-    });
-    const onTask = [...new Set([...involved, ...staffed.map((row) => row.employeeId)])];
+    const onTask = await this.peopleOn(tx, task);
     const params = {
       projectId: task.projectId,
       taskId: task.id,

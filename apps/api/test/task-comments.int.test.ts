@@ -302,6 +302,27 @@ describe.skipIf(!testDbUrls())('comments on tasks (real database)', () => {
       expect((await activity(dan)).items).toEqual([]);
     });
 
+    it('somebody who wrote there and can no longer see the task is neither offered nor accepted', async () => {
+      const own = await makeProject(hr, { leadEmployeeId: mia.employeeId, status: 'active' });
+      const place = await staffed(hr, own.id, {
+        employeeId: gus.employeeId,
+        allocationPct: 10,
+        fromDate: today,
+      });
+      const other = await newTask({ assigneeEmployeeId: undefined }, own.id);
+      await said(gus, 'I am on it', other.id);
+      expect(await people(mia, other.id)).toEqual(['gus']);
+      const left = await hr.agent.delete(`${api}/projects/${own.id}/assignments/${place.id}`);
+      expect(left.status, JSON.stringify(left.body)).toBe(204);
+      expect(await people(mia, other.id)).toEqual([]);
+      expect(errorBody(await post(mia, at(gus), other.id)).details).toEqual([
+        expect.objectContaining({ path: 'text', code: 'unknown_employee' }),
+      ]);
+      // HR sees every task, so they can still be asked
+      await said(hr, 'Let me know', other.id);
+      expect(await people(mia, other.id)).toEqual(['hrx']);
+    });
+
     it('editing keeps an old mention of somebody who left, and refuses a new one', async () => {
       const lea = await onboard(acme, 'lea');
       await staffed(hr, project.id, {

@@ -57,12 +57,13 @@ No new permission.
 A mention is stored as `@[<employee id>]` inside the text, never as a name. The API sends the names of the mentioned people
 along, read at that moment. So a new name is right everywhere, and the name of an erased person is gone from the comments of others.
 
-Who can be mentioned (`GET /tasks/:id/people`): the project lead, the people on the project, whoever has the task and whoever
-commented, as long as they are active. Any other id is refused (`unknown_employee`), so a mention never tells somebody about a project they
-have nothing to do with. Editing checks only the people who are new in the text. At most 10 people per comment.
+Who can be mentioned (`GET /tasks/:id/people`): the project lead, the people on the project, whoever has the task, and whoever
+commented and can still see the task, as long as they are active. Somebody who left the project would not be told, so they are not
+offered. Any other id is refused (`unknown_employee`), so a mention never tells somebody about a project they have nothing to do with. Editing checks only the people who are new in the text. At most 10 people per comment.
 
-In the browser the box holds plain text. A name from that list after an @ is a mention, whether it was picked or typed; two people with the same name
-get a number.
+In the browser the box holds plain text. A name from that list after an @ is a mention, whether it was picked or typed; capitals and accents
+do not matter, and two people with the same name get a number. While the list is not there yet, a text with an @ and a name is held back
+with a reason, instead of being sent without the mention.
 
 ### 5. Who is told
 
