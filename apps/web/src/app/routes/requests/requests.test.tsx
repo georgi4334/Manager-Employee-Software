@@ -293,16 +293,24 @@ describe('requests to handle', () => {
     expect(calls.step).toEqual([[`${uuid(702)}/done`, null]]);
   });
 
-  it('says so when somebody was faster', async () => {
-    serve({ handle: [approved] });
+  it.each([
+    ['says that it is done', true, 'Done for Dan Dev'],
+    ['says so when somebody was faster', false, /has changed in the meantime/],
+  ])('%s, although the card is gone by then', async (_what, works, text) => {
+    const handle = [approved];
+    serve({ handle });
     server.use(
-      http.post(`${API}/requests/:id/done`, () =>
-        errorResponse('CONFLICT', 409, { params: { field: 'status' } }),
-      ),
+      http.post(`${API}/requests/:id/done`, () => {
+        handle.length = 0;
+        return works
+          ? HttpResponse.json(approved)
+          : errorResponse('CONFLICT', 409, { params: { field: 'status' } });
+      }),
     );
     await renderApp('/requests?tab=handle');
     await userEvent.click(screen.getByRole('button', { name: /^Mark done/ }));
-    expect(await screen.findByText(/has changed in the meantime/)).toBeInTheDocument();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Mark done/ })).not.toBeInTheDocument();
   });
 
   it('shows everybody the list, with its count in the menu', async () => {

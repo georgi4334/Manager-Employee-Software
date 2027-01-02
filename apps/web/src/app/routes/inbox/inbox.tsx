@@ -1,4 +1,4 @@
-import { Inbox } from 'lucide-react';
+import { Inbox, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInbox, countByKind, INBOX_KINDS } from '@/app/inbox/use-inbox';
@@ -6,6 +6,8 @@ import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { SkeletonGroup, SkeletonCard } from '@/components/ui/skeleton';
 import { TabList } from '@/components/ui/tabs';
+import { BottomToast } from '@/components/ui/toast';
+import { DecideDialog, type Deciding } from '@/features/requests/components/decide-dialog';
 import { useMessages } from '@/hooks/use-messages';
 import { BulkBar } from './bulk-bar';
 import { Group } from './group';
@@ -14,12 +16,15 @@ import { Row } from './row';
 
 /** "Waiting for me" (docs/adr/0038-waiting-for-me.md): everything that needs the user's decision, in one place. */
 export default function InboxPage() {
-  const { t } = useTranslation('inbox');
+  const { t } = useTranslation(['inbox', 'requests']);
   const messages = useMessages();
   const inbox = useInbox();
   const [filter, setFilter] = useState<Filter>('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [said, setSaid] = useState('');
+  const [failed, setFailed] = useState<{ text: string; stamp: number } | null>(null);
+  const [deciding, setDeciding] = useState<Deciding | null>(null);
+  const [declining, setDeclining] = useState(false);
   const counts = countByKind(inbox.items);
   const shown = inbox.items.filter((i) => filter === 'all' || i.kind === filter);
   // Only what is on screen is decided: a selection hidden by the filter stays put but is not acted on.
@@ -113,6 +118,11 @@ export default function InboxPage() {
                     item={item}
                     selected={selected.has(item.key)}
                     onToggle={() => toggle(item.key)}
+                    onFailed={(text) => setFailed({ text, stamp: Date.now() })}
+                    onDecline={(request) => {
+                      setDeciding({ request, decision: 'declined' });
+                      setDeclining(true);
+                    }}
                     onDone={(text) => {
                       setSaid(text);
                       setSelected((s) => {
@@ -128,6 +138,22 @@ export default function InboxPage() {
         })
       )}
 
+      <DecideDialog
+        open={declining}
+        deciding={deciding}
+        onClose={() => setDeclining(false)}
+        onDecided={(text) => {
+          setDeclining(false);
+          setSaid(text);
+        }}
+      />
+      <BottomToast
+        message={failed?.text ?? null}
+        stamp={failed?.stamp ?? 0}
+        icon={<TriangleAlert className="size-5" />}
+        dismissLabel={t('requests:dismiss')}
+        onDismiss={() => setFailed(null)}
+      />
       <BulkBar
         items={selectable}
         onClear={() => setSelected(new Set())}

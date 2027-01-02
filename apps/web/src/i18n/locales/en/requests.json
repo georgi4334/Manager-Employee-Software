@@ -91,7 +91,7 @@
     "switchedOn": "{{name}} is on"
   },
   "rule": {
-    "status": "This request has changed in the meantime. Reload the page.",
+    "status": "This request has changed in the meantime.",
     "name": "There is already a kind with this name.",
     "limit": "There are already 30 kinds.",
     "unknown_kind": "You can no longer ask for this. Pick something else.",

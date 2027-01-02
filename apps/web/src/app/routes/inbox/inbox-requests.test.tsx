@@ -75,15 +75,44 @@ describe('requests in Waiting for me', () => {
     expect(await main().findByText('Nothing is waiting for you. Well done.')).toBeInTheDocument();
   });
 
-  it('says so when somebody was faster', async () => {
-    serve([request(1)]);
+  /** Somebody else settled it: every step is refused and the request is gone from the next list. */
+  function somebodyWasFaster(first: RequestItem) {
+    let items = [first];
     server.use(
-      http.post(`${API}/requests/:id/decide`, () =>
-        errorResponse('CONFLICT', 409, { params: { field: 'status' } }),
+      http.get(`${API}/requests`, () =>
+        HttpResponse.json({ items, total: items.length, page: 1, pageSize: 25 }),
       ),
+      http.post(`${API}/requests/:id/:step`, () => {
+        items = [];
+        return errorResponse('CONFLICT', 409, { params: { field: 'status' } });
+      }),
     );
+  }
+
+  it.each([
+    ['Approve the request of Dan Dev', request(1)],
+    [
+      'Mark the request of Dan Dev as done',
+      request(1, { status: 'approved', canDecide: false, canFinish: true }),
+    ],
+  ])('says so when somebody was faster, although the row is gone: %s', async (name, item) => {
+    somebodyWasFaster(item);
     await renderApp('/inbox');
-    await userEvent.click(main().getByRole('button', { name: 'Approve the request of Dan Dev' }));
-    expect(await main().findByText(/has changed in the meantime/)).toBeInTheDocument();
+    await userEvent.click(main().getByRole('button', { name }));
+    expect(await main().findByText('Nothing is waiting for you. Well done.')).toBeInTheDocument();
+    expect(await screen.findByText(/has changed in the meantime/)).toBeInTheDocument();
+  });
+
+  it('keeps the answer and says why when somebody was faster than a refusal', async () => {
+    somebodyWasFaster(request(1));
+    await renderApp('/inbox');
+    await userEvent.click(main().getByRole('button', { name: 'Decline the request of Dan Dev' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Decline the request of Dan Dev' }),
+    );
+    await userEvent.type(dialog.getByLabelText('Your answer'), 'No budget');
+    await userEvent.click(dialog.getByRole('button', { name: 'Decline' }));
+    expect(await dialog.findByText(/has changed in the meantime/)).toBeInTheDocument();
+    expect(dialog.getByLabelText('Your answer')).toHaveValue('No budget');
   });
 });

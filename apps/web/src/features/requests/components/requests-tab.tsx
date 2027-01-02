@@ -9,7 +9,15 @@ import { LoadFailed, NoRequests, RequestsLoading } from './list-states';
 import { RequestCard } from './request-card';
 
 /** My requests, newest first, or those to take care of, oldest first. */
-export function RequestsTab({ box, onSaid }: { box: RequestBox; onSaid: (text: string) => void }) {
+export function RequestsTab({
+  box,
+  onSaid,
+  onFailed,
+}: {
+  box: RequestBox;
+  onSaid: (text: string) => void;
+  onFailed: (text: string) => void;
+}) {
   const { t } = useTranslation('requests');
   const [page, setPage] = useSectionPage(box);
   const [deciding, setDeciding] = useState<Deciding | null>(null);
@@ -42,6 +50,7 @@ export function RequestsTab({ box, onSaid }: { box: RequestBox; onSaid: (text: s
               item={item}
               box={box}
               onSaid={onSaid}
+              onFailed={onFailed}
               onDecide={(decision) => {
                 setDeciding({ request: item, decision });
                 setOpen(true);

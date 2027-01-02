@@ -1,4 +1,4 @@
-import { daysBetween } from '@intime/contracts';
+import { daysBetween, type RequestItem } from '@intime/contracts';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { InboxItem } from '@/app/inbox/use-inbox';
@@ -26,11 +26,16 @@ export function Row({
   selected,
   onToggle,
   onDone,
+  onFailed,
+  onDecline,
 }: {
   item: InboxItem;
   selected: boolean;
   onToggle: () => void;
   onDone: (text: string) => void;
+  /** For a row that leaves the list when it is refused. */
+  onFailed: (text: string) => void;
+  onDecline: (request: RequestItem) => void;
 }) {
   switch (item.kind) {
     case 'leave':
@@ -38,7 +43,7 @@ export function Row({
     case 'timesheet':
       return <SheetRow item={item} selected={selected} onToggle={onToggle} onDone={onDone} />;
     case 'request':
-      return <RequestRow item={item} onDone={onDone} />;
+      return <RequestRow item={item} onDone={onDone} onFailed={onFailed} onDecline={onDecline} />;
     case 'review':
       return <ReviewRow item={item} />;
     case 'checklist':

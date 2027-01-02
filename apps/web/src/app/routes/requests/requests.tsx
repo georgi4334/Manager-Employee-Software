@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -18,8 +18,11 @@ export default function RequestsPage() {
   const { t } = useTranslation('requests');
   const [params, setParams] = useSearchParams();
   const canCreate = usePermission('request.create');
-  const [toast, setToast] = useState<{ text: string; stamp: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; stamp: number; failed?: boolean } | null>(
+    null,
+  );
   const say = (text: string) => setToast({ text, stamp: Date.now() });
+  const sayFailed = (text: string) => setToast({ text, stamp: Date.now(), failed: true });
   const tabs = useVisibleSections(paths.requests.path);
   const tab = tabs.find((name) => name === params.get('tab')) ?? 'mine';
   const creating = canCreate && params.get('new') === '1';
@@ -60,6 +63,7 @@ export default function RequestsPage() {
       <BottomToast
         message={toast?.text ?? null}
         stamp={toast?.stamp ?? 0}
+        icon={toast?.failed ? <TriangleAlert className="size-5" /> : undefined}
         dismissLabel={t('dismiss')}
         onDismiss={() => setToast(null)}
       />
@@ -70,7 +74,11 @@ export default function RequestsPage() {
         value={tab}
         onChange={(name) => change((next) => next.set('tab', name))}
       />
-      {tab === 'kinds' ? <KindsTab onSaid={say} /> : <RequestsTab box={tab} onSaid={say} />}
+      {tab === 'kinds' ? (
+        <KindsTab onSaid={say} />
+      ) : (
+        <RequestsTab box={tab} onSaid={say} onFailed={sayFailed} />
+      )}
     </div>
   );
 }

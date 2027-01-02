@@ -91,7 +91,7 @@
     "switchedOn": "{{name}} ist an"
   },
   "rule": {
-    "status": "Diese Anfrage hat sich inzwischen geändert. Laden Sie die Seite neu.",
+    "status": "Diese Anfrage hat sich inzwischen geändert.",
     "name": "Es gibt schon eine Art mit diesem Namen.",
     "limit": "Es gibt schon 30 Arten.",
     "unknown_kind": "Das kann nicht mehr angefragt werden. Wählen Sie etwas anderes.",

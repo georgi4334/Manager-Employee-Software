@@ -22,12 +22,15 @@ export function RequestCard({
   box,
   onDecide,
   onSaid,
+  onFailed,
 }: {
   item: RequestItem;
   box: RequestBox;
   /** Asks for the answer; the page owns the dialog, as the card disappears with a declined request. */
   onDecide: (decision: Decision) => void;
   onSaid: (text: string) => void;
+  /** The page says it: a request somebody else marked as done leaves the list. */
+  onFailed: (text: string) => void;
 }) {
   const { t, i18n } = useTranslation('requests');
   const language = i18n.resolvedLanguage ?? 'en';
@@ -35,7 +38,6 @@ export function RequestCard({
   const errors = useRequestErrors();
   const withdraw = useWithdrawRequest();
   const finish = useFinishRequest();
-  const error = withdraw.error ?? finish.error;
   const Icon = KIND_ICON[item.kind.key ?? 'own'];
   const kind = kindName(item.kind);
   const person = `${item.employee.firstName} ${item.employee.lastName}`;
@@ -87,7 +89,7 @@ export function RequestCard({
         </p>
       )}
 
-      {error && <Alert tone="danger">{errors.apiError(error)}</Alert>}
+      {withdraw.error && <Alert tone="danger">{errors.apiError(withdraw.error)}</Alert>}
 
       {item.canWithdraw && !toHandle && (
         <div className="flex justify-end">
@@ -129,9 +131,11 @@ export function RequestCard({
             aria-label={t('card.finishOf', what)}
             disabled={finish.isPending}
             onClick={() =>
-              finish.mutate(item.id, {
-                onSuccess: () => onSaid(t('said.done', { name: person })),
-              })
+              // the promise: callbacks of `mutate` are dropped once the card is gone
+              void finish.mutateAsync(item.id).then(
+                () => onSaid(t('said.done', { name: person })),
+                (error: unknown) => onFailed(errors.apiError(error)),
+              )
             }
           >
             <CheckCheck className="size-4" aria-hidden="true" />
