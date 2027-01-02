@@ -48,7 +48,8 @@ InTime is a web app for running a team of up to a few hundred people: who works 
 - **Calendar:** month, week, day and agenda views with personal, team and company events, repeating events, guests with answers, "find a time" and reminders. Leave and holidays are shown as layers.
 - **Projects and time:** clients, projects with milestones and staffing, tasks (list and board), a timer and weekly timesheets with approval, reports and CSV export, budget versus actual and team capacity.
 - **Growth:** goals with key results (personal, team, company), 1:1 meetings with private notes and action items, named feedback, a skills matrix and performance review cycles with calibration.
-- **Your day in one place:** **Waiting for me** collects everything that needs your decision (leave, timesheets, reviews, checklist steps, reported feedback, invitations) with bulk approve and reject, and the search (**Ctrl+K** / **⌘K**) jumps to any page, person, project, task or common action.
+- **Simple requests:** ask for equipment, access or a certificate. It goes to the manager, HR or a named person, and everybody sees where it is.
+- **Your day in one place:** **Waiting for me** collects everything that needs your decision (leave, timesheets, reviews, requests, checklist steps, reported feedback, invitations) with bulk approve and reject, and the search (**Ctrl+K** / **⌘K**) jumps to any page, person, project, task or common action.
 - **Insight:** a dashboard the administrator arranges from 26 widgets, and analytics with counts only (small groups are hidden).
 - **Administration:** invitations, system and custom roles with a permission editor and a role tree, an append-only audit log with a viewer (filters by area, day, record and person; each reader sees only the areas they administer), notifications (in-app and email) with preferences, data export and erasure, and automatic retention for Bulgaria.
 - **AI assistant (optional, bring your own key):** answers questions about your own data and, if you allow it, about people you may already see, using read-only tools that run with your rights.
@@ -92,9 +93,10 @@ Everything in the roadmap is built; the next steps are the first deployment on f
   </tr>
 </table>
 
-- **Waiting for me** reads the lists you already have access to: pending leave you may approve, submitted timesheets, review parts to write, reported feedback, checklist steps given to you and event invitations you have not answered. Leave and timesheets can be approved or rejected in bulk.
+- **Waiting for me** reads the lists you already have access to: pending leave you may approve, submitted timesheets, requests to take care of, review parts to write, reported feedback, checklist steps given to you and event invitations you have not answered. Leave and timesheets can be approved or rejected in bulk.
 - **Search** opens with Ctrl+K / ⌘K or the Search button. It finds pages and their sections, common actions (request leave, log time, new event…) and, after two letters, people, projects and tasks you may see. Nothing you type is stored.
 - **Onboarding and offboarding checklists** copy their steps from a template when a person joins or leaves. Each step is given to the person, their manager or HR, and has a due date counted from the start or leaving date. The person a step is given to is reminded the day before and on the day it is due. The employee profile shows the person's checklists.
+- **Requests** (My workday → Requests): pick a kind, write a line or two and send. Whoever takes care of it approves or declines with a short answer and marks it as done. HR keeps the list of kinds. Finished requests are deleted after 12 months.
 - **Audit log viewer** (Administration → Audit log): entries grouped by day, filters by area, dates, one record or one person. HR sees the HR areas and never the workspace settings. Entries hold ids and field names only, never personal data.
 - **Workspace settings** (Administration → Workspace): the administrator changes the workspace name, time zone, default language and default holiday country. The address name stays fixed.
 - **Collapsible side menu:** fold the desktop menu to an icon rail and back; the choice is remembered, and each icon shows its name on hover and keyboard focus.
@@ -226,7 +228,7 @@ Production values (cookies, proxy hops, email) are described in the [deployment 
 ## Tests
 
 - `pnpm test`: unit tests in every package and API tests against a real database when `TEST_DATABASE_URL` is set (CI always sets it). Every feature has positive and negative cases: wrong role, wrong company, not found, duplicates, boundaries. Every tenant table has an isolation test, every route must declare its protection (a test lists them), and the permission matrix is tested role by role.
-- `pnpm --filter @intime/e2e e2e`: browser tests with Playwright against a fresh database, a real `tenant:create` and the Vite dev server. They cover onboarding, leave, attendance, calendar, projects, tasks, time, reports, capacity, goals, 1:1s, feedback, skills, reviews, analytics, compensation, roles, privacy and retention, checklists, the audit log, search, the collapsible menu, the dashboard and motion. Set `E2E_DATABASE_URL` to a Postgres owner URL first.
+- `pnpm --filter @intime/e2e e2e`: browser tests with Playwright against a fresh database, a real `tenant:create` and the Vite dev server. They cover onboarding, leave, attendance, calendar, projects, tasks, time, reports, capacity, goals, 1:1s, feedback, skills, reviews, analytics, compensation, roles, privacy and retention, checklists, requests, the audit log, search, the collapsible menu, the dashboard and motion. Set `E2E_DATABASE_URL` to a Postgres owner URL first.
 - **Accessibility:** `06-accessibility.spec.ts` scans every page with axe (WCAG 2.1 A and AA) on a phone and a desktop, in light and dark.
 
 CI runs the format check, lint, type checks, all tests and the build on every push and pull request, and the browser tests as a separate job. `main` only takes pull requests with green checks.

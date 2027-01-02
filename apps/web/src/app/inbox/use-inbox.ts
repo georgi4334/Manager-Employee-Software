@@ -5,6 +5,7 @@ import {
   type GrantedPermissions,
   type LeaveRequest,
   type MyChecklistItem,
+  type RequestItem,
   type ReviewSummary,
   type Timesheet,
 } from '@intime/contracts';
@@ -13,6 +14,7 @@ import { getLeaveRequestsQueryOptions } from '@/api/leave/get-leave-requests';
 import { getEventsQueryOptions } from '@/features/calendar/api/get-events';
 import { getMyItemsQueryOptions } from '@/features/checklists/api/get-my-items';
 import { getFeedbackQueryOptions } from '@/features/feedback/api/get-feedback';
+import { getRequestsQueryOptions } from '@/features/requests/api/get-requests';
 import { getReviewsQueryOptions } from '@/features/reviews/api/get-reviews';
 import { getTimesheetsQueryOptions } from '@/features/time/api/get-timesheets';
 import { useToday } from '@/hooks/use-today';
@@ -22,6 +24,7 @@ import { userHasPermission } from '@/lib/authorization';
 export const INBOX_KINDS = [
   'leave',
   'timesheet',
+  'request',
   'review',
   'checklist',
   'feedback',
@@ -32,6 +35,7 @@ export type InboxKind = (typeof INBOX_KINDS)[number];
 export type InboxItem =
   | { kind: 'leave'; key: string; request: LeaveRequest }
   | { kind: 'timesheet'; key: string; sheet: Timesheet }
+  | { kind: 'request'; key: string; request: RequestItem }
   | { kind: 'review'; key: string; review: ReviewSummary; part: 'self' | 'manager'; late: boolean }
   | { kind: 'checklist'; key: string; step: MyChecklistItem }
   | { kind: 'feedback'; key: string; item: FeedbackItem }
@@ -45,6 +49,7 @@ const STALE_MS = 60_000;
 /** The same parameters (and so the same cache) as the pages that list these items. */
 export const LEAVE_PARAMS = { approvable: true, page: 1, pageSize: 100 } as const;
 export const REPORTED_PARAMS = { box: 'reported', employeeId: '', page: 1 } as const;
+export const HANDLE_PARAMS = { box: 'handle', page: 1 } as const;
 const MINE = { box: 'mine', cycleId: '', page: 1 } as const;
 const TEAM = { box: 'team', cycleId: '', page: 1 } as const;
 
@@ -65,6 +70,8 @@ export function inboxSources(granted: GrantedPermissions | undefined) {
     invitation: userHasPermission(granted, 'calendar.manage_own'),
     /** Assignees tick their steps whatever their grants (ADR 0040): everybody asks. */
     checklist: true,
+    /** A kind of request can name anybody (ADR 0055): everybody asks. */
+    request: true,
   };
 }
 
@@ -72,6 +79,7 @@ export function inboxSources(granted: GrantedPermissions | undefined) {
 export function buildInbox(lists: {
   leave?: readonly LeaveRequest[];
   sheets?: readonly Timesheet[];
+  requests?: readonly RequestItem[];
   mine?: readonly ReviewSummary[];
   team?: readonly ReviewSummary[];
   reported?: readonly FeedbackItem[];
@@ -86,6 +94,10 @@ export function buildInbox(lists: {
     .filter((s) => s.status === 'submitted' && s.canDecide)
     .sort(byText((s) => s.submittedAt))
     .map((sheet): InboxItem => ({ kind: 'timesheet', key: `sheet:${sheet.id}`, sheet }));
+  // In the server's order: first what waits for a decision, then what is approved and still to do.
+  const requests = [...(lists.requests ?? [])]
+    .filter((r) => r.canDecide || r.canFinish)
+    .map((request): InboxItem => ({ kind: 'request', key: `request:${request.id}`, request }));
   const reviews: InboxItem[] = [
     ...(lists.mine ?? [])
       .filter((r) => r.cycle.status === 'open' && !r.selfSubmitted)
@@ -121,7 +133,7 @@ export function buildInbox(lists: {
     .sort(byText((e) => `${e.occurrenceDate} ${e.startTime ?? ''}`))
     .filter((e) => (seen.has(e.id) ? false : (seen.add(e.id), true)))
     .map((event): InboxItem => ({ kind: 'invitation', key: `event:${event.id}`, event }));
-  return [...leave, ...sheets, ...reviews, ...steps, ...reported, ...invitations];
+  return [...leave, ...sheets, ...requests, ...reviews, ...steps, ...reported, ...invitations];
 }
 
 /** Everything waiting for the signed-in user, from the existing scoped lists. */
@@ -141,6 +153,11 @@ export function useInbox() {
   const sheets = useQuery({
     ...getTimesheetsQueryOptions('submitted'),
     enabled: Boolean(user) && can.timesheet,
+    ...opts,
+  });
+  const requests = useQuery({
+    ...getRequestsQueryOptions(HANDLE_PARAMS),
+    enabled: Boolean(user) && can.request,
     ...opts,
   });
   const mine = useQuery({
@@ -170,10 +187,11 @@ export function useInbox() {
     ...opts,
   });
 
-  const queries = [leave, sheets, mine, team, reported, events, steps];
+  const queries = [leave, sheets, requests, mine, team, reported, events, steps];
   const items = buildInbox({
     leave: leave.data?.items,
     sheets: sheets.data?.items,
+    requests: requests.data?.items,
     mine: mine.data?.items,
     team: team.data?.items,
     reported: reported.data?.items,

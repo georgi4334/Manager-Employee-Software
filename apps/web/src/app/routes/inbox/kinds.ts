@@ -6,6 +6,7 @@ import {
   ListTodo,
   MessageSquareWarning,
   CalendarCheck,
+  PackageOpen,
 } from 'lucide-react';
 import type { InboxKind, InboxItem } from '@/app/inbox/use-inbox';
 import { paths } from '@/config/paths';
@@ -22,6 +23,11 @@ export const GROUP: Record<InboxKind, { icon: LucideIcon; to: string; crumbs: re
       icon: Timer,
       to: paths.time.getHref({ tab: 'approvals' }),
       crumbs: ['nav:time', 'time:tabs.approvals'],
+    },
+    request: {
+      icon: PackageOpen,
+      to: paths.requests.getHref({ tab: 'handle' }),
+      crumbs: ['nav:requests', 'requests:tabs.handle'],
     },
     review: { icon: ClipboardCheck, to: paths.reviews.list.getHref(), crumbs: ['nav:reviews'] },
     checklist: { icon: ListTodo, to: paths.checklists.list.getHref(), crumbs: ['nav:checklists'] },

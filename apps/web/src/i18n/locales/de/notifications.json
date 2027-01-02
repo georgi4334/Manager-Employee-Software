@@ -209,6 +209,18 @@
         "settingsTitle": "Bald fällige Checklisten-Aufgaben",
         "settingsHelp": "Am Vortag und am Tag, an dem eine Ihnen zugewiesene Aufgabe fällig ist."
       }
+    },
+    "request": {
+      "received": {
+        "title": "Neue Anfrage für Sie",
+        "settingsTitle": "Anfragen, um die Sie sich kümmern",
+        "settingsHelp": "Wenn jemand eine Anfrage sendet, die an Sie geht."
+      },
+      "updated": {
+        "title": "Neues zu Ihrer Anfrage",
+        "settingsTitle": "Ihre Anfragen",
+        "settingsHelp": "Wenn Ihre Anfrage genehmigt, abgelehnt oder erledigt ist."
+      }
     }
   },
   "unknown": {

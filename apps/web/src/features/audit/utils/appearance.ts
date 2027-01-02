@@ -17,6 +17,7 @@ import {
   MessageSquareText,
   GraduationCap,
   ListChecks,
+  PackageOpen,
 } from 'lucide-react';
 
 export const AREA_ICON: Record<AuditArea, LucideIcon> = {
@@ -36,6 +37,7 @@ export const AREA_ICON: Record<AuditArea, LucideIcon> = {
   feedback: MessageSquareText,
   skills: GraduationCap,
   checklists: ListChecks,
+  requests: PackageOpen,
 };
 
 type Tone = 'added' | 'removed' | 'changed';

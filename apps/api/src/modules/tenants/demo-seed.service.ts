@@ -21,6 +21,7 @@ import { staleCheckOut } from './demo-seed.attendance.js';
 import { seedDemoChecklists } from './demo-seed.checklists.js';
 import { demoSeedRefusal } from './demo-seed.guard.js';
 import { seedDemoComments } from './demo-seed.comments.js';
+import { seedDemoRequests } from './demo-seed.requests.js';
 import { seedDemoMeetings } from './demo-seed.meetings.js';
 
 /**
@@ -119,6 +120,7 @@ export interface DemoSeedResult {
   checklistTemplates: number;
   checklists: number;
   oneOnOnes: number;
+  requests: number;
 }
 
 @Injectable()
@@ -176,6 +178,7 @@ export class DemoSeedService {
       checklistTemplates: 0,
       checklists: 0,
       oneOnOnes: 0,
+      requests: 0,
     };
 
     const people = await tx.employee.findMany({
@@ -721,6 +724,7 @@ export class DemoSeedService {
     result.checklists = checklists.checklists;
     result.taskActivity = await seedDemoComments(tx, now);
     result.oneOnOnes = await seedDemoMeetings(tx, { today, zone, people, admin });
+    result.requests = await seedDemoRequests(tx, { people, admin }, now);
 
     return result;
   }

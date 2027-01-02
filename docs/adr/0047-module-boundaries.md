@@ -62,7 +62,8 @@ Reviews don't catch these links. They are also what makes a module hard to chang
   from a small `*.lifecycle.ts` provider each: `projects`, `time`, `goals`, `one-on-ones`, `leave` (inherited leave
   approvals) and `checklists` (also on creation). `OrganizationService.assign` calls the hook `managerChanged` the same way
   (ADR 0052: `one-on-ones` ends what was planned with the former manager). A new time zone of the workspace is announced the
-  same way through `WorkspaceLifecycle`. `employees` keeps only what belongs to the record itself: the account
+  same way through `WorkspaceLifecycle`. `UsersService.disable` calls `accountDisabled` when an account ends and the person
+  stays (ADR 0055: `requests` hands over to HR). `employees` keeps only what belongs to the record itself: the account
   (`users`) and the reporting line (`organization`).
   - Order of a deactivation, in one transaction: account disabled, reports move up (ADR 0007), the record becomes
     `inactive` with its termination date, then the hooks in registration order. Hooks see that state, get the former

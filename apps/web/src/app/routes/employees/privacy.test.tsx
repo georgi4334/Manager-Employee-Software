@@ -39,6 +39,7 @@ const document: PersonalDataExport = {
   account: null,
   employee: null,
   checklists: { about: [], assigned: [] },
+  requests: { sent: [], answered: [] },
   leave: { requests: [], balances: [] },
   projects: { assignments: [], led: [] },
   tasks: [],

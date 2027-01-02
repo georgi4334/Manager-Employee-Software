@@ -41,7 +41,7 @@ describe('AppShell navigation', () => {
       within(workday)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Attendance', 'Leave', 'Calendar', 'Time']);
+    ).toEqual(['Attendance', 'Leave', 'Calendar', 'Time', 'Requests']);
     const lists = within(sidebar)
       .getAllByRole('list')
       .map((l) => l.getAttribute('aria-labelledby') && l.getAttribute('aria-labelledby'));

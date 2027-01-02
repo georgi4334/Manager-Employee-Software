@@ -209,6 +209,18 @@
         "settingsTitle": "Checklist steps due soon",
         "settingsHelp": "The day before and on the day a step assigned to you is due."
       }
+    },
+    "request": {
+      "received": {
+        "title": "New request for you",
+        "settingsTitle": "Requests you take care of",
+        "settingsHelp": "When a colleague sends a request that goes to you."
+      },
+      "updated": {
+        "title": "News on your request",
+        "settingsTitle": "Your requests",
+        "settingsHelp": "When your request is approved, declined or done."
+      }
     }
   },
   "unknown": {

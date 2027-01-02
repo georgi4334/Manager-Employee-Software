@@ -3,6 +3,7 @@ import type { UserSummary } from '@intime/contracts';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
 import { AuthorizationService } from '../../common/auth/authorization.service.js';
 import { AppException } from '../../common/errors/app-exception.js';
+import { EmployeeLifecycle } from '../../common/lifecycle/employee-lifecycle.js';
 import { TenantContext, type TenantTx } from '../../infrastructure/tenancy/tenant-context.js';
 import { TenantDb } from '../../infrastructure/tenancy/tenant-db.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -57,6 +58,7 @@ export class UsersService {
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly lifecycle: EmployeeLifecycle,
   ) {}
 
   listUsers(): Promise<UserSummary[]> {
@@ -138,6 +140,7 @@ export class UsersService {
   disable(actor: RequestAuth, userId: string): Promise<UserSummary> {
     return this.db.tx(async (tx) => {
       await this.disableInTx(tx, actor, userId);
+      await this.lifecycle.accountDisabled(tx, { userId });
       return this.summary(tx, userId);
     });
   }

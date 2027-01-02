@@ -43,6 +43,7 @@
   },
   "actions": {
     "requestLeave": "Urlaub beantragen",
+    "newRequest": "Neue Anfrage",
     "logTime": "Zeit erfassen",
     "checkIn": "Ein- oder ausstempeln",
     "newEvent": "Neuer Kalendertermin",

@@ -3,6 +3,7 @@ import type {
   FeedbackItem,
   LeaveRequest,
   MyChecklistItem,
+  RequestItem,
   ReviewSummary,
   Timesheet,
 } from '@intime/contracts';
@@ -112,5 +113,23 @@ export const step = (n: number, o: Partial<MyChecklistItem> = {}): MyChecklistIt
     employee: { id: uuid(71), firstName: 'Eva', lastName: 'Martin' },
   },
   mine: true,
+  ...o,
+});
+
+export const request = (n: number, o: Partial<RequestItem> = {}): RequestItem => ({
+  id: uuid(700 + n),
+  kind: { id: uuid(750), key: 'equipment', name: null },
+  employee: DAN,
+  body: `A monitor ${n}`,
+  status: 'waiting',
+  handler: { id: uuid(71), firstName: 'Eva', lastName: 'Martin' },
+  answer: null,
+  decidedBy: null,
+  decidedAt: null,
+  closedAt: null,
+  createdAt: '2026-10-30T08:00:00.000Z',
+  canWithdraw: false,
+  canDecide: true,
+  canFinish: false,
   ...o,
 });

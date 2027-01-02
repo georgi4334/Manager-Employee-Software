@@ -22,6 +22,7 @@ import type organization from '@/i18n/locales/en/organization.json';
 import type palette from '@/i18n/locales/en/palette.json';
 import type privacy from '@/i18n/locales/en/privacy.json';
 import type projects from '@/i18n/locales/en/projects.json';
+import type requests from '@/i18n/locales/en/requests.json';
 import type reviews from '@/i18n/locales/en/reviews.json';
 import type roles from '@/i18n/locales/en/roles.json';
 import type settings from '@/i18n/locales/en/settings.json';
@@ -62,6 +63,7 @@ declare module 'i18next' {
       checklists: typeof checklists;
       audit: typeof audit;
       settings: typeof settings;
+      requests: typeof requests;
     };
   }
 }

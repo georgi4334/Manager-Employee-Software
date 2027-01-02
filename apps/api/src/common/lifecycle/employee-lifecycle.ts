@@ -26,7 +26,12 @@ export interface EmployeeManagerChanged {
   readonly managerId: string | null;
 }
 
-/** What a module does when an employee starts, leaves or gets a new manager (docs/adr/0047-module-boundaries.md). */
+/** An account was disabled and the person stays (a departure is `deactivated`), inside the transaction that did it. */
+export interface AccountDisabled {
+  readonly userId: string;
+}
+
+/** What a module does when an employee starts, leaves, gets a new manager or loses the account (docs/adr/0047-module-boundaries.md). */
 export interface EmployeeHooks {
   /** The module, for errors and tests, e.g. `checklists`. */
   readonly name: string;
@@ -34,13 +39,15 @@ export interface EmployeeHooks {
   deactivated?(tx: TenantTx, event: EmployeeDeactivated): Promise<void>;
   /** Not called for the reports of a leaver, who move up: `deactivated` names them. */
   managerChanged?(tx: TenantTx, event: EmployeeManagerChanged): Promise<void>;
+  /** Not called for a leaver, whose account ends as well: `deactivated` is. */
+  accountDisabled?(tx: TenantTx, event: AccountDisabled): Promise<void>;
 }
 
 const HOOK_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
- * Modules register their reactions to an employee's start, departure and new manager here at startup, so the employees
- * and organization modules do not import them. Hooks run in the order they were registered, in the employee's
+ * Modules register their reactions to an employee's start, departure, new manager and disabled account here at startup,
+ * so the employees, organization and users modules do not import them. Hooks run in the order they were registered, in the employee's
  * transaction: a failing hook rolls the whole change back. They must not depend on each other.
  */
 @Injectable()
@@ -68,5 +75,9 @@ export class EmployeeLifecycle {
 
   async managerChanged(tx: TenantTx, event: EmployeeManagerChanged): Promise<void> {
     for (const hooks of this.hooks.values()) await hooks.managerChanged?.(tx, event);
+  }
+
+  async accountDisabled(tx: TenantTx, event: AccountDisabled): Promise<void> {
+    for (const hooks of this.hooks.values()) await hooks.accountDisabled?.(tx, event);
   }
 }

@@ -48,6 +48,7 @@ export const NAMESPACES = [
   'checklists',
   'audit',
   'settings',
+  'requests',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 

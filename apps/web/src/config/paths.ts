@@ -34,6 +34,7 @@ export const paths = {
   leave: page('/leave'),
   calendar: page('/calendar'),
   time: page('/time'),
+  requests: page('/requests'),
 
   projects: {
     list: page('/projects'),

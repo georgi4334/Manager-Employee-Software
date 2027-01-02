@@ -155,6 +155,8 @@ export function useNotificationText() {
         title: t('types.calendar.reminder.title'),
         detail: day(params.date),
       }),
+      'request.received': () => ({ title: t('types.request.received.title') }),
+      'request.updated': () => ({ title: t('types.request.updated.title') }),
       'checklist.assigned': () => ({
         title: t('types.checklist.assigned.title', { count: Number(params.count) || 1 }),
       }),

@@ -59,6 +59,9 @@ This table is **generated** from the permission catalog in `packages/contracts/s
 | **Checklists** | `checklist.view` | View onboarding and offboarding checklists of people in scope | own | reports | all | all |
 |  | `checklist.manage` | Start, cancel and edit checklists and tick any item (scope all: the HR group) | — | reports | all | all |
 |  | `checklist.manage_templates` | Manage checklist templates | — | — | all | all |
+| **Requests** | `request.create` | Send a request, such as equipment, access or a certificate | own | own | own | own |
+|  | `request.handle` | Take care of requests that go to HR | — | — | all | all |
+|  | `request.manage_kinds` | Manage the kinds of requests and who takes care of them | — | — | all | all |
 | **Projects & Tasks** | `project.view` | View projects (own = projects I am assigned to) | own | team | all | all |
 |  | `project.manage` | Manage projects (own = projects I lead) | — | own | all | all |
 |  | `assignment.manage` | Assign people to projects (own = projects I lead) | — | own | all | all |

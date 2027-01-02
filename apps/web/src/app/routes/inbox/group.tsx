@@ -16,7 +16,7 @@ export function Group({
   selectAll?: { ticked: number; total: number; onToggle: () => void };
   children: ReactNode;
 }) {
-  const { t } = useTranslation(['inbox', 'nav', 'leave', 'time', 'feedback']);
+  const { t } = useTranslation(['inbox', 'nav', 'leave', 'time', 'feedback', 'requests']);
   const { icon: Icon, to, crumbs } = GROUP[kind];
   const label = t as unknown as (key: string) => string;
   const id = `inbox-${kind}`;

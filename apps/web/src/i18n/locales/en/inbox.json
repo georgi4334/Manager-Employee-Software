@@ -11,6 +11,7 @@
     "all": "All",
     "leave": "Leave",
     "timesheet": "Timesheets",
+    "request": "Requests",
     "review": "Reviews",
     "feedback": "Feedback",
     "invitation": "Invitations",
@@ -19,6 +20,7 @@
   "group": {
     "leave": "Leave requests",
     "timesheet": "Timesheets",
+    "request": "Requests",
     "review": "Reviews",
     "feedback": "Reported feedback",
     "invitation": "Invitations",
@@ -79,7 +81,8 @@
     "approved": "Approved for {{name}}",
     "rejected": "Rejected for {{name}}",
     "answered": "Answer sent",
-    "ticked": "“{{title}}” done"
+    "ticked": "“{{title}}” done",
+    "finished": "Done for {{name}}"
   },
   "bulk": {
     "label": "Selected items",
@@ -107,5 +110,13 @@
     "done": "Mark done",
     "doneOf": "Mark “{{title}}” as done",
     "open": "Open"
+  },
+  "request": {
+    "title": "{{name}} · {{kind}}",
+    "approve": "Approve the request of {{name}}",
+    "decline": "Decline",
+    "declineOf": "Decline the request of {{name}}",
+    "finish": "Mark done",
+    "finishOf": "Mark the request of {{name}} as done"
   }
 }

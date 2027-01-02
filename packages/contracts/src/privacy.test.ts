@@ -44,6 +44,7 @@ describe('export document', () => {
     goals: { personal: [], checkIns: [] },
     oneOnOnes: [],
     feedback: { given: [], received: [] },
+    requests: { sent: [], answered: [] },
     compensation: [],
     workSchedules: [],
     ai: { consentAt: null, sharePeopleData: false, keys: [], conversations: [] },

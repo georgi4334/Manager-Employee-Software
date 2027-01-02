@@ -166,6 +166,10 @@ export const AUDIT_AREAS = {
       'checklist_template.deleted',
     ],
   },
+  requests: {
+    permission: 'request.manage_kinds',
+    actions: ['request_kind.created', 'request_kind.updated'],
+  },
 } as const satisfies Record<string, { permission: PermissionCode; actions: readonly string[] }>;
 
 export type AuditArea = keyof typeof AUDIT_AREAS;

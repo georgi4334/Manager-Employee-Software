@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { event, leave, reported, review, sheet, step, uuid } from '@/testing/inbox-fixtures';
+import {
+  event,
+  leave,
+  reported,
+  request,
+  review,
+  sheet,
+  step,
+  uuid,
+} from '@/testing/inbox-fixtures';
 import { buildInbox, countByKind, countLate, inboxSources, type InboxItem } from './use-inbox';
 
 describe('inboxSources', () => {
@@ -12,6 +21,7 @@ describe('inboxSources', () => {
       feedback: false,
       invitation: false,
       checklist: true,
+      request: true,
     });
     expect(
       inboxSources({
@@ -29,6 +39,7 @@ describe('inboxSources', () => {
       feedback: true,
       invitation: true,
       checklist: true,
+      request: true,
     });
   });
 
@@ -107,6 +118,17 @@ describe('buildInbox', () => {
     expect(items.map((i) => i.key)).toEqual([`feedback:${uuid(401)}`]);
   });
 
+  it('keeps requests to decide or to do, in the order of the server, and never the user’s own', () => {
+    const items = buildInbox({
+      requests: [
+        request(2),
+        request(1, { status: 'approved', canDecide: false, canFinish: true }),
+        request(3, { canDecide: false, canWithdraw: true }),
+      ],
+    });
+    expect(items.map((i) => i.key)).toEqual([`request:${uuid(702)}`, `request:${uuid(701)}`]);
+  });
+
   it('lists unanswered invitations once per event, by date', () => {
     const items = buildInbox({
       events: [
@@ -126,6 +148,7 @@ describe('buildInbox', () => {
       events: [event(1)],
       reported: [reported(1)],
       mine: [review(1)],
+      requests: [request(1)],
       sheets: [sheet(1)],
       leave: [leave(1), leave(2)],
     });
@@ -133,6 +156,7 @@ describe('buildInbox', () => {
       'leave',
       'leave',
       'timesheet',
+      'request',
       'review',
       'feedback',
       'invitation',
@@ -140,6 +164,7 @@ describe('buildInbox', () => {
     expect(countByKind(items)).toEqual({
       leave: 2,
       timesheet: 1,
+      request: 1,
       review: 1,
       feedback: 1,
       invitation: 1,
@@ -160,6 +185,7 @@ describe('countLate', () => {
     expect(countLate(items, '2026-12-22')).toEqual({
       leave: 0,
       timesheet: 0,
+      request: 0,
       review: 1,
       checklist: 1,
       feedback: 0,

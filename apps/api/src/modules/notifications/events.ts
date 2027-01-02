@@ -229,6 +229,29 @@ export const CHECKLIST_EVENTS = {
   }),
 } as const;
 
+export const REQUEST_EVENTS = {
+  /** A request was sent to you, or to HR (ADR 0055): the id only, never the kind, the text or who asks. */
+  'request.received': eventDef({
+    params: z.object({
+      recipientUserIds: z.array(z.uuid()).min(1).max(100),
+      requestId: z.uuid(),
+    }),
+    notify: ({ recipientUserIds, ...params }) =>
+      recipientUserIds.map((recipientUserId) => ({
+        recipientUserId,
+        type: 'request.received' as const,
+        params,
+      })),
+  }),
+  /** Your request was decided or done: the id only, never the outcome or the answer. */
+  'request.updated': eventDef({
+    params: z.object({ recipientUserId: z.uuid(), requestId: z.uuid() }),
+    notify: ({ recipientUserId, ...params }) => [
+      { recipientUserId, type: 'request.updated' as const, params },
+    ],
+  }),
+} as const;
+
 export const REVIEW_EVENTS = {
   /** A review cycle opened and there is a review for you: the cycle id only. */
   'review.cycle_opened': eventDef({
@@ -334,6 +357,7 @@ export const EVENT_DEFINITIONS = {
   ...CALENDAR_EVENTS,
   ...ONE_ON_ONE_EVENTS,
   ...FEEDBACK_EVENTS,
+  ...REQUEST_EVENTS,
   ...REVIEW_EVENTS,
   ...CHECKLIST_EVENTS,
 } as const;

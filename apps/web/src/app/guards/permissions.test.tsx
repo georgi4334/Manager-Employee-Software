@@ -117,6 +117,7 @@ describe('navigation by permission', () => {
         'Leave',
         'Calendar',
         'Time',
+        'Requests',
         'Projects',
         'Tasks',
         'Capacity',

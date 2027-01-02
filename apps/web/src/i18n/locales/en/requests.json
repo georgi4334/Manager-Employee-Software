@@ -1,0 +1,100 @@
+{
+  "title": "Requests",
+  "new": "New request",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "dismiss": "Close the message",
+  "cancel": "Cancel",
+  "pagination": "Pages",
+  "previous": "Previous",
+  "next": "Next",
+  "page": "Page {{page}} of {{pages}}",
+  "hr": "HR",
+  "tabs": {
+    "label": "Requests to show",
+    "mine": "My requests",
+    "handle": "To handle",
+    "kinds": "Kinds"
+  },
+  "empty": {
+    "mine": "You have no requests yet.",
+    "handle": "Nothing to handle."
+  },
+  "kind": {
+    "equipment": "Equipment",
+    "access": "Access",
+    "certificate": "Certificate"
+  },
+  "status": {
+    "waiting": "Waiting",
+    "approved": "Approved",
+    "done": "Done",
+    "declined": "Declined",
+    "withdrawn": "Taken back"
+  },
+  "card": {
+    "with": "With {{name}}",
+    "answer": "Answer:",
+    "answerFrom": "{{name}}:",
+    "withdraw": "Take back",
+    "withdrawOf": "Take back: {{kind}}",
+    "approve": "Approve",
+    "approveOf": "Approve: {{name}}, {{kind}}",
+    "decline": "Decline",
+    "declineOf": "Decline: {{name}}, {{kind}}",
+    "finish": "Mark done",
+    "finishOf": "Mark done: {{name}}, {{kind}}"
+  },
+  "form": {
+    "kind": "What do you need?",
+    "goesTo": "Goes to {{name}}",
+    "body": "Details",
+    "noHealth": "Please do not write about your health.",
+    "send": "Send",
+    "noKinds": "There is nothing to ask for at the moment."
+  },
+  "decide": {
+    "approved": "Approve the request of {{name}}",
+    "declined": "Decline the request of {{name}}",
+    "answer": "Your answer",
+    "answerOptional": "Your answer (optional)"
+  },
+  "kinds": {
+    "add": "Add a kind",
+    "addButton": "Add",
+    "edit": "Edit {{name}}",
+    "editTitle": "Edit kind",
+    "name": "Name",
+    "handler": "Who takes care of it",
+    "person": "Person",
+    "choose": "Choose a person",
+    "save": "Save",
+    "goesTo": "Goes to: {{name}}",
+    "switchOff": "Switch off",
+    "switchOn": "Switch on",
+    "switchOffOf": "Switch off {{name}}",
+    "switchOnOf": "Switch on {{name}}"
+  },
+  "handler": {
+    "manager": "Manager",
+    "hr": "HR",
+    "person": "A person"
+  },
+  "said": {
+    "sent": "Request sent",
+    "withdrawn": "Request taken back",
+    "approved": "Approved for {{name}}",
+    "declined": "Declined for {{name}}",
+    "done": "Done for {{name}}",
+    "saved": "Saved",
+    "switchedOff": "{{name}} is off",
+    "switchedOn": "{{name}} is on"
+  },
+  "rule": {
+    "status": "This request has changed in the meantime.",
+    "name": "There is already a kind with this name.",
+    "limit": "There are already 30 kinds.",
+    "unknown_kind": "You can no longer ask for this. Pick something else.",
+    "unknown_employee": "This person cannot sign in. Choose somebody else."
+  }
+}

@@ -126,9 +126,10 @@ describe('dependency injection matches the module map', () => {
         'meetingSeries',
         'meetings',
         'signIns',
+        'requests',
       ]),
     );
-    expect(sweep.list()).toHaveLength(8);
+    expect(sweep.list()).toHaveLength(9);
     // Attendance closes auto check-outs before it reminds about open records (ADR 0009).
     const names = sweep.list().map((step) => step.name);
     expect(names.indexOf('autoCheckouts')).toBeLessThan(names.indexOf('attendance'));
@@ -140,6 +141,7 @@ describe('dependency injection matches the module map', () => {
       'leave',
       'one-on-ones',
       'projects',
+      'requests',
       'time',
     ]);
     expect(app.get(WorkspaceLifecycle).names()).toEqual(['one-on-ones']);

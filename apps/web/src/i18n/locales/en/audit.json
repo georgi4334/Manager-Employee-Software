@@ -50,7 +50,8 @@
     "reviews": "Performance reviews",
     "feedback": "Feedback",
     "skills": "Skills",
-    "checklists": "Checklists"
+    "checklists": "Checklists",
+    "requests": "Requests"
   },
   "actions": {
     "tenant": {
@@ -202,6 +203,10 @@
       "created": "Checklist template created",
       "updated": "Checklist template changed",
       "deleted": "Checklist template deleted"
+    },
+    "request_kind": {
+      "created": "Kind of request added",
+      "updated": "Kind of request changed"
     },
     "workspace": {
       "updated": "Workspace settings changed"

@@ -44,6 +44,15 @@ describe('EmployeeLifecycle', () => {
     ]);
   });
 
+  it('tells whose account was disabled', async () => {
+    const lifecycle = new EmployeeLifecycle();
+    const accountDisabled = vi.fn(async () => undefined);
+    lifecycle.register({ name: 'checklists' });
+    lifecycle.register({ name: 'requests', accountDisabled });
+    await lifecycle.accountDisabled(tx, { userId: 'u2' });
+    expect(accountDisabled.mock.calls).toEqual([[tx, { userId: 'u2' }]]);
+  });
+
   it('skips hooks that do not handle the event and does nothing without hooks', async () => {
     const lifecycle = new EmployeeLifecycle();
     await expect(lifecycle.deactivated(tx, LEFT)).resolves.toBeUndefined();
