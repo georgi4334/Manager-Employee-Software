@@ -62,6 +62,57 @@ test('the administrator sees the move on the board', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'To do (0)' })).toBeVisible();
 });
 
+// docs/adr/0053-comments-on-tasks.md
+test('the administrator asks about the task and mentions the employee', async ({ page }) => {
+  await signIn(page, ADMIN_EMAIL);
+  await page.goto('/tasks');
+  const list = page.getByRole('list', { name: 'Tasks', exact: true });
+  await list.getByRole('link', { name: 'Design the login' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Design the login' });
+  // the move of the employee is part of the talk
+  await expect(dialog.getByText('Eva Employee moved it to “In progress”')).toBeVisible();
+
+  const box = dialog.getByLabel('Write a comment');
+  await box.pressSequentially('Which browser? @ev');
+  await dialog.getByRole('option', { name: 'Eva Employee' }).click();
+  await expect(box).toHaveValue('Which browser? @Eva Employee ');
+  await box.pressSequentially('see https://docs.acme.eu/login');
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await expect(dialog.getByText('@Eva Employee', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'https://docs.acme.eu/login' })).toHaveAttribute(
+    'rel',
+    /noopener/,
+  );
+  await expect(box).toHaveValue('');
+
+  // Back closes the task, and its card says that there is a comment
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(list.getByText('1 comment')).toBeAttached();
+});
+
+test('the employee opens the mention, answers, and corrects her answer', async ({ page }) => {
+  await signIn(page, EMPLOYEE_EMAIL);
+  await page.goto('/notifications');
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /You were mentioned.*WEB-1-1/ })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Design the login' });
+  await expect(dialog.getByText('Which browser?')).toBeVisible();
+  // she may read the whole talk, not change the task or what somebody else wrote
+  await expect(dialog.getByRole('button', { name: /^(Edit|Delete)/ })).toHaveCount(0);
+
+  await dialog.getByLabel('Write a comment').fill('Safari on an iPhone');
+  await dialog.getByLabel('Write a comment').press('Control+Enter');
+  await expect(dialog.getByRole('heading', { name: 'Comments (2)' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Edit your comment' }).click();
+  await dialog.getByLabel('Edit your comment').fill('Safari 20 on an iPhone');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByText('Safari 20 on an iPhone')).toBeVisible();
+  await expect(dialog.getByText(/edited/)).toBeVisible();
+});
+
 test.describe('with a mouse on a wide screen', () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 900 } });
 
