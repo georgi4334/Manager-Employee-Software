@@ -50,7 +50,8 @@
     "reviews": "Leistungsbeurteilungen",
     "feedback": "Feedback",
     "skills": "Kompetenzen",
-    "checklists": "Checklisten"
+    "checklists": "Checklisten",
+    "requests": "Anfragen"
   },
   "actions": {
     "tenant": {
@@ -202,6 +203,10 @@
       "created": "Checklistenvorlage angelegt",
       "updated": "Checklistenvorlage geändert",
       "deleted": "Checklistenvorlage gelöscht"
+    },
+    "request_kind": {
+      "created": "Art von Anfrage hinzugefügt",
+      "updated": "Art von Anfrage geändert"
     },
     "workspace": {
       "updated": "Einstellungen des Arbeitsbereichs geändert"

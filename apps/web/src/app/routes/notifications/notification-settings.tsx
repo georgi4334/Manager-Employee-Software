@@ -55,6 +55,10 @@ function useTypeTitle() {
         return t('types.one_on_one.reminder.settingsTitle');
       case 'feedback.received':
         return t('types.feedback.received.settingsTitle');
+      case 'request.received':
+        return t('types.request.received.settingsTitle');
+      case 'request.updated':
+        return t('types.request.updated.settingsTitle');
       case 'checklist.assigned':
         return t('types.checklist.assigned.settingsTitle');
       case 'checklist.due':
@@ -216,6 +220,13 @@ function TypeHeading({ type }: { type: string }) {
           t('types.feedback.received.settingsTitle'),
           t('types.feedback.received.settingsHelp'),
         ];
+      case 'request.received':
+        return [
+          t('types.request.received.settingsTitle'),
+          t('types.request.received.settingsHelp'),
+        ];
+      case 'request.updated':
+        return [t('types.request.updated.settingsTitle'), t('types.request.updated.settingsHelp')];
       case 'checklist.assigned':
         return [
           t('types.checklist.assigned.settingsTitle'),

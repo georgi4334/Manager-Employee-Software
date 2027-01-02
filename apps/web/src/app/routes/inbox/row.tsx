@@ -7,6 +7,7 @@ import { ChecklistRow } from './checklist-row';
 import { FeedbackRow } from './feedback-row';
 import { InvitationRow } from './invitation-row';
 import { LeaveRow } from './leave-row';
+import { RequestRow } from './request-row';
 import { ReviewRow } from './review-row';
 import { SheetRow } from './sheet-row';
 
@@ -36,6 +37,8 @@ export function Row({
       return <LeaveRow item={item} selected={selected} onToggle={onToggle} onDone={onDone} />;
     case 'timesheet':
       return <SheetRow item={item} selected={selected} onToggle={onToggle} onDone={onDone} />;
+    case 'request':
+      return <RequestRow item={item} onDone={onDone} />;
     case 'review':
       return <ReviewRow item={item} />;
     case 'checklist':

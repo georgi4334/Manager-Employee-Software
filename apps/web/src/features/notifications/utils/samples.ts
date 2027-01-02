@@ -19,6 +19,8 @@ export const SAMPLES: Record<NotificationType, Record<string, unknown>> = {
   'calendar.reminder': { eventId: ID, date: '2026-11-02' },
   'calendar.changed': { eventId: ID, date: '2026-11-02', action: 'updated' },
   'feedback.received': { feedbackId: ID },
+  'request.received': { requestId: ID },
+  'request.updated': { requestId: ID },
   'checklist.assigned': { checklistId: ID, count: 2 },
   'checklist.due': { checklistId: ID, date: '2026-11-02' },
   'review.cycle_opened': { cycleId: ID },

@@ -11,6 +11,7 @@
     "all": "Alle",
     "leave": "Abwesenheit",
     "timesheet": "Zeitnachweise",
+    "request": "Anfragen",
     "review": "Beurteilungen",
     "feedback": "Feedback",
     "invitation": "Einladungen",
@@ -19,6 +20,7 @@
   "group": {
     "leave": "Abwesenheitsanträge",
     "timesheet": "Zeitnachweise",
+    "request": "Anfragen",
     "review": "Beurteilungen",
     "feedback": "Gemeldetes Feedback",
     "invitation": "Einladungen",
@@ -79,7 +81,8 @@
     "approved": "Für {{name}} genehmigt",
     "rejected": "Für {{name}} abgelehnt",
     "answered": "Antwort gesendet",
-    "ticked": "„{{title}}“ erledigt"
+    "ticked": "„{{title}}“ erledigt",
+    "finished": "Für {{name}} erledigt"
   },
   "bulk": {
     "label": "Ausgewählte Einträge",
@@ -107,5 +110,13 @@
     "done": "Erledigt",
     "doneOf": "„{{title}}“ als erledigt markieren",
     "open": "Öffnen"
+  },
+  "request": {
+    "title": "{{name}} · {{kind}}",
+    "approve": "Anfrage von {{name}} genehmigen",
+    "decline": "Ablehnen",
+    "declineOf": "Anfrage von {{name}} ablehnen",
+    "finish": "Erledigt",
+    "finishOf": "Anfrage von {{name}} als erledigt markieren"
   }
 }

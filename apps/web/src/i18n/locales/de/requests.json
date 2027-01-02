@@ -1,0 +1,100 @@
+{
+  "title": "Anfragen",
+  "new": "Neue Anfrage",
+  "loading": "Lädt…",
+  "retry": "Erneut versuchen",
+  "dismiss": "Meldung schließen",
+  "cancel": "Abbrechen",
+  "pagination": "Seiten",
+  "previous": "Zurück",
+  "next": "Weiter",
+  "page": "Seite {{page}} von {{pages}}",
+  "hr": "HR",
+  "tabs": {
+    "label": "Anzuzeigende Anfragen",
+    "mine": "Meine Anfragen",
+    "handle": "Zu bearbeiten",
+    "kinds": "Arten"
+  },
+  "empty": {
+    "mine": "Sie haben noch keine Anfragen.",
+    "handle": "Nichts zu bearbeiten."
+  },
+  "kind": {
+    "equipment": "Ausstattung",
+    "access": "Zugang",
+    "certificate": "Bescheinigung"
+  },
+  "status": {
+    "waiting": "Offen",
+    "approved": "Genehmigt",
+    "done": "Erledigt",
+    "declined": "Abgelehnt",
+    "withdrawn": "Zurückgezogen"
+  },
+  "card": {
+    "with": "Bei {{name}}",
+    "answer": "Antwort:",
+    "answerFrom": "{{name}}:",
+    "withdraw": "Zurückziehen",
+    "withdrawOf": "Zurückziehen: {{kind}}",
+    "approve": "Genehmigen",
+    "approveOf": "Genehmigen: {{name}}, {{kind}}",
+    "decline": "Ablehnen",
+    "declineOf": "Ablehnen: {{name}}, {{kind}}",
+    "finish": "Erledigt",
+    "finishOf": "Erledigt: {{name}}, {{kind}}"
+  },
+  "form": {
+    "kind": "Was brauchen Sie?",
+    "goesTo": "Geht an {{name}}",
+    "body": "Einzelheiten",
+    "noHealth": "Bitte schreiben Sie nichts über Ihre Gesundheit.",
+    "send": "Senden",
+    "noKinds": "Im Moment kann nichts angefragt werden."
+  },
+  "decide": {
+    "approved": "Anfrage von {{name}} genehmigen",
+    "declined": "Anfrage von {{name}} ablehnen",
+    "answer": "Ihre Antwort",
+    "answerOptional": "Ihre Antwort (optional)"
+  },
+  "kinds": {
+    "add": "Art hinzufügen",
+    "addButton": "Hinzufügen",
+    "edit": "{{name}} bearbeiten",
+    "editTitle": "Art bearbeiten",
+    "name": "Name",
+    "handler": "Wer kümmert sich darum",
+    "person": "Person",
+    "choose": "Person auswählen",
+    "save": "Speichern",
+    "goesTo": "Geht an: {{name}}",
+    "switchOff": "Ausschalten",
+    "switchOn": "Einschalten",
+    "switchOffOf": "{{name}} ausschalten",
+    "switchOnOf": "{{name}} einschalten"
+  },
+  "handler": {
+    "manager": "Führungskraft",
+    "hr": "HR",
+    "person": "Eine Person"
+  },
+  "said": {
+    "sent": "Anfrage gesendet",
+    "withdrawn": "Anfrage zurückgezogen",
+    "approved": "Für {{name}} genehmigt",
+    "declined": "Für {{name}} abgelehnt",
+    "done": "Für {{name}} erledigt",
+    "saved": "Gespeichert",
+    "switchedOff": "{{name}} ist aus",
+    "switchedOn": "{{name}} ist an"
+  },
+  "rule": {
+    "status": "Diese Anfrage hat sich inzwischen geändert. Laden Sie die Seite neu.",
+    "name": "Es gibt schon eine Art mit diesem Namen.",
+    "limit": "Es gibt schon 30 Arten.",
+    "unknown_kind": "Das kann nicht mehr angefragt werden. Wählen Sie etwas anderes.",
+    "unknown_employee": "Diese Person kann sich nicht anmelden. Wählen Sie jemand anderen."
+  }
+}

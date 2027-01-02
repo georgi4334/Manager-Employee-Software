@@ -14,6 +14,7 @@ export const NOTIFICATION_AREAS = [
   'feedback',
   'one_on_one',
   'checklist',
+  'request',
   'account',
 ] as const;
 export type NotificationArea = (typeof NOTIFICATION_AREAS)[number] | 'other';

@@ -21,6 +21,7 @@ import {
   Timer,
   LayoutDashboard,
   Inbox,
+  PackageOpen,
   Network,
   Users,
   type LucideIcon,
@@ -119,6 +120,14 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Timer,
     primary: false,
     permission: ['time.log', 'time.view'],
+    group: 'workday',
+  },
+  {
+    path: paths.requests.path,
+    labelKey: 'requests',
+    icon: PackageOpen,
+    primary: false,
+    permission: ['request.create', 'request.handle', 'request.manage_kinds'],
     group: 'workday',
   },
   {

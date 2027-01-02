@@ -64,6 +64,8 @@ const appPages: RouteObject[] = [
     ['time.log', 'time.view'],
     page(paths.time, () => import('@/app/routes/time/time')),
   ),
+  // No route guard: a kind can name anybody, whatever their grants (ADR 0055); the API decides what they see.
+  page(paths.requests, () => import('@/app/routes/requests/requests')),
 
   needs(
     'project.view',

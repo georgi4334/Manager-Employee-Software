@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   ListChecks,
+  PackageOpen,
   MessageSquareText,
   MessagesSquare,
   Target,
@@ -31,6 +32,7 @@ export const AREA_ICON: Record<NotificationArea, LucideIcon> = {
   feedback: MessageSquareText,
   one_on_one: MessagesSquare,
   checklist: ClipboardList,
+  request: PackageOpen,
   account: UserCog,
   other: Bell,
 };

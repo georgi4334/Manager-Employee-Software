@@ -6,6 +6,7 @@ import {
   CalendarSync,
   Clock,
   MessageSquarePlus,
+  PackageOpen,
   ShieldPlus,
   Timer,
   UserPlus,
@@ -28,6 +29,12 @@ import { userHasPermission, type PermissionRequirement } from '@/lib/authorizati
 /** Actions start where the work happens: they only navigate (docs/adr/0039-command-palette.md). */
 export const PALETTE_ACTIONS = [
   { id: 'requestLeave', to: paths.leave.getHref(), icon: CalendarOff, permission: 'leave.request' },
+  {
+    id: 'newRequest',
+    to: paths.requests.getHref({ new: '1' }),
+    icon: PackageOpen,
+    permission: 'request.create',
+  },
   { id: 'logTime', to: paths.time.getHref(), icon: Timer, permission: 'time.log' },
   { id: 'checkIn', to: paths.attendance.getHref(), icon: Clock, permission: 'attendance.record' },
   {

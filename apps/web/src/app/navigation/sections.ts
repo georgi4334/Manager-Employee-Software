@@ -19,7 +19,8 @@ export interface PageSections {
     | 'skills'
     | 'reviews'
     | 'assistant'
-    | 'checklists';
+    | 'checklists'
+    | 'requests';
   /** The query parameter that picks a section; the first visible section is the page without it. */
   param: 'tab' | 'box' | 'status' | 'view';
   /** Parameters of the address that apply to every section: a link to another section keeps them. */
@@ -71,6 +72,16 @@ export const PAGE_SECTIONS = {
         name: 'reports',
         when: (g) => has('time.report_project')(g) || has('time.view', 'reports')(g),
       },
+    ],
+  },
+  [paths.requests.path]: {
+    ns: 'requests',
+    param: 'tab',
+    // Everybody sees "To handle": a kind can name anybody, and no permission says so (ADR 0055).
+    sections: [
+      { name: 'mine' },
+      { name: 'handle' },
+      { name: 'kinds', when: has('request.manage_kinds') },
     ],
   },
   [paths.projects.list.path]: {

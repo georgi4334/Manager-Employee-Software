@@ -43,6 +43,7 @@
   },
   "actions": {
     "requestLeave": "Request leave",
+    "newRequest": "New request",
     "logTime": "Log time",
     "checkIn": "Check in or out",
     "newEvent": "New calendar event",
