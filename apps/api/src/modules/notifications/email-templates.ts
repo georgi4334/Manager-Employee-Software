@@ -127,6 +127,13 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hello,\n\na guest answered an event of yours in ${v.workspace} on InTime.\n\n` +
         `Open InTime to see it:\n${v.link}`,
     },
+    'calendar.connected': {
+      subject: (v) => `A calendar was connected to your account in ${v.workspace}`,
+      text: (v) =>
+        `Hello,\n\nan address was created that shows your calendar from ${v.workspace} on InTime in another calendar.\n\n` +
+        `Open InTime to see your connected calendars:\n${v.link}\n\n` +
+        `If this was not you, disconnect it there and change your password.`,
+    },
     'calendar.reminder': {
       subject: (v) => `An event in ${v.workspace} starts soon`,
       text: (v) =>
@@ -280,6 +287,13 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hallo,\n\neine eingeladene Person hat auf einen Ihrer Termine in ${v.workspace} auf InTime geantwortet.\n\n` +
         `Öffnen Sie InTime, um es zu sehen:\n${v.link}`,
     },
+    'calendar.connected': {
+      subject: (v) => `Mit Ihrem Konto in ${v.workspace} wurde ein Kalender verbunden`,
+      text: (v) =>
+        `Hallo,\n\nes wurde eine Adresse erstellt, die Ihren Kalender aus ${v.workspace} auf InTime in einem anderen Kalender zeigt.\n\n` +
+        `Öffnen Sie InTime, um Ihre verbundenen Kalender zu sehen:\n${v.link}\n\n` +
+        `Wenn Sie das nicht waren, trennen Sie die Verbindung dort und ändern Sie Ihr Passwort.`,
+    },
     'calendar.reminder': {
       subject: (v) => `Ein Termin in ${v.workspace} beginnt bald`,
       text: (v) =>
@@ -432,6 +446,13 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
       text: (v) =>
         `Здравейте,\n\nпоканен гост отговори на ваше събитие в ${v.workspace} в InTime.\n\n` +
         `Отворете InTime, за да го видите:\n${v.link}`,
+    },
+    'calendar.connected': {
+      subject: (v) => `Към профила ви в ${v.workspace} беше свързан календар`,
+      text: (v) =>
+        `Здравейте,\n\nбеше създаден адрес, който показва календара ви от ${v.workspace} в InTime в друг календар.\n\n` +
+        `Отворете InTime, за да видите свързаните календари:\n${v.link}\n\n` +
+        `Ако не сте били вие, прекъснете връзката там и сменете паролата си.`,
     },
     'calendar.reminder': {
       subject: (v) => `Събитие в ${v.workspace} започва скоро`,

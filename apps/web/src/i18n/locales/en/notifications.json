@@ -190,6 +190,11 @@
         "title": "Event starting soon",
         "settingsTitle": "Event reminders",
         "settingsHelp": "An event of yours or your team starts soon (reminders go out with the hourly check)."
+      },
+      "connected": {
+        "title": "A calendar was connected",
+        "settingsTitle": "Connected calendars",
+        "settingsHelp": "When a private address for your calendar is created, so nobody does it unnoticed."
       }
     },
     "checklist": {

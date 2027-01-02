@@ -210,5 +210,89 @@
     },
     "offline": "The holiday feed could not be reached, so built-in days are shown for Bulgaria and Germany.",
     "informational": "Shown for information; leave counting uses your own country’s days."
+  },
+  "connect": {
+    "button": "Connect",
+    "open": "Connect your calendar",
+    "title": "Your calendar elsewhere",
+    "add": "Add a calendar",
+    "connected": "Connected calendars",
+    "kinds": {
+      "google": "Google Calendar",
+      "outlook": "Outlook",
+      "apple": "iPhone or Mac",
+      "other": "Another calendar"
+    },
+    "new": {
+      "google": "Connect Google Calendar",
+      "outlook": "Connect Outlook",
+      "apple": "Connect iPhone or Mac",
+      "other": "Connect another calendar"
+    },
+    "notRead": "Not read yet",
+    "readToday": "Read today, {{time}}",
+    "readOn": "Last read on {{date}}",
+    "since": "Connected on {{date}}",
+    "off": "Your company has switched calendar links off.",
+    "full": "You have {{max}} calendars connected. Disconnect one to add another.",
+    "change": "Change {{name}}",
+    "disconnect": "Disconnect {{name}}",
+    "parts": {
+      "label": "What should be there?",
+      "events": "Events",
+      "leave": "My leave",
+      "leaveHint": "Only “Leave”, never the type.",
+      "meetings": "1:1 meetings",
+      "meetingsHint": "With the other person’s name.",
+      "days_off": "Company days off",
+      "required": "Pick at least one."
+    },
+    "copies": {
+      "google": "Titles, times and places are copied to Google.",
+      "outlook": "Titles, times and places are copied to Microsoft.",
+      "apple": "Titles, times and places are copied to your Apple devices.",
+      "other": "Titles, times and places are copied to the other calendar."
+    },
+    "create": "Create address",
+    "save": "Save",
+    "cancel": "Cancel",
+    "address": {
+      "label": "Your private address",
+      "once": "You see it only now.",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "copyFailed": "That did not work. The address is selected, please copy it yourself.",
+      "warning": "Anyone with this address can read your calendar.",
+      "delay": "Changes can take a day to appear there.",
+      "done": "Done"
+    },
+    "steps": {
+      "google": {
+        "first": "Open Google Calendar on a computer.",
+        "second": "Next to “Other calendars” choose the plus, then “From URL”.",
+        "third": "Paste the address and choose “Add calendar”."
+      },
+      "outlook": {
+        "first": "Open the calendar of Outlook in the browser.",
+        "second": "Choose “Add calendar”, then “Subscribe from web”.",
+        "third": "Paste the address and choose “Import”."
+      },
+      "apple": {
+        "first": "On an iPhone: open Calendar and tap “Calendars”, “Add Calendar”, “Add Subscription Calendar”.",
+        "second": "On a Mac: in Calendar choose “File”, then “New Calendar Subscription”.",
+        "third": "Paste the address and subscribe."
+      },
+      "other": {
+        "first": "Look for “Subscribe”, “From URL” or “iCal address” in the other calendar.",
+        "second": "Paste the address.",
+        "third": "Save. From then on it updates by itself."
+      }
+    },
+    "end": {
+      "title": "Disconnect {{name}}?",
+      "text": "The address stops working at once. To remove what is already there, delete the calendar there too.",
+      "keep": "Keep",
+      "confirm": "Disconnect"
+    }
   }
 }

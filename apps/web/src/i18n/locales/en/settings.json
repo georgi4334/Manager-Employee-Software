@@ -15,6 +15,8 @@
   "country": "Default country",
   "countryHint": "Public holidays for people without a country of their own.",
   "noCountry": "None",
+  "calendarLinks": "Calendar links",
+  "calendarLinksHint": "People can show their InTime calendar in Google, Outlook or on their phone. Off stops every address at once.",
   "countries": {
     "BG": "Bulgaria",
     "DE": "Germany",

@@ -7,8 +7,15 @@ const SENSITIVE_PARAMS = new Set([
   'access_token',
 ]);
 
-/** Masks secret query parameter values (e.g. the Google callback's ?code=) before a URL is logged. */
-export function redactUrl(url: string): string {
+/** Addresses whose path holds the secret: the calendar link (docs/adr/0054-calendar-link.md). Routes ignore capitals. */
+const SECRET_PATH = /(\/calendar\/feed\/)[^?#]+/i;
+
+/**
+ * Masks secrets before a URL is logged: query parameter values (e.g. the Google callback's ?code=) and the address of a
+ * calendar link.
+ */
+export function redactUrl(address: string): string {
+  const url = address.replace(SECRET_PATH, '$1[redacted]');
   const queryStart = url.indexOf('?');
   if (queryStart === -1) return url;
   const params = new URLSearchParams(url.slice(queryStart + 1));

@@ -134,6 +134,7 @@ describe('dependency injection matches the module map', () => {
     expect(names.indexOf('autoCheckouts')).toBeLessThan(names.indexOf('attendance'));
     expect(sweep.listJobs().map((job) => job.name)).toEqual(['erased', 'backups']);
     expect([...app.get(EmployeeLifecycle).names()].sort()).toEqual([
+      'calendar-link',
       'checklists',
       'goals',
       'leave',

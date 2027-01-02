@@ -39,7 +39,12 @@ export class WorkspaceSettingsService {
       const id = this.context.requireTenantId();
       const before = await this.read(tx, actor);
       const changed: string[] = [];
-      const tenant: { name?: string; defaultTimezone?: string; defaultLocale?: string } = {};
+      const tenant: {
+        name?: string;
+        defaultTimezone?: string;
+        defaultLocale?: string;
+        calendarLinksEnabled?: boolean;
+      } = {};
       if (body.name !== undefined && body.name !== before.name) {
         tenant.name = body.name;
         changed.push('name');
@@ -51,6 +56,10 @@ export class WorkspaceSettingsService {
       if (body.language !== undefined && body.language !== before.language) {
         tenant.defaultLocale = body.language;
         changed.push('language');
+      }
+      if (body.calendarLinks !== undefined && body.calendarLinks !== before.calendarLinks) {
+        tenant.calendarLinksEnabled = body.calendarLinks;
+        changed.push('calendarLinks');
       }
       if (Object.keys(tenant).length > 0) {
         await tx.tenant.update({ where: { id }, data: tenant });
@@ -82,7 +91,13 @@ export class WorkspaceSettingsService {
   private async read(tx: TenantTx, actor: RequestAuth): Promise<WorkspaceSettings> {
     const tenant = await tx.tenant.findUniqueOrThrow({
       where: { id: this.context.requireTenantId() },
-      select: { name: true, slug: true, defaultTimezone: true, defaultLocale: true },
+      select: {
+        name: true,
+        slug: true,
+        defaultTimezone: true,
+        defaultLocale: true,
+        calendarLinksEnabled: true,
+      },
     });
     const settings = await this.leaveSettings(tx);
     return {
@@ -91,6 +106,7 @@ export class WorkspaceSettingsService {
       timeZone: tenant.defaultTimezone,
       language: isLanguage(tenant.defaultLocale) ? tenant.defaultLocale : 'en',
       country: settings.defaultCountry,
+      calendarLinks: tenant.calendarLinksEnabled,
       canEdit: canEdit(actor),
     };
   }

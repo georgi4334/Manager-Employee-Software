@@ -13,7 +13,16 @@ describe('redactUrl', () => {
     expect(redactUrl('/x?token=a&token=b')).not.toMatch(/=a|=b/);
   });
 
+  it('masks the address of a calendar link, whatever follows it', () => {
+    expect(redactUrl('/api/v1/calendar/feed/abc.ics')).toBe('/api/v1/calendar/feed/[redacted]');
+    expect(redactUrl('/api/v1/calendar/feed/abc/def?token=x&a=1')).toBe(
+      '/api/v1/calendar/feed/[redacted]?token=%5Bredacted%5D&a=1',
+    );
+    expect(redactUrl('/api/v1/CALENDAR/Feed/abc')).toBe('/api/v1/CALENDAR/Feed/[redacted]');
+  });
+
   it('leaves harmless URLs untouched', () => {
+    expect(redactUrl('/api/v1/calendar/links/42')).toBe('/api/v1/calendar/links/42');
     expect(redactUrl('/api/v1/auth/me')).toBe('/api/v1/auth/me');
     expect(redactUrl('/api/v1/employees?page=2&sort=name')).toBe(
       '/api/v1/employees?page=2&sort=name',

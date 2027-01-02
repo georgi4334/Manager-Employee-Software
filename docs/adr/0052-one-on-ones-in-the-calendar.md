@@ -113,4 +113,5 @@ only for a planned meeting of a series (`not_recurring`, `following_time_only`).
 ## Not in this step
 
 Changing how often a series repeats or turning a single 1:1 into one (end or cancel it and schedule anew), skipping leave or
-public holidays by itself, accepting or declining, rooms, 1:1s with anybody but the direct manager, Outlook and Google.
+public holidays by itself, accepting or declining, rooms, 1:1s with anybody but the direct manager. Outlook and Google came with
+[ADR 0054](0054-calendar-link.md): "1:1 with" and the name, never what it is about.

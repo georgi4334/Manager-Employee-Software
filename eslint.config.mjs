@@ -68,6 +68,8 @@ export default tseslint.config(
       'apps/api/src/modules/privacy/retention.runner.ts',
       // Reads the whole database for the encrypted backup, in a read-only transaction (ADR 0048).
       'apps/api/src/modules/backup/backup-export.ts',
+      // Finds whose calendar an address is before any tenant is known, as the sign-in does (ADR 0054).
+      'apps/api/src/modules/calendar-link/link-lookup.service.ts',
     ],
     rules: {
       'no-restricted-imports': [

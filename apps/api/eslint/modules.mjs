@@ -13,11 +13,19 @@ export const MODULES = {
   audit: { uses: [], exposes: ['audit.service'] },
   auth: {
     uses: ['notifications', 'roles'],
-    exposes: ['auth.guard', 'invitation.service', 'session.service'],
+    exposes: ['auth.guard', 'crypto', 'invitation.service', 'session.service'],
   },
   // The restore is for the command in src/cli.
   backup: { uses: ['notifications'], exposes: ['backup-restore'] },
-  calendar: { uses: ['audit', 'leave', 'notifications', 'schedules'], exposes: [] },
+  calendar: {
+    uses: ['audit', 'leave', 'notifications', 'schedules'],
+    exposes: ['calendar.service'],
+  },
+  // The public address reads through the services of the modules whose data it shows (ADR 0054).
+  'calendar-link': {
+    uses: ['auth', 'calendar', 'leave', 'notifications', 'one-on-ones', 'roles'],
+    exposes: [],
+  },
   capacity: { uses: ['leave', 'projects', 'schedules'], exposes: ['capacity.service'] },
   checklists: { uses: ['audit', 'notifications'], exposes: [] },
   compensation: { uses: ['audit'], exposes: [] },
@@ -39,7 +47,7 @@ export const MODULES = {
     ],
   },
   notifications: { uses: [], exposes: ['outbox.service', 'sweep'] },
-  'one-on-ones': { uses: ['notifications'], exposes: [] },
+  'one-on-ones': { uses: ['notifications'], exposes: ['one-on-ones.service'] },
   organization: { uses: ['audit'], exposes: ['organization.service'] },
   privacy: { uses: ['audit', 'notifications'], exposes: [] },
   projects: {

@@ -110,6 +110,8 @@ used ones too, because one that comes back is how a theft is noticed; its rows a
 
 - Request logs never contain passwords, cookies, tokens or personal data: cookies/authorization headers are
   redacted, and secret query parameters (`token`, `code`, `state`, …) are masked in logged URLs.
+- One secret travels in the path of an address, for programs that cannot sign in: the calendar link
+  ([ADR 0054](0054-calendar-link.md)). It is masked as well, and the values of path parameters are not logged for any route.
 
 ### Secure by default
 

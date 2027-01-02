@@ -189,6 +189,13 @@ export const NOTIFICATION_TYPES = {
     locked: {},
     link: '/calendar',
   }),
+  // An address that reads your calendar was made (docs/adr/0054-calendar-link.md). Locked: nobody makes one unnoticed.
+  'calendar.connected': typeDef({
+    params: z.object({ linkId: z.uuid() }),
+    defaults: { in_app: true, email: true },
+    locked: { in_app: true, email: true },
+    link: '/calendar?connect=1',
+  }),
   // Reminders (docs/adr/0017-integrations.md): something started and was never finished. The day only.
   'attendance.reminder': typeDef({
     params: z.object({ date: z.string().regex(DATE) }),

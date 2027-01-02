@@ -42,7 +42,8 @@ Polling every few seconds would stop the database from ever suspending and burn 
 
 - the worker runs **right after a commit that published an event** (`TenantDb.afterCommit`),
 - once at startup (to finish what a previous run left over),
-- and a slow sweep (every 30 s) **only while the API has served a request in the last 10 minutes**.
+- and a slow sweep (every 30 s) **only while the API has served a request in the last 10 minutes**
+  (not health checks and not other calendars reading a calendar link, ADR 0054; `UNATTENDED_PATHS`).
   Nothing polls an idle system. If the API sleeps with retries pending, they are delivered at the next wake-up.
   (Time-based features such as reminders will need an external pinger later; noted for the deployment step.)
 - Runs never overlap. A nudge during a run makes it go round once more **at a later time** (update, 2026-12-30): the
@@ -68,7 +69,8 @@ time in the recipient's language.
 `@intime/contracts` (`notifications.ts`) lists the notification types with their parameter schema, default
 channels and which channels a person may not switch off (`locked`, e.g. security-relevant types). Effective
 channels = stored preference, else default, with locked channels forced on. Producers cannot send an
-undefined type, and parameters are validated when published.
+undefined type, and parameters are validated when published. Fully locked so far: `calendar.connected`, which tells a person that
+an address to read their calendar was made ([ADR 0054](0054-calendar-link.md)).
 
 ### 6. Delivery guarantees
 

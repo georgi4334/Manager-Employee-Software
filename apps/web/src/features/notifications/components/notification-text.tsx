@@ -130,6 +130,7 @@ export function useNotificationText() {
       'feedback.received': () => ({ title: t('types.feedback.received.title') }),
       'review.cycle_opened': () => ({ title: t('types.review.cycle_opened.title') }),
       'review.released': () => ({ title: t('types.review.released.title') }),
+      'calendar.connected': () => ({ title: t('types.calendar.connected.title') }),
       'calendar.invited': () => ({
         title: t('types.calendar.invited.title'),
         detail: day(params.date),

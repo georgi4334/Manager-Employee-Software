@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarPlus,
   CalendarOff,
+  CalendarSync,
   Clock,
   MessageSquarePlus,
   ShieldPlus,
@@ -33,6 +34,12 @@ export const PALETTE_ACTIONS = [
     id: 'newEvent',
     to: paths.calendar.getHref(),
     icon: CalendarPlus,
+    permission: 'calendar.manage_own',
+  },
+  {
+    id: 'connectCalendar',
+    to: paths.calendar.getHref({ connect: '1' }),
+    icon: CalendarSync,
     permission: 'calendar.manage_own',
   },
   {

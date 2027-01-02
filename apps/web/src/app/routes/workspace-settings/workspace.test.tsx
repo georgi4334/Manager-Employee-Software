@@ -20,6 +20,7 @@ const settings = (o: Partial<WorkspaceSettings> = {}): WorkspaceSettings => ({
   timeZone: 'Europe/Sofia',
   language: 'en',
   country: 'BG',
+  calendarLinks: true,
   canEdit: true,
   ...o,
 });
@@ -41,6 +42,7 @@ function serve(initial: WorkspaceSettings = settings()) {
           ? { language: body.language as WorkspaceSettings['language'] }
           : {}),
         ...('country' in body ? { country: body.country as string | null } : {}),
+        ...('calendarLinks' in body ? { calendarLinks: body.calendarLinks as boolean } : {}),
       };
       return HttpResponse.json(state);
     }),
@@ -101,6 +103,23 @@ describe('workspace settings page', () => {
     await user.selectOptions(within(f).getByLabelText(/Default language/), 'en');
     expect(save).toBeDisabled();
     expect(sent).toEqual([]);
+  });
+
+  it('switches calendar links off for everybody', async () => {
+    server.use(...signedInHandlers(userWithRole('admin')));
+    const sent = serve();
+    await renderApp('/settings/workspace');
+    const user = userEvent.setup();
+    const links = within(await form()).getByRole('switch', { name: 'Calendar links' });
+    expect(links).toBeChecked();
+    await user.click(links);
+    await user.click(within(await form()).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sent).toEqual([{ calendarLinks: false }]));
+    await waitFor(async () =>
+      expect(
+        within(await form()).getByRole('switch', { name: 'Calendar links' }),
+      ).not.toBeChecked(),
+    );
   });
 
   it('checks the name before sending', async () => {

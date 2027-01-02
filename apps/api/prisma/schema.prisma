@@ -9,13 +9,15 @@ datasource db {
 }
 
 model Tenant {
-  id              String   @id @default(uuid(7)) @db.Uuid
-  name            String
-  slug            String   @unique
-  defaultLocale   String   @default("en") @map("default_locale")
-  defaultTimezone String   @default("Europe/Sofia") @map("default_timezone")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  name                 String
+  slug                 String   @unique
+  defaultLocale        String   @default("en") @map("default_locale")
+  defaultTimezone      String   @default("Europe/Sofia") @map("default_timezone")
+  /// People may show their InTime calendar in another one (docs/adr/0054-calendar-link.md).
+  calendarLinksEnabled Boolean  @default(true) @map("calendar_links_enabled")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   users                   User[]
   roles                   Role[]
@@ -32,6 +34,7 @@ model Tenant {
   leaveSettings           LeaveSettings?
   attendanceRecords       AttendanceRecord[]
   calendarEvents          CalendarEvent[]
+  calendarLinks           CalendarLink[]
   clients                 Client[]
   projects                Project[]
   milestones              Milestone[]
@@ -108,6 +111,7 @@ model User {
   aiUserSetting   AiUserSetting?
   aiConversations AiConversation[]
   aiMessages      AiMessage[]
+  calendarLinks   CalendarLink[]
 
   @@unique([tenantId, email])
   @@unique([tenantId, id])
@@ -1489,6 +1493,27 @@ model CalendarReminder {
   @@unique([tenantId, id])
   @@unique([tenantId, eventId, occurrenceDate])
   @@map("calendar_reminder")
+}
+
+/// An address that shows a person's InTime calendar in another one (docs/adr/0054-calendar-link.md).
+model CalendarLink {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  /// google | outlook | apple | other
+  kind       String
+  /// events | leave | meetings | days_off, at least one
+  parts      String[]
+  /// SHA-256 of the secret in the address; the secret itself is shown once and never stored.
+  tokenHash  String    @unique @map("token_hash")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastReadAt DateTime? @map("last_read_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+  @@map("calendar_link")
 }
 
 /// A guest of a personal event (the organizer is the event's owner and has no row).

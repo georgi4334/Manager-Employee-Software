@@ -190,6 +190,11 @@
         "title": "Termin beginnt bald",
         "settingsTitle": "Terminerinnerungen",
         "settingsHelp": "Ein Termin von Ihnen oder Ihrem Team beginnt bald (Erinnerungen werden mit der stündlichen Prüfung versendet)."
+      },
+      "connected": {
+        "title": "Ein Kalender wurde verbunden",
+        "settingsTitle": "Verbundene Kalender",
+        "settingsHelp": "Wenn eine private Adresse für Ihren Kalender erstellt wird, damit das niemand unbemerkt tut."
       }
     },
     "checklist": {

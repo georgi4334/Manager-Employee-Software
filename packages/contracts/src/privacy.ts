@@ -93,6 +93,15 @@ export const personalDataExportSchema = z.object({
       dueDate: date.nullable(),
     }),
   ),
+  /** The calendars that show their InTime calendar; never the address (ADR 0054). */
+  calendarLinks: z.array(
+    z.object({
+      kind: z.string(),
+      parts: z.array(z.string()),
+      createdAt: dateTime,
+      lastReadAt: dateTime.nullable(),
+    }),
+  ),
   /** What they wrote on tasks, with the names of the people they mention, and the moves they made (ADR 0053). */
   taskActivity: z.object({
     comments: z.array(

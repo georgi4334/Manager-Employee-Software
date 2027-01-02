@@ -157,6 +157,7 @@ export class ErasureService {
         await tx.aiUserSetting.deleteMany({ where: { tenantId, userId } });
         await tx.notification.deleteMany({ where: { tenantId, recipientUserId: userId } });
         await tx.notificationPreference.deleteMany({ where: { tenantId, userId } });
+        await tx.calendarLink.deleteMany({ where: { tenantId, userId } });
         await tx.session.deleteMany({ where: { tenantId, userId } }); // refresh tokens cascade
         await tx.authToken.deleteMany({ where: { tenantId, userId } });
         await tx.authIdentity.deleteMany({ where: { tenantId, userId } });

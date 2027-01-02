@@ -38,6 +38,7 @@ import { useTimeZone } from '@/hooks/use-today';
 import { usePermission } from '@/lib/authorization';
 import { cn } from '@/utils/cn';
 import { formatDay } from '@/utils/format';
+import { ConnectCalendar } from './connect-calendar';
 import { NewEntryDialog } from './new-entry-dialog';
 import { useCalendarItems } from './use-calendar-items';
 
@@ -172,10 +173,13 @@ export default function CalendarPage() {
     <div className={cn('mx-auto space-y-4', view === 'agenda' ? 'max-w-6xl' : 'max-w-[90rem]')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <Button aria-haspopup="dialog" onClick={create}>
-          <Plus className="size-4" aria-hidden="true" />
-          {t('event.new')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <ConnectCalendar />
+          <Button aria-haspopup="dialog" onClick={create}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t('event.new')}
+          </Button>
+        </div>
       </div>
 
       <TabList

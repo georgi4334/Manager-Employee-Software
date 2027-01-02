@@ -66,6 +66,11 @@ export const TABLES = {
     reads: ['employee', 'leave_request_day', 'one_on_one', 'team', 'team_member', 'tenant'],
     writes: [],
   },
+  'calendar-link': {
+    owns: ['calendar_link'],
+    reads: ['employee', 'tenant'],
+    writes: [],
+  },
   capacity: {
     owns: [],
     reads: ['employee', 'leave_request_day', 'project', 'project_assignment', 'time_entry'],
@@ -151,6 +156,7 @@ export const TABLES = {
       'auth_token',
       'calendar_attendee',
       'calendar_event',
+      'calendar_link',
       'checklist',
       'checklist_item',
       'compensation',

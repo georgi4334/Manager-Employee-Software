@@ -37,7 +37,8 @@ are deleted after 30 days. Alerts go through **Sentry in the EU region (Frankfur
 - It reads as `intime_system` (`BackupExport`, an explicit exception in the lint rule). Row Level Security would hide rows
   silently from a role without a policy, so the export **refuses** to run when a table is not fully readable.
 - Left out on purpose (`LEFT_OUT_TABLES`): `session`, `refresh_token` and `auth_token`. Nobody should be signed in by a backup.
-  After a restore everybody signs in again, and open invitations are sent again.
+  After a restore everybody signs in again, and open invitations are sent again. Also `calendar_link`
+  ([ADR 0054](0054-calendar-link.md)): an address somebody ended must not work again. People connect their calendar again.
 - Format: one JSON value per line. A header (format version, time, release, tables with columns and types), then each table's
   name followed by its rows (`to_jsonb`, passed through as text so no number or time is rounded in JavaScript), then an end
   record with the row counts.

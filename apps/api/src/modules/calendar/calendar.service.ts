@@ -70,7 +70,12 @@ export class CalendarService {
 
   // ----- reading -------------------------------------------------------------------------------
 
-  list(actor: RequestAuth, query: EventQuery): Promise<CalendarEventList> {
+  /** `ownTeamsOnly`: without the teams that only the permission shows (a calendar link, ADR 0054). */
+  list(
+    actor: RequestAuth,
+    query: EventQuery,
+    { ownTeamsOnly = false }: { ownTeamsOnly?: boolean } = {},
+  ): Promise<CalendarEventList> {
     return this.db.tx(async (tx) => {
       const zone = await this.zone(tx);
       const viewer = await this.viewer(tx, actor);
@@ -91,7 +96,7 @@ export class CalendarService {
                 },
               ],
             },
-            { OR: this.visibleTo(actor, viewer) },
+            { OR: this.visibleTo(actor, viewer, ownTeamsOnly) },
           ],
         },
         select: EVENT_SELECT,
@@ -640,7 +645,11 @@ export class CalendarService {
    * What the viewer may see: company events, own personal events and the ones they are invited to, events of their
    * teams (or any, with scope all).
    */
-  private visibleTo(actor: RequestAuth, viewer: Viewer): Prisma.CalendarEventWhereInput[] {
+  private visibleTo(
+    actor: RequestAuth,
+    viewer: Viewer,
+    ownTeamsOnly = false,
+  ): Prisma.CalendarEventWhereInput[] {
     const clauses: Prisma.CalendarEventWhereInput[] = [{ scope: 'company' }];
     if (viewer.employeeId) {
       clauses.push({ scope: 'personal', ownerEmployeeId: viewer.employeeId });
@@ -649,7 +658,7 @@ export class CalendarService {
         attendees: { some: { employeeId: viewer.employeeId } },
       });
     }
-    if (actor.permissions['calendar.manage_team_calendars'] === 'all') {
+    if (!ownTeamsOnly && actor.permissions['calendar.manage_team_calendars'] === 'all') {
       clauses.push({ scope: 'team' });
     } else if (viewer.teamIds.size > 0) {
       clauses.push({ scope: 'team', teamId: { in: [...viewer.teamIds] } });
