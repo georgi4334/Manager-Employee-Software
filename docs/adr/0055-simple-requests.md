@@ -82,7 +82,8 @@ kinds that named them go to HR. Sending locks the employee rows it relies on, so
 ### 8. Web
 
 `/requests` in "My workday": **My requests**, **To handle** and **Kinds** (`request.manage_kinds`). Everybody sees the first two, as the
-permissions cannot say whom a kind names. New request, decline and a kind are dialogs. "Waiting for me" lists what the person has to decide or mark as done.
+permissions cannot say whom a kind names. The menu entry and
+the search need one of the three permissions, the page itself none. New request (`?new=1`), approve, decline and a kind are dialogs. "Waiting for me" lists what the person has to decide or mark as done.
 
 ## API
 
