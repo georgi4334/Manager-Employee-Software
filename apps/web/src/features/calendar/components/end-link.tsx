@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useDialogBusy } from '@/components/ui/modal';
+import { isApiError } from '@/lib/api-error';
 import { useDeleteCalendarLink } from '../api/delete-calendar-link';
 import { useCalendarErrors } from '../hooks/use-calendar-errors';
 
@@ -12,6 +13,12 @@ export function EndLink({ link, onDone }: { link: CalendarLink; onDone: () => vo
   const errors = useCalendarErrors();
   const end = useDeleteCalendarLink(link.id);
   useDialogBusy(end.isPending);
+  const confirm = () =>
+    end.mutate(undefined, {
+      onSuccess: onDone,
+      // ended already, in another tab or on the phone
+      onError: (error) => isApiError(error, 'NOT_FOUND') && onDone(),
+    });
   return (
     <div className="space-y-4">
       <p className="text-sm">{t('connect.end.text')}</p>
@@ -20,11 +27,7 @@ export function EndLink({ link, onDone }: { link: CalendarLink; onDone: () => vo
         <Button variant="secondary" disabled={end.isPending} onClick={onDone}>
           {t('connect.end.keep')}
         </Button>
-        <Button
-          variant="danger"
-          disabled={end.isPending}
-          onClick={() => end.mutate(undefined, { onSuccess: onDone })}
-        >
+        <Button variant="danger" disabled={end.isPending} onClick={confirm}>
           {t('connect.end.confirm')}
         </Button>
       </div>

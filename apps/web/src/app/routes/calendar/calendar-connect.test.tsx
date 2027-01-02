@@ -221,6 +221,29 @@ describe('connected calendars', () => {
     expect(sent).toEqual([{ ended: uuid(301) }]);
   });
 
+  it('goes back to the list when it was disconnected somewhere else, and stays for any other refusal', async () => {
+    serveLinks([link(1)]);
+    const { user, list } = await open();
+    await user.click(await list.findByRole('button', { name: 'Disconnect Google Calendar' }));
+    server.use(
+      http.delete(`${API}/calendar/links/:id`, () => errorResponse('INTERNAL', 500), {
+        once: true,
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    const question = within(await dialog('Disconnect Google Calendar?'));
+    expect(await question.findByRole('alert')).toBeInTheDocument();
+
+    server.use(
+      http.get(`${API}/calendar/links`, () => HttpResponse.json({ enabled: true, items: [] })),
+      http.delete(`${API}/calendar/links/:id`, () => errorResponse('NOT_FOUND', 404)),
+    );
+    await user.click(question.getByRole('button', { name: 'Disconnect' }));
+    const after = within(await dialog('Your calendar elsewhere'));
+    await waitFor(() => expect(after.queryByRole('listitem')).not.toBeInTheDocument());
+    expect(after.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('offers no sixth one', async () => {
     serveLinks([1, 2, 3, 4, 5].map((n) => link(n)));
     const { list } = await open();
