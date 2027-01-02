@@ -47,6 +47,8 @@ export const updateWorkspaceSettingsRequestSchema = z
     timeZone: timeZone.optional(),
     language: z.enum(WORKSPACE_LANGUAGES).optional(),
     country: country.nullable().optional(),
+    /** Whether people may show their InTime calendar in another one (docs/adr/0054-calendar-link.md). */
+    calendarLinks: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { error: 'required' });
@@ -59,6 +61,7 @@ export const workspaceSettingsSchema = z.object({
   timeZone: z.string(),
   language: z.enum(WORKSPACE_LANGUAGES),
   country: z.string().nullable(),
+  calendarLinks: z.boolean(),
   /** May change the settings (admin.tenant.settings at scope all). */
   canEdit: z.boolean(),
 });

@@ -172,6 +172,10 @@ describe.skipIf(!base)('backup and restore (real databases)', () => {
     acme = await workspace('acme');
     const signIn = await agent().post(`${api}/auth/login`).send(credentials());
     oldCookies = (signIn.headers['set-cookie'] as unknown as string[]).map((c) => c.split(';')[0]!);
+    // An address that another calendar reads: like a session, it must not come back with a backup.
+    const link = { kind: 'google', parts: ['events'] };
+    const connected = await acme.admin.agent.post(`${api}/calendar/links`).send(link);
+    expect(connected.status).toBe(201);
     await workspace('globex');
     const system = app.get(SystemPrismaService);
     const tenantId = acme.tenantId;

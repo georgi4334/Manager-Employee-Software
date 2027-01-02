@@ -278,7 +278,7 @@ export class PrivacyService {
       employeeId && withCompensation
         ? await tx.compensation.findMany({ where: { employeeId }, orderBy: { validFrom: 'asc' } })
         : [];
-    const [aiSetting, aiKeys, aiConversations] = userId
+    const [aiSetting, aiKeys, aiConversations, calendarLinks] = userId
       ? await Promise.all([
           tx.aiUserSetting.findFirst({ where: { userId } }),
           // Never the key itself: only what identifies it.
@@ -291,8 +291,14 @@ export class PrivacyService {
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             include: { messages: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
           }),
+          // Which calendars are connected; the address itself is not known here (ADR 0054).
+          tx.calendarLink.findMany({
+            where: { userId },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { kind: true, parts: true, createdAt: true, lastReadAt: true },
+          }),
         ])
-      : [null, [], []];
+      : [null, [], [], []];
 
     const typeName = (t: { key: string | null; name: string | null }) => t.name ?? t.key ?? '';
     return {
@@ -400,6 +406,12 @@ export class PrivacyService {
         currency: c.currency,
       })),
       workSchedules: schedules.map((w) => ({ validFrom: day(w.validFrom)!, minutes: w.minutes })),
+      calendarLinks: calendarLinks.map((link) => ({
+        kind: link.kind,
+        parts: link.parts,
+        createdAt: link.createdAt.toISOString(),
+        lastReadAt: iso(link.lastReadAt),
+      })),
       ai: {
         consentAt: iso(aiSetting?.consentAt ?? null),
         sharePeopleData: aiSetting?.sharePeopleData ?? false,

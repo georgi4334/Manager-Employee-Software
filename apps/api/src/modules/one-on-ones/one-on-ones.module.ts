@@ -7,5 +7,6 @@ import { OneOnOnesSweep } from './one-on-ones.sweep.js';
 @Module({
   controllers: [OneOnOnesController],
   providers: [OneOnOnesService, OneOnOnesLifecycle, OneOnOnesSweep],
+  exports: [OneOnOnesService],
 })
 export class OneOnOnesModule {}

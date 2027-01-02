@@ -21,6 +21,7 @@ import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { CalendarModule } from './modules/calendar/calendar.module.js';
+import { CalendarLinkModule } from './modules/calendar-link/calendar-link.module.js';
 import { GoalsModule } from './modules/goals/goals.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { SkillsModule } from './modules/skills/skills.module.js';
@@ -79,6 +80,7 @@ import { UsersModule } from './modules/users/users.module.js';
     LeaveModule,
     AttendanceModule,
     CalendarModule,
+    CalendarLinkModule,
     PrivacyModule,
     DashboardModule,
     WorkspaceModule,

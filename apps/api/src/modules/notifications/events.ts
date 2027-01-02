@@ -136,6 +136,13 @@ export const CALENDAR_EVENTS = {
       { recipientUserId, type: 'calendar.response' as const, params },
     ],
   }),
+  /** An address that reads your calendar was made (ADR 0054): the id of the link only. */
+  'calendar.connected': eventDef({
+    params: z.object({ recipientUserId: z.uuid(), linkId: z.uuid() }),
+    notify: ({ recipientUserId, ...params }) => [
+      { recipientUserId, type: 'calendar.connected' as const, params },
+    ],
+  }),
   /** An event starts soon (ADR 0029): the event id and the occurrence date only. */
   /** A checklist step of yours is due today or tomorrow (ADR 0040, follow-ups). */
   'checklist.due': eventDef({

@@ -82,6 +82,7 @@ describe.skipIf(!urls)('workspace settings over HTTP (real database)', () => {
       timeZone: tenant.defaultTimezone,
       language: tenant.defaultLocale,
       country: null,
+      calendarLinks: true,
       canEdit: true,
     });
     for (const who of [hr, mia, dan]) {
@@ -130,6 +131,18 @@ describe.skipIf(!urls)('workspace settings over HTTP (real database)', () => {
     // the new name is what the signed-in user sees
     const me = await dan.agent.get(`${api}/auth/me`);
     expect(me.body.workspace.name).toBe('Acme Europe');
+  });
+
+  it('switches calendar links off and on again; the audit has the field name', async () => {
+    expect((await put(hr, { calendarLinks: false })).status).toBe(403);
+    expect((await put(acme.admin, { calendarLinks: 'no' })).status).toBe(400);
+    expect((await put(acme.admin, { calendarLinks: false })).status).toBe(200);
+    expect(await read(dan)).toMatchObject({ calendarLinks: false });
+    expect(await read(globex.admin)).toMatchObject({ calendarLinks: true });
+    expect((await audits(acme.tenantId)).at(-1)).toMatchObject({
+      after: { fields: ['calendarLinks'] },
+    });
+    expect((await put(acme.admin, { calendarLinks: true })).status).toBe(200);
   });
 
   it('changes only what is different, and writes nothing when nothing changed', async () => {

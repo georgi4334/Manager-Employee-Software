@@ -41,6 +41,7 @@ describe('event catalog', () => {
       },
       'goal.assigned': { recipientUserId: USER, goalId: USER },
       'calendar.invited': { recipientUserId: USER, eventId: USER, date: '2026-11-02' },
+      'calendar.connected': { recipientUserId: USER, linkId: USER },
       'calendar.response': {
         recipientUserId: USER,
         eventId: USER,
@@ -488,6 +489,16 @@ describe('review notifications', () => {
     ['review.released', { recipientUserId: USER, reviewId: 'x' }],
   ] as const)('rejects %s with %j', (type, params) => {
     expect(EVENT_DEFINITIONS[type].params.safeParse(params).success).toBe(false);
+  });
+});
+
+describe('calendar.connected (ADR 0054)', () => {
+  it('says that a calendar was connected, and never with which address', () => {
+    const definition = EVENT_DEFINITIONS['calendar.connected'];
+    const extra = { recipientUserId: USER, linkId: USER, address: 'secret', kind: 'google' };
+    expect(definition.notify(definition.params.parse(extra))).toEqual([
+      { recipientUserId: USER, type: 'calendar.connected', params: { linkId: USER } },
+    ]);
   });
 });
 

@@ -3,6 +3,7 @@ export * from './analytics.js';
 export * from './attendance.js';
 export * from './attendance-days.js';
 export * from './calendar.js';
+export * from './calendar-link.js';
 export * from './capacity.js';
 export * from './dashboard.js';
 export * from './compensation.js';

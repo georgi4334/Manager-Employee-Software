@@ -75,14 +75,23 @@ describe('route inventory', () => {
     expect(problems).toEqual([]);
   });
 
-  it('only health checks, the sign-in flow and the reminder hook are public', () => {
+  it('only health checks, the sign-in flow, the reminder hook and calendar links are public', () => {
     const publicRoutes = routes
       .filter((r) => r.declaration === 'public')
       .map((r) => r.route.split('.')[0]);
     // The reminder hook is public to the guard because it has no user: it checks a shared secret itself.
     expect(new Set(publicRoutes)).toEqual(
-      new Set(['HealthController', 'AuthController', 'RemindersController']),
+      new Set([
+        'HealthController',
+        'AuthController',
+        'RemindersController',
+        'CalendarFeedController',
+      ]),
     );
+    // Another calendar reads it without a login: the address itself is the secret (ADR 0054).
+    expect(
+      routes.filter((r) => r.route.startsWith('CalendarFeedController')).map((r) => r.route),
+    ).toEqual(['CalendarFeedController.read [GET :address]']);
     expect(
       routes.filter((r) => r.route.startsWith('RemindersController')).map((r) => r.route),
     ).toEqual(['RemindersController.run [POST reminders/run]']);

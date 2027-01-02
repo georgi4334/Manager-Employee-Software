@@ -18,5 +18,6 @@ import { PublicHolidaysService } from './public-holidays.service.js';
     CalendarSweep,
     { provide: HolidayFeedClient, useClass: OpenHolidaysClient },
   ],
+  exports: [CalendarService],
 })
 export class CalendarModule {}

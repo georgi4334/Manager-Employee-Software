@@ -12,8 +12,16 @@ import { z } from 'zod';
 const FORMAT = 'intime-backup';
 const VERSION = 1;
 
-/** Sign-ins and one-time links: a restored backup must not sign anybody in. */
-export const LEFT_OUT_TABLES: readonly string[] = ['auth_token', 'refresh_token', 'session'];
+/**
+ * Sign-ins, one-time links and calendar links: a restored backup must not sign anybody in, and must not bring an address
+ * back that somebody ended.
+ */
+export const LEFT_OUT_TABLES: readonly string[] = [
+  'auth_token',
+  'calendar_link',
+  'refresh_token',
+  'session',
+];
 
 /** Prisma's own list of migrations: the restored database has its own. */
 export const MIGRATIONS_TABLE = '_prisma_migrations';
