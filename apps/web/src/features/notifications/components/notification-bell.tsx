@@ -53,7 +53,13 @@ export function NotificationBell() {
         )}
       </button>
       {presence.mounted && (
-        <NotificationPanel id={panelId} state={presence.state} unread={unread} onClose={close} />
+        <NotificationPanel
+          id={panelId}
+          state={presence.state}
+          unread={unread}
+          arrivals={news.id}
+          onClose={close}
+        />
       )}
     </div>
   );
@@ -63,11 +69,14 @@ function NotificationPanel({
   id,
   state,
   unread,
+  arrivals,
   onClose,
 }: {
   id: string;
   state: string;
   unread: number;
+  /** Grows with everything new, also when the count stays the same. */
+  arrivals: number;
   onClose: () => void;
 }) {
   const { t } = useTranslation(['notifications', 'common']);
@@ -80,12 +89,13 @@ function NotificationPanel({
 
   // A new notification while the panel is open shows up in the list too.
   const { refetch } = query;
-  const counted = useRef(unread);
+  const inbox = `${unread}/${arrivals}`;
+  const shown = useRef(inbox);
   useEffect(() => {
-    if (counted.current === unread) return;
-    counted.current = unread;
+    if (shown.current === inbox) return;
+    shown.current = inbox;
     void refetch();
-  }, [unread, refetch]);
+  }, [inbox, refetch]);
 
   return (
     <div

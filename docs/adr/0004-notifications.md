@@ -114,6 +114,9 @@ A type can say `replacesUnread: '<parameter>'` in the catalog: a new notificatio
 same thing (ADR 0053: ten comments on one task are one line, the newest). The delivery does it in the transaction that stores the new one, so a
 repeated event does no harm. What was read stays, and so does a notification whose e-mail is just being sent.
 
+The unread count does not change when that happens. So its answer also names the newest notification (`latest`: id, read or not), and the bell and
+the toast announce a newer one too. A list that is still open may show the old row: marking it answers "not found", and the list loads again.
+
 ## Consequences
 
 - Every future feature gets notifications by adding a type to the catalog (+ translations) and one `publish` call.

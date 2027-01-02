@@ -8,6 +8,7 @@ import {
   type NotificationList,
   type NotificationPreference,
   type NotificationQuery,
+  type UnreadCount,
   type UpdateNotificationPreference,
 } from '@intime/contracts';
 import type { RequestAuth } from '../../common/auth/auth.types.js';
@@ -67,8 +68,18 @@ export class NotificationsService {
     });
   }
 
-  unreadCount(actor: RequestAuth): Promise<number> {
-    return this.db.tx((tx) => this.countUnread(tx, actor));
+  unreadCount(actor: RequestAuth): Promise<UnreadCount> {
+    return this.db.tx(async (tx) => {
+      const latest = await tx.notification.findFirst({
+        where: this.inbox(actor),
+        select: { id: true, readAt: true },
+        orderBy: { id: 'desc' },
+      });
+      return {
+        unreadCount: await this.countUnread(tx, actor),
+        latest: latest && { id: latest.id, read: latest.readAt !== null },
+      };
+    });
   }
 
   private countUnread(tx: TenantTx, actor: RequestAuth): Promise<number> {

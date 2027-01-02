@@ -7,7 +7,7 @@ import {
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UNREAD_POLL_MS } from '@/features/notifications/api/get-unread-count';
 import { notificationKeys } from '@/features/notifications/api/keys';
 import { SAMPLES } from '@/features/notifications/utils/samples';
@@ -590,6 +590,27 @@ describe('notifications page', () => {
     expect(requests.some((r) => r.path.startsWith('read:'))).toBe(false);
     await userEvent.setup().click(unread as HTMLElement);
     await waitFor(() => expect(requests.map((r) => r.path)).toContain(`read:${uuid(2)}`));
+  });
+
+  it('a row whose place a newer one took makes room for it instead of showing an error', async () => {
+    let replaced = false;
+    serve(() => list([item(replaced ? 2 : 1)]));
+    server.use(
+      http.post(`${API}/notifications/:id/read`, () => {
+        replaced = true;
+        return errorResponse('NOT_FOUND', 404);
+      }),
+    );
+    await renderApp('/notifications');
+    const main = within(screen.getByRole('main'));
+    const asked = vi.fn();
+    server.events.on('request:start', ({ request }) => asked(new URL(request.url).pathname));
+    await userEvent.setup().click(await main.findByRole('button', { name: 'Mark as read' }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('/api/v1/notifications'));
+    // the newer one is there, and still unread
+    expect(await main.findByRole('button', { name: 'Mark as read' })).toBeEnabled();
+    expect(main.queryByRole('alert')).not.toBeInTheDocument();
+    server.events.removeAllListeners();
   });
 
   it('follows the notification’s link inside the app', async () => {

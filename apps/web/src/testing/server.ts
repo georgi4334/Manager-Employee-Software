@@ -111,7 +111,9 @@ export function signedInHandlers(user: CurrentUser = testUser) {
   return [
     http.get(`${API}/auth/me`, () => HttpResponse.json(user)),
     http.get(`${API}/auth/providers`, () => HttpResponse.json({ google: false })),
-    http.get(`${API}/notifications/unread-count`, () => HttpResponse.json({ unreadCount: 0 })),
+    http.get(`${API}/notifications/unread-count`, () =>
+      HttpResponse.json({ unreadCount: 0, latest: null }),
+    ),
     // An empty dashboard, so pages rendered at "/" make no widget requests (dashboard tests set their own).
     http.get(`${API}/dashboard/layout`, () =>
       HttpResponse.json({ widgets: [], isDefault: false, canEdit: false }),

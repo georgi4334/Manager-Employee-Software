@@ -313,6 +313,14 @@ export const notificationListSchema = z.object({
 });
 export type NotificationList = z.infer<typeof notificationListSchema>;
 
+/** What the bell asks for once a minute. */
+export const unreadCountSchema = z.object({
+  unreadCount: z.number().int().min(0),
+  /** The newest notification, read or not. A new one can take the place of an unread one (ADR 0053): the count stays, this changes. */
+  latest: z.object({ id: z.uuid(), read: z.boolean() }).nullable(),
+});
+export type UnreadCount = z.infer<typeof unreadCountSchema>;
+
 export const MAX_NOTIFICATION_PAGE = 50;
 
 export const notificationQuerySchema = z.object({
