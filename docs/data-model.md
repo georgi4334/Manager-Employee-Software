@@ -225,6 +225,8 @@ erDiagram
 
 **Retention (ADR 0027):** `retention_policy` (country `BG`, enabled, former_employee_months, last_run_at, last_run_erased; one row per workspace, none = preset and off) and `employee.retention_hold`.
 
+**Who is in (ADR 0056):** `usual_week` (employee_id unique, places[7] Monday first, `office/remote/field/none`), `planned_day` (employee_id + day unique, place; past weeks are deleted), `tenant.team_week_enabled` (off by default).
+
 **Working hours (ADR 0026):** `work_schedule` (employee_id, valid_from, minutes[7] Monday first, 0–960 each). No row = 8 h Monday to Friday. Capacity uses the schedule in force; overtime is logged time beyond available time, computed per day.
 
 **Analytics (computed, not stored):** counts and sums over existing tables for the people in the caller's scope (`GET /analytics`, ADR 0024); breakdowns are withheld for groups under 5 people. No table of its own.
