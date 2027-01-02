@@ -114,6 +114,7 @@ export const AUDIT_AREAS = {
       'task.created',
       'task.updated',
       'task.deleted',
+      'task.comment_removed',
     ],
   },
   calendar: {

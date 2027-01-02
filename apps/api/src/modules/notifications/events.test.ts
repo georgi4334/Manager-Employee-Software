@@ -26,7 +26,19 @@ describe('event catalog', () => {
       'leave.cancelled': { ...leaveBase, recipientUserIds: [USER], by: 'employee' },
       'attendance.corrected': { recipientUserId: USER, date: '2026-11-02', action: 'updated' },
       'project.assigned': { recipientUserId: USER, projectId: USER, projectName: 'Website' },
-      'task.assigned': { recipientUserId: USER, projectId: USER, taskKey: 'WEB-12' },
+      'task.assigned': { recipientUserId: USER, projectId: USER, taskId: USER, taskKey: 'WEB-12' },
+      'task.commented': {
+        recipientUserId: USER,
+        projectId: USER,
+        taskId: USER,
+        taskKey: 'WEB-12',
+      },
+      'task.mentioned': {
+        recipientUserId: USER,
+        projectId: USER,
+        taskId: USER,
+        taskKey: 'WEB-12',
+      },
       'goal.assigned': { recipientUserId: USER, goalId: USER },
       'calendar.invited': { recipientUserId: USER, eventId: USER, date: '2026-11-02' },
       'calendar.response': {
@@ -250,6 +262,12 @@ describe('task.assigned', () => {
     ]);
   });
 
+  it('takes events of the release that did not send the task yet, and passes it on where it is there', () => {
+    const old = { recipientUserId: USER, projectId: USER, taskKey: 'WEB-12' };
+    expect(definition.params.safeParse(old).success).toBe(true);
+    expect(definition.notify({ ...old, taskId: USER })[0]!.params).toHaveProperty('taskId', USER);
+  });
+
   it.each([
     ['no recipient', { projectId: USER, taskKey: 'WEB-12' }],
     ['no reference', { recipientUserId: USER, projectId: USER, taskKey: ' ' }],
@@ -257,6 +275,26 @@ describe('task.assigned', () => {
     ['a bad project id', { recipientUserId: USER, projectId: 'x', taskKey: 'WEB-12' }],
   ])('rejects %s', (_label, params) => {
     expect(definition.params.safeParse(params).success).toBe(false);
+  });
+});
+
+describe.each(['task.commented', 'task.mentioned'] as const)('%s', (type) => {
+  const definition = EVENT_DEFINITIONS[type];
+  const params = { recipientUserId: USER, projectId: USER, taskId: USER, taskKey: 'WEB-12' };
+
+  it('tells the person which task, never the text or who wrote it', () => {
+    const parsed = definition.params.parse({ ...params, text: 'Secret', author: 'Mia' });
+    expect(definition.notify(parsed)).toEqual([
+      {
+        recipientUserId: USER,
+        type,
+        params: { projectId: USER, taskId: USER, taskKey: 'WEB-12' },
+      },
+    ]);
+  });
+
+  it.each(['recipientUserId', 'projectId', 'taskId', 'taskKey'])('needs %s', (field) => {
+    expect(definition.params.safeParse({ ...params, [field]: undefined }).success).toBe(false);
   });
 });
 

@@ -5,6 +5,8 @@ import {
   parseNotificationParams,
   resolveChannels,
   type NotificationChannel,
+  type NotificationType,
+  type NotificationTypeDef,
 } from '@intime/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { SystemPrismaService } from '../../../infrastructure/prisma/system-prisma.service.js';
@@ -122,6 +124,7 @@ export class NotificationProcessor {
         const channels = resolveChannels(intent.type, preferences);
         if (!channels.in_app.enabled && !channels.email.enabled) continue;
 
+        await this.replaceUnread(tx, event, intent.type, recipient.id, params);
         await tx.notification.createMany({
           skipDuplicates: true, // Same event + same person: idempotent if processing is ever repeated.
           data: [
@@ -143,6 +146,33 @@ export class NotificationProcessor {
         where: { id: event.id },
         data: { status: 'done', processedAt: now, lockedUntil: null, lastError: null },
       });
+    });
+  }
+
+  /**
+   * For types that say so, the person's unread notification about the same thing makes room for the new one (ADR 0053), and
+   * takes its e-mail along if that is still waiting. One whose e-mail is being sent right now stays.
+   */
+  private async replaceUnread(
+    tx: Prisma.TransactionClient,
+    event: ClaimedEvent,
+    type: NotificationType,
+    recipientUserId: string,
+    params: Record<string, unknown>,
+  ): Promise<void> {
+    const { replacesUnread }: NotificationTypeDef = NOTIFICATION_TYPES[type];
+    if (!replacesUnread) return;
+    await tx.notification.deleteMany({
+      where: {
+        tenantId: event.tenantId,
+        recipientUserId,
+        type,
+        readAt: null,
+        emailStatus: { not: 'sending' },
+        params: { path: [replacesUnread], equals: params[replacesUnread] as Prisma.InputJsonValue },
+        // Repeated processing of the same event keeps its own.
+        OR: [{ eventId: null }, { eventId: { not: event.id } }],
+      },
     });
   }
 

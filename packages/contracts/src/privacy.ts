@@ -93,6 +93,13 @@ export const personalDataExportSchema = z.object({
       dueDate: date.nullable(),
     }),
   ),
+  /** What they wrote on tasks, with the names of the people they mention, and the moves they made (ADR 0053). */
+  taskActivity: z.object({
+    comments: z.array(
+      z.object({ task: z.string(), text: z.string(), at: dateTime, editedAt: dateTime.nullable() }),
+    ),
+    moves: z.array(z.object({ task: z.string(), from: z.string(), to: z.string(), at: dateTime })),
+  }),
   /** Their personal goals with key results, and the check-ins they wrote (ADR 0019). */
   goals: z.object({
     personal: z.array(

@@ -37,6 +37,7 @@ model Tenant {
   milestones              Milestone[]
   projectAssignments      ProjectAssignment[]
   tasks                   Task[]
+  taskActivity            TaskActivity[]
   timeEntries             TimeEntry[]
   timesheets              Timesheet[]
   goals                   Goal[]
@@ -394,6 +395,7 @@ model Employee {
   goalUpdates          GoalUpdate[]
   oneOnOnesAsManager   OneOnOne[]           @relation("OneOnOneManager")
   oneOnOnesAsEmployee  OneOnOne[]           @relation("OneOnOneEmployee")
+  taskActivity         TaskActivity[]
   seriesAsManager      OneOnOneSeries[]     @relation("OneOnOneSeriesManager")
   seriesAsEmployee     OneOnOneSeries[]     @relation("OneOnOneSeriesEmployee")
   actionItems          OneOnOneActionItem[] @relation("ActionItemOwner")
@@ -839,11 +841,12 @@ model Task {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project     Project     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
-  milestone   Milestone?  @relation(fields: [tenantId, milestoneId], references: [tenantId, id], onDelete: NoAction)
-  assignee    Employee?   @relation(fields: [tenantId, assigneeEmployeeId], references: [tenantId, id], onDelete: NoAction)
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project     Project        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  milestone   Milestone?     @relation(fields: [tenantId, milestoneId], references: [tenantId, id], onDelete: NoAction)
+  assignee    Employee?      @relation(fields: [tenantId, assigneeEmployeeId], references: [tenantId, id], onDelete: NoAction)
   timeEntries TimeEntry[]
+  activity    TaskActivity[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, projectId, number])
@@ -851,6 +854,32 @@ model Task {
   @@index([tenantId, assigneeEmployeeId])
   @@index([tenantId, milestoneId])
   @@map("task")
+}
+
+/// Comments on a task and its moves from status to status, in one list (docs/adr/0053-comments-on-tasks.md).
+/// The ids are time-ordered: they are the order of the list.
+model TaskActivity {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  taskId           String    @map("task_id") @db.Uuid
+  /// comment | status (a CHECK keeps the fields of each kind apart)
+  kind             String
+  /// Always set on a comment. Null on a move: an account without an employee record, or an erased person.
+  authorEmployeeId String?   @map("author_employee_id") @db.Uuid
+  /// Only on a comment. People are mentioned as @[employee id], never by name.
+  body             String?
+  fromStatus       String?   @map("from_status")
+  toStatus         String?   @map("to_status")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  editedAt         DateTime? @map("edited_at") @db.Timestamptz(6)
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task   Task      @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Cascade)
+  author Employee? @relation(fields: [tenantId, authorEmployeeId], references: [tenantId, id], onDelete: NoAction)
+
+  @@index([tenantId, taskId, id])
+  @@index([tenantId, authorEmployeeId])
+  @@map("task_activity")
 }
 
 // ----- Time tracker (docs/adr/0015-time-tracker.md) -----------------------------------------------------

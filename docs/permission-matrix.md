@@ -64,7 +64,7 @@ This table is **generated** from the permission catalog in `packages/contracts/s
 |  | `assignment.manage` | Assign people to projects (own = projects I lead) | — | own | all | all |
 |  | `client.view` | View clients | — | all | all | all |
 |  | `client.manage` | Manage clients | — | — | all | all |
-|  | `task.view` | View tasks (own = tasks assigned to me or on my projects) | own | team | all | all |
+|  | `task.view` | View tasks, read and write their comments (own = tasks assigned to me or on my projects) | own | team | all | all |
 |  | `task.manage` | Manage tasks (employees: only the status of their own tasks) | own | own | all | all |
 | **Time Tracker** | `time.log` | Log time with the timer or manual entries | own | own | own | own |
 |  | `time.view` | View logged time | own | team | all | all |

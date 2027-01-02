@@ -101,6 +101,8 @@ export const taskSchema = z.object({
   dueDate: z.string().nullable(),
   doneOn: z.string().nullable(),
   overdue: z.boolean(),
+  /** How many comments it has (ADR 0053); moves do not count. */
+  commentCount: z.number().int().min(0),
   /** May change every field. */
   canEdit: z.boolean(),
   /** May change the status (the assignee, and everybody who canEdit). */

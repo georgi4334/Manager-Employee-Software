@@ -18,9 +18,15 @@ export interface NotificationTypeDef {
   readonly locked: Readonly<Partial<Record<NotificationChannel, true>>>;
   /** Where the notification leads, as a path in the web app. */
   readonly link: string;
+  /**
+   * The parameter that says what it is about: a new one takes the place of the person's unread one of the same type about
+   * the same thing (docs/adr/0053-comments-on-tasks.md). Left out, every one stays.
+   */
+  readonly replacesUnread?: string;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TASK_KEY = z.string().trim().min(1).max(30);
 
 const typeDef = <const T extends NotificationTypeDef>(definition: T): T => definition;
 
@@ -109,11 +115,28 @@ export const NOTIFICATION_TYPES = {
     link: '/projects',
   }),
   // Tasks (docs/adr/0014-tasks.md): a task was given to you. The reference (WEB-12) only, never the title.
+  // Notifications from before ADR 0053 have no task id.
   'task.assigned': typeDef({
-    params: z.object({ projectId: z.uuid(), taskKey: z.string().trim().min(1).max(30) }),
+    params: z.object({ projectId: z.uuid(), taskId: z.uuid().optional(), taskKey: TASK_KEY }),
     defaults: { in_app: true, email: true },
     locked: {},
     link: '/tasks',
+  }),
+  // Comments (docs/adr/0053-comments-on-tasks.md): on a task you have, lead or commented, and one that mentions you.
+  // The reference only: never the text, the title or who wrote it.
+  'task.commented': typeDef({
+    params: z.object({ projectId: z.uuid(), taskId: z.uuid(), taskKey: TASK_KEY }),
+    defaults: { in_app: true, email: false },
+    locked: {},
+    link: '/tasks',
+    replacesUnread: 'taskId',
+  }),
+  'task.mentioned': typeDef({
+    params: z.object({ projectId: z.uuid(), taskId: z.uuid(), taskKey: TASK_KEY }),
+    defaults: { in_app: true, email: true },
+    locked: {},
+    link: '/tasks',
+    replacesUnread: 'taskId',
   }),
   // Time (docs/adr/0015-time-tracker.md): your week was approved or sent back. The week and the decision only.
   'timesheet.decided': typeDef({

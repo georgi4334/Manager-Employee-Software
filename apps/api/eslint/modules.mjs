@@ -43,7 +43,7 @@ export const MODULES = {
   organization: { uses: ['audit'], exposes: ['organization.service'] },
   privacy: { uses: ['audit', 'notifications'], exposes: [] },
   projects: {
-    uses: ['audit', 'notifications'],
+    uses: ['audit', 'notifications', 'roles'],
     exposes: ['project-access.service', 'tasks.service'],
   },
   reviews: { uses: ['audit', 'notifications'], exposes: [] },

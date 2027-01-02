@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   MAX_NOTIFICATION_PAGE,
   NOTIFICATION_TYPES,
@@ -29,6 +30,16 @@ describe('catalog integrity', () => {
         if (definition.locked[channel])
           expect(definition.defaults[channel], `${type} ${channel}`).toBe(true);
       }
+    }
+  });
+
+  it('replaces an unread one only by a parameter every notification of that type has', () => {
+    for (const type of NOTIFICATION_TYPE_KEYS) {
+      const definition: NotificationTypeDef = NOTIFICATION_TYPES[type];
+      if (definition.replacesUnread === undefined) continue;
+      const params = (definition.params as unknown as z.ZodObject).shape[definition.replacesUnread];
+      expect(params, type).toBeDefined();
+      expect(z.safeParse(params!, undefined).success, type).toBe(false);
     }
   });
 });

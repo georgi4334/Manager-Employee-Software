@@ -27,6 +27,7 @@ export * from './role-admin.js';
 export * from './roles.js';
 export * from './schedule.js';
 export * from './tasks.js';
+export * from './task-activity.js';
 export * from './time.js';
 export * from './time-reports.js';
 export * from './time-week-chart.js';

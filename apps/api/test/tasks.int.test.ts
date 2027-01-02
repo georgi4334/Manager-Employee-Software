@@ -317,6 +317,7 @@ describe.skipIf(!urls)('tasks over HTTP (real database)', () => {
       const forDan = (await notesOf(dan)).filter((n) => n.type === 'task.assigned');
       expect(forDan.find((n) => n.params.projectId === project.id)?.params).toEqual({
         projectId: project.id,
+        taskId: task.id,
         taskKey: task.key,
       });
       expect(JSON.stringify(forDan)).not.toContain('payroll');
