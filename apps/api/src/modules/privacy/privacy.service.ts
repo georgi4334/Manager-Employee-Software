@@ -121,6 +121,8 @@ export class PrivacyService {
       reviewRows,
       checklistsAbout,
       checklistItemsAssigned,
+      requestsSent,
+      requestsAnswered,
     ] = employeeId
       ? await Promise.all([
           tx.leaveRequest.findMany({
@@ -234,8 +236,19 @@ export class PrivacyService {
             orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
             select: { title: true, dueDate: true, doneAt: true },
           }),
+          tx.request.findMany({
+            where: { employeeId },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            include: { kind: { select: { key: true, name: true } } },
+          }),
+          // Their own words, not to whom: that is about somebody else.
+          tx.request.findMany({
+            where: { decidedByEmployeeId: employeeId, answer: { not: null } },
+            orderBy: [{ decidedAt: 'asc' }, { id: 'asc' }],
+            select: { answer: true, decidedAt: true },
+          }),
         ])
-      : [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
+      : [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
     const [notifications, preferences, auditEntries] = userId
       ? await Promise.all([
           tx.notification.findMany({
@@ -465,6 +478,20 @@ export class PrivacyService {
           title: i.title,
           dueDate: day(i.dueDate)!,
           done: i.doneAt !== null,
+        })),
+      },
+      requests: {
+        sent: requestsSent.map((r) => ({
+          kind: r.kind.name ?? r.kind.key ?? '',
+          body: r.body,
+          status: r.status,
+          answer: r.answer,
+          createdAt: r.createdAt.toISOString(),
+          closedAt: r.closedAt?.toISOString() ?? null,
+        })),
+        answered: requestsAnswered.map((r) => ({
+          answer: r.answer!,
+          decidedAt: r.decidedAt!.toISOString(),
         })),
       },
       // Only the person's own private notes: the other participant's stay theirs (ADR 0020).

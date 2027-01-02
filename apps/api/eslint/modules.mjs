@@ -54,6 +54,7 @@ export const MODULES = {
     uses: ['audit', 'notifications', 'roles'],
     exposes: ['project-access.service', 'tasks.service'],
   },
+  requests: { uses: ['audit', 'notifications'], exposes: ['request-kinds.service'] },
   reviews: { uses: ['audit', 'notifications'], exposes: [] },
   roles: {
     uses: ['audit'],
@@ -62,7 +63,7 @@ export const MODULES = {
   schedules: { uses: ['audit'], exposes: ['schedules.service'] },
   skills: { uses: ['audit'], exposes: [] },
   tenants: {
-    uses: ['audit', 'auth', 'leave', 'roles'],
+    uses: ['audit', 'auth', 'leave', 'requests', 'roles'],
     // For the commands in src/cli.
     exposes: [
       'demo-seed.service',

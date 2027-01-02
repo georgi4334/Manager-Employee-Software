@@ -58,6 +58,8 @@ describe('event catalog', () => {
       },
       'feedback.received': { recipientUserId: USER, feedbackId: USER },
       'checklist.assigned': { recipientUserId: USER, checklistId: USER, count: 2 },
+      'request.received': { recipientUserIds: [USER], requestId: USER },
+      'request.updated': { recipientUserId: USER, requestId: USER },
       'review.cycle_opened': { recipientUserId: USER, cycleId: USER },
       'review.released': { recipientUserId: USER, reviewId: USER },
       'one_on_one.changed': {

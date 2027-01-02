@@ -173,6 +173,7 @@ export const TABLES = {
       'one_on_one_series',
       'outbox_event',
       'project_assignment',
+      'request',
       'review',
       'session',
       'task_activity',
@@ -185,6 +186,11 @@ export const TABLES = {
   projects: {
     owns: ['client', 'milestone', 'project', 'project_assignment', 'task', 'task_activity'],
     reads: ['employee'],
+    writes: [],
+  },
+  requests: {
+    owns: ['request', 'request_kind'],
+    reads: ['app_user', 'employee'],
     writes: [],
   },
   reviews: {
@@ -210,7 +216,7 @@ export const TABLES = {
   tenants: {
     // Provisioning and the development-only demo seed (DemoSeedService) fill a workspace.
     owns: ['tenant'],
-    reads: ['app_user', 'holiday', 'leave_type', 'review_cycle', 'team'],
+    reads: ['app_user', 'holiday', 'leave_type', 'request_kind', 'review_cycle', 'team'],
     writes: [
       'attendance_record',
       'checklist',
@@ -227,6 +233,7 @@ export const TABLES = {
       'one_on_one_series',
       'project',
       'project_assignment',
+      'request',
       'review',
       'review_rating',
       'task',

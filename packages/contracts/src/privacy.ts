@@ -256,6 +256,21 @@ export const personalDataExportSchema = z.object({
     ),
     assigned: z.array(z.object({ title: z.string(), dueDate: date, done: z.boolean() })),
   }),
+  /** What they asked for, and the answers they wrote to others, not to whom (ADR 0055). */
+  requests: z.object({
+    sent: z.array(
+      z.object({
+        /** The name, or the key of a built-in kind. */
+        kind: z.string(),
+        body: z.string(),
+        status: z.string(),
+        answer: z.string().nullable(),
+        createdAt: dateTime,
+        closedAt: dateTime.nullable(),
+      }),
+    ),
+    answered: z.array(z.object({ answer: z.string(), decidedAt: dateTime })),
+  }),
   /** Logged time and weekly timesheets (ADR 0015). */
   time: z.object({
     entries: z.array(

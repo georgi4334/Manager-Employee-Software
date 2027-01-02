@@ -98,6 +98,16 @@ export class ErasureService {
         where: { tenantId, doneByEmployeeId: employeeId },
         data: { doneByEmployeeId: null },
       });
+      // Requests are free text about the person; on other people's requests their name and words go (ADR 0055).
+      await tx.request.deleteMany({ where: { tenantId, employeeId } });
+      await tx.request.updateMany({
+        where: { tenantId, decidedByEmployeeId: employeeId },
+        data: { decidedByEmployeeId: null, answer: null },
+      });
+      await tx.request.updateMany({
+        where: { tenantId, handlerEmployeeId: employeeId },
+        data: { handlerEmployeeId: null },
+      });
       // Working hours are not a statutory record (ADR 0026).
       await tx.workSchedule.deleteMany({ where: { tenantId, employeeId } });
       // Pay records are not kept by InTime, which holds no payroll (ADR 0030).

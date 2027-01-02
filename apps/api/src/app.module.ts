@@ -23,6 +23,7 @@ import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { CalendarModule } from './modules/calendar/calendar.module.js';
 import { CalendarLinkModule } from './modules/calendar-link/calendar-link.module.js';
 import { GoalsModule } from './modules/goals/goals.module.js';
+import { RequestsModule } from './modules/requests/requests.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { SkillsModule } from './modules/skills/skills.module.js';
 import { FeedbackModule } from './modules/feedback/feedback.module.js';
@@ -95,6 +96,7 @@ import { UsersModule } from './modules/users/users.module.js';
     OneOnOnesModule,
     FeedbackModule,
     SkillsModule,
+    RequestsModule,
     ReviewsModule,
     ChecklistsModule,
     BackupModule,

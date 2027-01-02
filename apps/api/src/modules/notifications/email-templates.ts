@@ -97,6 +97,18 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hello,\n\nyou were given items of a checklist in ${v.workspace} on InTime.\n\n` +
         `Open InTime to see them:\n${v.link}`,
     },
+    'request.received': {
+      subject: (v) => `A request is waiting for you in ${v.workspace}`,
+      text: (v) =>
+        `Hello,\n\na request in ${v.workspace} on InTime is waiting for you.\n\n` +
+        `Open InTime to see it:\n${v.link}`,
+    },
+    'request.updated': {
+      subject: (v) => `There is news about your request in ${v.workspace}`,
+      text: (v) =>
+        `Hello,\n\nthere is news about your request in ${v.workspace} on InTime.\n\n` +
+        `Open InTime to see it:\n${v.link}`,
+    },
     'feedback.received': {
       subject: (v) => `You received feedback in ${v.workspace}`,
       text: (v) =>
@@ -257,6 +269,18 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
         `Hallo,\n\nIhnen wurden in ${v.workspace} auf InTime Aufgaben einer Checkliste zugewiesen.\n\n` +
         `Öffnen Sie InTime, um sie zu sehen:\n${v.link}`,
     },
+    'request.received': {
+      subject: (v) => `Eine Anfrage in ${v.workspace} wartet auf Sie`,
+      text: (v) =>
+        `Hallo,\n\neine Anfrage in ${v.workspace} auf InTime wartet auf Sie.\n\n` +
+        `Öffnen Sie InTime, um sie zu sehen:\n${v.link}`,
+    },
+    'request.updated': {
+      subject: (v) => `Es gibt Neues zu Ihrer Anfrage in ${v.workspace}`,
+      text: (v) =>
+        `Hallo,\n\nes gibt Neues zu Ihrer Anfrage in ${v.workspace} auf InTime.\n\n` +
+        `Öffnen Sie InTime, um es zu sehen:\n${v.link}`,
+    },
     'feedback.received': {
       subject: (v) => `Sie haben in ${v.workspace} Feedback erhalten`,
       text: (v) =>
@@ -416,6 +440,18 @@ const TEMPLATES: Record<EmailLocale, Record<NotificationType, Template>> = {
       text: (v) =>
         `Здравейте,\n\nвъзложени са ви задачи от чеклист в ${v.workspace} в InTime.\n\n` +
         `Отворете InTime, за да ги видите:\n${v.link}`,
+    },
+    'request.received': {
+      subject: (v) => `Заявка в ${v.workspace} ви чака`,
+      text: (v) =>
+        `Здравейте,\n\nзаявка в ${v.workspace} в InTime ви чака.\n\n` +
+        `Отворете InTime, за да я видите:\n${v.link}`,
+    },
+    'request.updated': {
+      subject: (v) => `Има новост по вашата заявка в ${v.workspace}`,
+      text: (v) =>
+        `Здравейте,\n\nима новост по вашата заявка в ${v.workspace} в InTime.\n\n` +
+        `Отворете InTime, за да я видите:\n${v.link}`,
     },
     'feedback.received': {
       subject: (v) => `Получихте обратна връзка в ${v.workspace}`,

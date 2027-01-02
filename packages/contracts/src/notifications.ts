@@ -87,6 +87,21 @@ export const NOTIFICATION_TYPES = {
     locked: {},
     link: '/checklists',
   }),
+  // Simple requests (docs/adr/0055-simple-requests.md): one was sent to you, and there is news about yours. The id only:
+  // never the kind, the text, the answer, a name or the outcome.
+  'request.received': typeDef({
+    params: z.object({ requestId: z.uuid() }),
+    defaults: { in_app: true, email: true },
+    locked: {},
+    link: '/requests?tab=handle',
+  }),
+  'request.updated': typeDef({
+    params: z.object({ requestId: z.uuid() }),
+    defaults: { in_app: true, email: true },
+    locked: {},
+    link: '/requests',
+    replacesUnread: 'requestId',
+  }),
   // Feedback (docs/adr/0021-feedback.md): somebody gave you feedback. The id only: not who, not what, not which kind.
   'feedback.received': typeDef({
     params: z.object({ feedbackId: z.uuid() }),

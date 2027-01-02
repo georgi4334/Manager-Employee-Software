@@ -17,6 +17,7 @@ export const PERMISSION_MODULES = [
   'feedback',
   'skills',
   'checklists',
+  'requests',
   'projects',
   'time',
   'capacity',
@@ -40,6 +41,7 @@ export const PERMISSION_MODULE_LABELS: Record<PermissionModule, string> = {
   feedback: 'Feedback',
   skills: 'Skills Matrix',
   checklists: 'Checklists',
+  requests: 'Requests',
   projects: 'Projects & Tasks',
   time: 'Time Tracker',
   capacity: 'Capacity',
@@ -390,6 +392,30 @@ export const PERMISSIONS = [
     code: 'checklist.manage_templates',
     module: 'checklists',
     description: 'Manage checklist templates',
+    scopes: ALL,
+    grants: g(null, null, 'all', 'all'),
+  }),
+
+  // Simple requests (docs/adr/0055-simple-requests.md). Managers and named people take care of what was sent to them
+  // without any of these.
+  def({
+    code: 'request.create',
+    module: 'requests',
+    description: 'Send a request, such as equipment, access or a certificate',
+    scopes: OWN,
+    grants: g('own', 'own', 'own', 'own'),
+  }),
+  def({
+    code: 'request.handle',
+    module: 'requests',
+    description: 'Take care of requests that go to HR',
+    scopes: ALL,
+    grants: g(null, null, 'all', 'all'),
+  }),
+  def({
+    code: 'request.manage_kinds',
+    module: 'requests',
+    description: 'Manage the kinds of requests and who takes care of them',
     scopes: ALL,
     grants: g(null, null, 'all', 'all'),
   }),
