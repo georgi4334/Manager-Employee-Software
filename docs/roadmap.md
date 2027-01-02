@@ -76,8 +76,9 @@ Small things people do every day, and where work waits for no good reason. Each 
 1. Fewer clicks: check in, check out and the timer from every page, the same hours as the last working day, who else is away when asking for leave (ADR 0051) — **done**.
 2. 1:1 meetings in the calendar: every 1, 2 or 4 weeks, a reminder the day before, free times of both, what is open from last time (ADR 0052) — **done**.
 3. Comments on tasks: open a task and read it, discuss it there, mention people, and see when it moved (ADR 0053) — **done**.
+4. Calendar link: InTime in Google Calendar, Outlook or on the phone, with a private address (ADR 0054) — **done**.
 
-Next: a calendar link for Outlook and Google, then simple requests (equipment, access, certificates). What is known about both, the open questions, further ideas and how to start from a phone are in [next-features.md](next-features.md).
+Next: simple requests (equipment, access, certificates). What is known about them, the open questions, further ideas and how to start from a phone are in [next-features.md](next-features.md).
 
 ## Free-tier stack (EU) — to verify at setup time
 

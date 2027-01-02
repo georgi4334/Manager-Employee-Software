@@ -68,7 +68,8 @@ time in the recipient's language.
 `@intime/contracts` (`notifications.ts`) lists the notification types with their parameter schema, default
 channels and which channels a person may not switch off (`locked`, e.g. security-relevant types). Effective
 channels = stored preference, else default, with locked channels forced on. Producers cannot send an
-undefined type, and parameters are validated when published.
+undefined type, and parameters are validated when published. Fully locked so far: `calendar.connected`, which tells a person that
+an address to read their calendar was made ([ADR 0054](0054-calendar-link.md)).
 
 ### 6. Delivery guarantees
 

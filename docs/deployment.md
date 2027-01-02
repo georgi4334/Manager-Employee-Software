@@ -146,6 +146,16 @@ It decrypts the whole file and says when it was made, by which release and how m
   free API). Check its runs in GitHub → Actions; a `401` means the two `REMINDERS_TOKEN` values differ, a `404` that
   Render has none. Each record is reminded once.
 
+### Calendar links: check once, at the first release
+
+Google and Outlook can only read an address that is online, so this could not be tried before (ADR 0054).
+
+1. In InTime: Calendar → Connect, once for Google, Outlook and iPhone. Paste each address where the page says.
+2. Each calendar shows the events, and the list in InTime says "read".
+3. Wait until the API sleeps (15 minutes without visitors), then add one more calendar. If it reports that the address cannot be
+   read, it gave up before the API was awake. A Render plan that does not sleep solves it; until then, connect while InTime is open.
+4. Render → Logs: the requests end in `/calendar/feed/[redacted]`.
+
 ### A release
 
 The Deploy workflow starts after CI on `main`, or by hand (Actions → Deploy → Run workflow), and waits for your approval

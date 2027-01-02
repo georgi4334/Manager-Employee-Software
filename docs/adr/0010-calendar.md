@@ -64,6 +64,11 @@ Mine, Team, Company, 1:1 meetings, Leave, Holidays (the last three follow the vi
   today's column, with the time in the gutter, in the workspace time zone, updated every 30 s.
 - The month grid: see "Update: month view" below. Layout of overlapping blocks is the pure `layoutDay` (`features/calendar/time-grid.ts`).
 
+## Update: shown in other calendars (2027-01-02)
+
+A person can show their events, leave, 1:1s and the company's days off in Google Calendar, Outlook or on a phone with a private
+address. It is read only and a module of its own ([ADR 0054](0054-calendar-link.md)); who sees which event is still decided here.
+
 ## Consequences
 
 - No calendar/share/attendee tables yet: Phase 4 adds them and migrates `calendar_event` (expand, then contract).

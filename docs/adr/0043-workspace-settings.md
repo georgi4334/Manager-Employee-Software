@@ -25,6 +25,8 @@ a developer. `admin.tenant.settings` (Admin, scope `all`) already exists and gua
   - **Default country** (`leave_settings.default_country`, the same value as in the leave settings and validated
     the same way, a two-letter code or empty): holidays and capacity for people without a country. The page offers
     the countries with holidays in the app (BG, DE, GB) and keeps any other stored code selectable.
+  - **Calendar links** (`tenant.calendar_links_enabled`, on at first; added with [ADR 0054](0054-calendar-link.md)): whether
+    people may show their InTime calendar in another one. Off stops all addresses at once.
   - The **slug** never changes (sign-in links and emails use it); it is shown read-only.
 - **API** (`modules/workspace`): `GET /settings/workspace` (`@Authenticated()`, any member) returns name, slug, time
   zone, language, country and `canEdit` (holds `admin.tenant.settings` at scope `all`). `PUT /settings/workspace`

@@ -74,4 +74,5 @@ own ADR section when built). ICS import/export, several calendars per person, ro
 ### 6. Out of scope
 
 Reminders (next step), per-occurrence answers, "n-th weekday of the month", ICS, several calendars, rooms, external guests
-(email invitations), time zones per event.
+(email invitations), time zones per event. Update (2027-01-02): reading the calendar from Google, Outlook or a phone is in
+[ADR 0054](0054-calendar-link.md); importing stays out.
