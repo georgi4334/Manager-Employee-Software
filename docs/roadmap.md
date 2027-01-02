@@ -78,6 +78,7 @@ Small things people do every day, and where work waits for no good reason. Each 
 3. Comments on tasks: open a task and read it, discuss it there, mention people, and see when it moved (ADR 0053) — **done**.
 4. Calendar link: InTime in Google Calendar, Outlook or on the phone, with a private address (ADR 0054) — **done**.
 5. Simple requests: equipment, access, certificates, or what HR adds; one answer, no e-mails (ADR 0055) — **done**.
+6. Who is in, who is away: everybody says where they plan to work, the team sees it, "away" never says why; off until a company switches it on (ADR 0056) — **done**.
 
 Next: not chosen yet. Ideas, small open points and how to start from a phone are in [next-features.md](next-features.md).
 

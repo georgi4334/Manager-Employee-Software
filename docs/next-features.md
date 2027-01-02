@@ -13,7 +13,7 @@ Updated 2027-01-02. This is a starting point, **not a finished design**: every f
 1. Open a new Claude Code session for this repository and choose the branch **`dev`**. What is not merged yet is only there.
 2. Copy one of these texts:
 
-   > Read CLAUDE.md and docs/next-features.md. Plan "Who is in, who is away" (or another idea from the list). Ask me the open questions first, then show me the plan. Write no code before I approve it.
+   > Read CLAUDE.md and docs/next-features.md. Plan "Stand-in while away" (or another idea from the list). Ask me the open questions first, then show me the plan. Write no code before I approve it.
 
    > Read CLAUDE.md and docs/next-features.md. Do the first of the small open points and show me the result before you commit.
 
@@ -35,13 +35,12 @@ Updated 2027-01-02. This is a starting point, **not a finished design**: every f
 
 Collected on 2027-01-01, most useful first. Nothing here is decided.
 
-| Idea                   | What gets easier                                                                                        | Size   | Good to know                                                                                     |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
-| Who is in, who is away | Everybody marks office or remote for the week and sees their team.                                      | Medium | Colleagues see "away" and never why. Today an employee sees only their own attendance and leave. |
-| Stand-in while away    | A manager names a deputy, so leave requests and hours do not wait.                                      | Medium | Touches permissions: temporary, ends by itself, in the audit log. Security critical.             |
-| Company news           | HR writes once and everybody sees it on the dashboard. Important posts have an "I have read it" button. | Medium | Who has read it is personal data: counts for HR, names only where needed.                        |
-| Morning summary        | One e-mail a day says how much is due and waiting.                                                      | Medium | Numbers only, never names or titles. Off by default. Needs the hourly job and real e-mail.       |
-| Documents              | Contracts, company rules and receipts are kept in the app.                                              | Large  | Needs file storage in the EU, a check of uploaded files and rules for how long they are kept.    |
+| Idea                | What gets easier                                                                                        | Size   | Good to know                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| Stand-in while away | A manager names a deputy, so leave requests and hours do not wait.                                      | Medium | Touches permissions: temporary, ends by itself, in the audit log. Security critical.          |
+| Company news        | HR writes once and everybody sees it on the dashboard. Important posts have an "I have read it" button. | Medium | Who has read it is personal data: counts for HR, names only where needed.                     |
+| Morning summary     | One e-mail a day says how much is due and waiting.                                                      | Medium | Numbers only, never names or titles. Off by default. Needs the hourly job and real e-mail.    |
+| Documents           | Contracts, company rules and receipts are kept in the app.                                              | Large  | Needs file storage in the EU, a check of uploaded files and rules for how long they are kept. |
 
 ## Small open points
 

@@ -10,6 +10,7 @@ export const SIGNED_IN = [
   '/leave?tab=team',
   '/leave?tab=settings',
   '/attendance',
+  '/attendance?tab=week',
   '/attendance?tab=history',
   '/attendance?tab=team',
   '/calendar?view=month',
