@@ -210,5 +210,89 @@
     },
     "offline": "Der Feiertags-Dienst ist nicht erreichbar, deshalb werden für Bulgarien und Deutschland die eingebauten Tage angezeigt.",
     "informational": "Nur zur Information; für die Urlaubszählung gelten die Tage Ihres eigenen Landes."
+  },
+  "connect": {
+    "button": "Verbinden",
+    "open": "Kalender verbinden",
+    "title": "Ihr Kalender anderswo",
+    "add": "Kalender hinzufügen",
+    "connected": "Verbundene Kalender",
+    "kinds": {
+      "google": "Google Kalender",
+      "outlook": "Outlook",
+      "apple": "iPhone oder Mac",
+      "other": "Anderer Kalender"
+    },
+    "new": {
+      "google": "Google Kalender verbinden",
+      "outlook": "Outlook verbinden",
+      "apple": "iPhone oder Mac verbinden",
+      "other": "Anderen Kalender verbinden"
+    },
+    "notRead": "Noch nicht abgerufen",
+    "readToday": "Heute abgerufen, {{time}}",
+    "readOn": "Zuletzt abgerufen am {{date}}",
+    "since": "Verbunden am {{date}}",
+    "off": "Ihre Firma hat Kalenderlinks ausgeschaltet.",
+    "full": "Sie haben {{max}} Kalender verbunden. Trennen Sie einen, um einen anderen hinzuzufügen.",
+    "change": "{{name}} ändern",
+    "disconnect": "{{name}} trennen",
+    "parts": {
+      "label": "Was soll dort stehen?",
+      "events": "Termine",
+      "leave": "Meine Abwesenheiten",
+      "leaveHint": "Nur „Abwesend“, nie die Art.",
+      "meetings": "1:1-Gespräche",
+      "meetingsHint": "Mit dem Namen der anderen Person.",
+      "days_off": "Freie Tage der Firma",
+      "required": "Wählen Sie mindestens eines aus."
+    },
+    "copies": {
+      "google": "Titel, Zeiten und Orte werden zu Google kopiert.",
+      "outlook": "Titel, Zeiten und Orte werden zu Microsoft kopiert.",
+      "apple": "Titel, Zeiten und Orte werden auf Ihre Apple-Geräte kopiert.",
+      "other": "Titel, Zeiten und Orte werden in den anderen Kalender kopiert."
+    },
+    "create": "Adresse erstellen",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "address": {
+      "label": "Ihre private Adresse",
+      "once": "Sie sehen sie nur jetzt.",
+      "copy": "Kopieren",
+      "copied": "Kopiert.",
+      "copyFailed": "Das hat nicht geklappt. Die Adresse ist markiert, bitte kopieren Sie sie selbst.",
+      "warning": "Wer diese Adresse hat, kann Ihren Kalender lesen.",
+      "delay": "Änderungen können dort einen Tag später erscheinen.",
+      "done": "Fertig"
+    },
+    "steps": {
+      "google": {
+        "first": "Öffnen Sie Google Kalender am Computer.",
+        "second": "Wählen Sie neben „Weitere Kalender“ das Plus und dann „Per URL“.",
+        "third": "Fügen Sie die Adresse ein und wählen Sie „Kalender hinzufügen“."
+      },
+      "outlook": {
+        "first": "Öffnen Sie den Kalender von Outlook im Browser.",
+        "second": "Wählen Sie „Kalender hinzufügen“ und dann „Vom Web abonnieren“.",
+        "third": "Fügen Sie die Adresse ein und wählen Sie „Importieren“."
+      },
+      "apple": {
+        "first": "Auf dem iPhone: Öffnen Sie Kalender und tippen Sie auf „Kalender“, „Hinzufügen“, „Kalenderabonnement hinzufügen“.",
+        "second": "Auf dem Mac: Wählen Sie in Kalender „Datei“ und dann „Neues Kalenderabonnement“.",
+        "third": "Fügen Sie die Adresse ein und abonnieren Sie."
+      },
+      "other": {
+        "first": "Suchen Sie im anderen Kalender nach „Abonnieren“, „Per URL“ oder „iCal-Adresse“.",
+        "second": "Fügen Sie die Adresse ein.",
+        "third": "Speichern Sie. Ab dann aktualisiert er sich von selbst."
+      }
+    },
+    "end": {
+      "title": "{{name}} trennen?",
+      "text": "Die Adresse funktioniert sofort nicht mehr. Was schon dort steht, verschwindet, wenn Sie den Kalender auch dort entfernen.",
+      "keep": "Behalten",
+      "confirm": "Trennen"
+    }
   }
 }

@@ -18,6 +18,7 @@ export const workspaceFormSchema = z.object({
   language: z.enum(WORKSPACE_LANGUAGES),
   /** Empty = no default country. */
   country: z.union([z.literal(''), z.string().regex(/^[A-Z]{2}$/, { error: 'invalidCountry' })]),
+  calendarLinks: z.boolean(),
 });
 export type WorkspaceFormValues = z.input<typeof workspaceFormSchema>;
 
@@ -26,6 +27,7 @@ export const formValues = (s: WorkspaceSettings): WorkspaceFormValues => ({
   timeZone: s.timeZone,
   language: s.language,
   country: s.country ?? '',
+  calendarLinks: s.calendarLinks,
 });
 
 /** Only what changed is sent, so a save never rewrites a value somebody else just changed. */
@@ -40,6 +42,9 @@ export function changedRequest(
     ...(values.timeZone !== current.timeZone ? { timeZone: values.timeZone } : {}),
     ...(values.language !== current.language ? { language: values.language } : {}),
     ...(country !== current.country ? { country } : {}),
+    ...(values.calendarLinks !== current.calendarLinks
+      ? { calendarLinks: values.calendarLinks }
+      : {}),
   };
   return Object.keys(body).length > 0 ? body : null;
 }

@@ -15,6 +15,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { SkeletonCard, SkeletonGroup } from '@/components/ui/skeleton';
+import { SwitchField } from '@/components/ui/switch-field';
 import { useWorkspaceSettings } from '@/features/workspace/api/get-workspace-settings';
 import { useSaveWorkspaceSettings } from '@/features/workspace/api/save-settings';
 import {
@@ -25,7 +26,7 @@ import {
 } from '@/features/workspace/utils/forms';
 import { useMessages } from '@/hooks/use-messages';
 
-/** Workspace settings (docs/adr/0043-workspace-settings.md): name, time zone, default language and country. */
+/** Workspace settings (docs/adr/0043-workspace-settings.md): name, time zone, default language, country, calendar links. */
 export default function WorkspaceSettingsPage() {
   const { t } = useTranslation('settings');
   const messages = useMessages();
@@ -149,6 +150,12 @@ function SettingsForm({
             )}
           </Field>
         </div>
+        <SwitchField
+          label={t('calendarLinks')}
+          hint={t('calendarLinksHint')}
+          {...form.register('calendarLinks')}
+          disabled={disabled}
+        />
         {!current.canEdit && <Alert tone="info">{t('readOnly')}</Alert>}
         {save.isError && <Alert tone="danger">{messages.apiError(save.error)}</Alert>}
         {save.isSuccess && <Alert tone="success">{t('saved')}</Alert>}

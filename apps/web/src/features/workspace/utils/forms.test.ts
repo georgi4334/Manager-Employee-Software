@@ -8,6 +8,7 @@ const current: WorkspaceSettings = {
   timeZone: 'Europe/Sofia',
   language: 'en',
   country: 'BG',
+  calendarLinks: true,
   canEdit: true,
 };
 const valid = { ...formValues(current) };
@@ -52,6 +53,9 @@ describe('workspace settings form', () => {
     expect(changedRequest({ ...valid, country: '', language: 'de' }, current)).toEqual({
       language: 'de',
       country: null,
+    });
+    expect(changedRequest({ ...valid, calendarLinks: false }, current)).toEqual({
+      calendarLinks: false,
     });
   });
 });

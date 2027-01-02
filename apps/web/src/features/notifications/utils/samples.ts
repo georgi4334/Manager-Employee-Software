@@ -13,6 +13,7 @@ export const SAMPLES: Record<NotificationType, Record<string, unknown>> = {
   'task.commented': { projectId: ID, taskId: ID, taskKey: 'WEB-12' },
   'task.mentioned': { projectId: ID, taskId: ID, taskKey: 'WEB-12' },
   'goal.assigned': { goalId: ID },
+  'calendar.connected': { linkId: ID },
   'calendar.invited': { eventId: ID, date: '2026-11-02' },
   'calendar.response': { eventId: ID, date: '2026-11-02', response: 'accepted' },
   'calendar.reminder': { eventId: ID, date: '2026-11-02' },

@@ -42,6 +42,7 @@ const document: PersonalDataExport = {
   leave: { requests: [], balances: [] },
   projects: { assignments: [], led: [] },
   tasks: [],
+  calendarLinks: [],
   taskActivity: { comments: [], moves: [] },
   time: { entries: [], timesheets: [] },
   goals: { personal: [], checkIns: [] },
