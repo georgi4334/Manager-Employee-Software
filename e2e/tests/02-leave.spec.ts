@@ -1,18 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { acceptInvitation, signIn } from '../support/auth';
 import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
+import { mondayAndTuesday } from '../support/days';
 import { invitationFor } from '../support/mail';
 
 /** A Monday three weeks ahead and the following Tuesday, as yyyy-mm-dd. */
-function nextWeeks() {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + 21);
-  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
-  const iso = (x: Date) => x.toISOString().slice(0, 10);
-  const end = new Date(d);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { from: iso(d), to: iso(end) };
-}
+const nextWeeks = () => mondayAndTuesday(21);
 
 test('an administrator invites an employee, who joins', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);

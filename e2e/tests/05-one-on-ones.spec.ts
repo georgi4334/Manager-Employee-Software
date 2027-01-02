@@ -1,12 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
-
-const inDays = (n: number) => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
+import { inDays } from '../support/days';
 
 test('an employee schedules a 1:1 with their manager and writes notes', async ({ page }) => {
   // the administrator makes herself Eva's manager

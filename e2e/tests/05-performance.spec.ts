@@ -1,12 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
-
-const inDays = (n: number) => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
+import { inDays } from '../support/days';
 
 test('HR opens a review cycle and the employee writes the self-review', async ({
   page,

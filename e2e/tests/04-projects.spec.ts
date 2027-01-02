@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
-
-const iso = (offsetDays: number) =>
-  new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+import { inDays } from '../support/days';
 
 async function newProject(page: Page, code: string, name: string): Promise<void> {
   await page.goto('/projects');
@@ -12,7 +10,7 @@ async function newProject(page: Page, code: string, name: string): Promise<void>
   await form.getByLabel('Code').fill(code);
   await form.getByLabel('Name').fill(name);
   await form.getByLabel('Status').selectOption({ label: 'Active' });
-  await form.getByLabel('Start date').fill(iso(-30));
+  await form.getByLabel('Start date').fill(inDays(-30));
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
 }
@@ -42,7 +40,7 @@ test('an administrator sets up a client and a project and staffs an employee', a
   await page.getByRole('button', { name: 'Add milestone' }).click();
   const milestone = page.getByRole('form', { name: 'Add milestone' });
   await milestone.getByLabel('Milestone').fill('Design approved');
-  await milestone.getByLabel('Due date').fill(iso(-3));
+  await milestone.getByLabel('Due date').fill(inDays(-3));
   await milestone.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('3 days overdue')).toBeVisible();
   await expect(page.getByText('At risk').first()).toBeVisible();
@@ -57,7 +55,7 @@ test('an administrator sets up a client and a project and staffs an employee', a
   await team.getByLabel('Person', { exact: true }).selectOption({ label: 'Eva Employee' });
   await team.getByLabel('Role (optional)').fill('Frontend');
   await team.getByLabel('Allocation (%)').fill('60');
-  await team.getByLabel('From').fill(iso(-10));
+  await team.getByLabel('From').fill(inDays(-10));
   await team.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Frontend · 60% of their time')).toBeVisible();
   await page.getByRole('button', { name: 'Add person' }).click();
@@ -65,7 +63,7 @@ test('an administrator sets up a client and a project and staffs an employee', a
   await again.getByLabel('Search for Person').fill('Eva');
   await expect(again.getByRole('option', { name: 'Eva Employee' })).toBeAttached();
   await again.getByLabel('Person', { exact: true }).selectOption({ label: 'Eva Employee' });
-  await again.getByLabel('From').fill(iso(-5));
+  await again.getByLabel('From').fill(inDays(-5));
   await again.getByRole('button', { name: 'Save' }).click();
   await expect(
     page.getByText('This person is already on the project in this period.'),
@@ -79,7 +77,7 @@ test('an administrator sets up a client and a project and staffs an employee', a
   await expect(second.getByRole('option', { name: 'Eva Employee' })).toBeAttached();
   await second.getByLabel('Person', { exact: true }).selectOption({ label: 'Eva Employee' });
   await second.getByLabel('Allocation (%)').fill('60');
-  await second.getByLabel('From').fill(iso(-5));
+  await second.getByLabel('From').fill(inDays(-5));
   await second.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Over-allocated')).toBeVisible();
 });

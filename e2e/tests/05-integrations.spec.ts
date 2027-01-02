@@ -1,19 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from '../support/auth';
 import { ADMIN_EMAIL, EMPLOYEE_EMAIL } from '../support/constants';
+import { mondayAndTuesday } from '../support/days';
 
 const REMINDERS_TOKEN = 'e2e-reminders-token-e2e-reminders-token-1234';
 
 /** A Monday five weeks ahead and the following Tuesday, as yyyy-mm-dd. */
-function later() {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + 35);
-  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
-  const iso = (x: Date) => x.toISOString().slice(0, 10);
-  const end = new Date(d);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { from: iso(d), to: iso(end) };
-}
+const later = () => mondayAndTuesday(35);
 
 test('the employee asks for leave and compares presence with time', async ({ page }) => {
   const { from, to } = later();
