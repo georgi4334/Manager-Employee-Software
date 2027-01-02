@@ -154,7 +154,8 @@ Google and Outlook can only read an address that is online, so this could not be
 2. Each calendar shows the events, and the list in InTime says "read".
 3. Wait until the API sleeps (15 minutes without visitors), then add one more calendar. If it reports that the address cannot be
    read, it gave up before the API was awake. A Render plan that does not sleep solves it; until then, connect while InTime is open.
-4. Render → Logs: the requests end in `/calendar/feed/[redacted]`.
+4. Render → Logs: the requests end in `/calendar/feed/[redacted]`. Cloudflare and Render see the whole address before InTime does: look
+   in both for request logs of their own, and keep those off.
 
 ### A release
 
