@@ -396,11 +396,11 @@ Source of truth: `docs/data-model.md`, `docs/permission-matrix.md`, `docs/roadma
 ## Who is in, who is away (docs/adr/0056-who-is-in.md)
 
 - Module `team-week`, tables `usual_week` (seven places, `none` = not set) and `planned_day` (a changed day; never stored when it says the same as usual), both RLS. A plan only: never compared with attendance, no reminder, no audit entry, no notification.
-- **Company switch `tenant.team_week_enabled`, off by default** (`teamWeek` in the workspace settings and in `/auth/me`): off = every route `404`, tab and widget hidden. Web: sections and widgets that need a switch take it from `Features` (`visibleSections(page, granted, features)`, `feature` in `WIDGETS`).
+- **Company switch `tenant.team_week_enabled`, off by default** (`teamWeek` in the workspace settings and in `/auth/me`): off = every route `404`, tab hidden. Web: a section that needs a switch takes it from `Features` (`visibleSections(page, granted, features)`).
 - **`away` is one word for every reason** (approved leave, sick, holiday, day without hours, not employed yet): the server sends state and `half`, nothing else. Pending leave is not shown. Rules: `plannedDay` (contracts, pure).
 - Seen by: own manager, people with the same manager, own reports, and everybody inside the caller's `attendance.view`. This week and the next four only (`out_of_range`); past changed days go with the sweep step `plannedDays`. Everybody plans only for themselves. The page says who sees it: keep that sentence true when this changes.
 - Export has both tables; leaving and erasure delete the rows. The demo data switches it on (`demo-seed.team-week.ts`).
-- Web: `WhoIsInTab` (`MyWeek`, `PlaceChoice`, `UsualWeekForm`; `TeamWeekTable` from `lg`, `TeamWeekDay` below), widget `stat_team_week` (not in the default dashboard).
+- Web: `WhoIsInTab` (`MyWeek`, `PlaceChoice`, `UsualWeekForm`; `TeamWeekTable` from `lg`, `TeamWeekDay` below). No dashboard widget: `chart_work_mode` stays the only chart of where people work.
 
 ## Workspace settings (docs/adr/0043-workspace-settings.md)
 

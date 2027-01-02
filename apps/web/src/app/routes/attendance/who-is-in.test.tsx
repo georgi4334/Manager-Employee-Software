@@ -1,7 +1,7 @@
 import { addDays } from '@intime/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { wideScreen } from '@/testing/calendar-fixtures';
 import { API, errorResponse, server, signedInHandlers, userWithRole } from '@/testing/server';
@@ -230,36 +230,5 @@ describe('my team', () => {
     await renderApp(PAGE);
     await userEvent.click(main().getByRole('button', { name: 'Try again' }));
     expect(await main().findByText(/^Nobody to show yet/)).toBeInTheDocument();
-  });
-});
-
-describe('the dashboard card', () => {
-  const layout = () =>
-    server.use(
-      http.get(`${API}/dashboard/layout`, () =>
-        HttpResponse.json({ widgets: ['stat_team_week'], spans: [2], canEdit: false }),
-      ),
-    );
-
-  it('says how many are in the office today and where the others are', async () => {
-    serveTeamWeek({
-      team: [
-        person(1, 'Anna', Array(5).fill('office')),
-        person(2, 'Ben', Array(5).fill('remote')),
-        person(3, 'Cem', Array(5).fill('away')),
-      ],
-    });
-    layout();
-    await renderApp('/');
-    const card = main().getByRole('link', { name: /Who is in/ });
-    expect(card).toHaveAttribute('href', '/attendance?tab=week');
-    expect(card).toHaveAccessibleName(/of 3 people in the office today/);
-  });
-
-  it('is not there while the switch is off', async () => {
-    server.use(...signedInHandlers(userWithRole('employee')));
-    layout();
-    await renderApp('/');
-    expect(main().queryByText('Who is in')).not.toBeInTheDocument();
   });
 });

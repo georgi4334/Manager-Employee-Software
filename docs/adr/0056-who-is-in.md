@@ -41,7 +41,7 @@ No new permission. Reading is `@Authenticated()` and needs `attendance.record` o
 ### 4. Off until a company switches it on
 
 `tenant.team_week_enabled`, **false** by default (`teamWeek` in the workspace settings, audited like the other fields). It changes what colleagues learn about each
-other, so the employer decides, with the works council where there is one. While it is off, every route answers `404`, and the tab and the dashboard card are hidden.
+other, so the employer decides, with the works council where there is one. While it is off, every route answers `404`, and the tab is hidden.
 `GET /auth/me` says whether it is on (`workspace.teamWeek`), so the menu knows. Plans are kept while it is off.
 
 In a very small team people can guess why somebody is away. The app cannot prevent that; it is the second reason for the switch.
@@ -60,7 +60,7 @@ Days are Monday to Friday; Saturday or Sunday is there only when somebody in the
 
 Tab **Who is in** on the Attendance page: week navigation; my week, where tapping a day opens the choice of a place; "My usual week" in a dialog; the team. From `lg` (`xl` in a week with a working weekend) the team
 is a table, people by days. On a phone a day is picked and each person has one line, so nothing scrolls sideways. States are written in words, never by colour alone.
-The dashboard widget `stat_team_week` shows today's counts. It can be added and is not in the default dashboard.
+There is no dashboard widget: the owner prefers the existing chart of where people work (`chart_work_mode`, from check-ins of the last 12 weeks, ADR 0045).
 
 ### 7. Personal data
 

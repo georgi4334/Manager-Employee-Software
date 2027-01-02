@@ -73,7 +73,7 @@ test('on a phone: the usual week once, then one day changed', async ({ page }) =
   expect(await fits(page)).toBe(true);
 });
 
-test('on a computer: everybody by days, and the card on the dashboard', async ({ page }) => {
+test('on a computer: everybody by days', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await signIn(page, ADMIN_EMAIL);
   await page.goto(PAGE);
@@ -82,10 +82,4 @@ test('on a computer: everybody by days, and the card on the dashboard', async ({
   await page.getByRole('button', { name: 'Next week' }).click();
   await expect(row.getByText('Field work')).toHaveCount(1);
   expect(await fits(page)).toBe(true);
-
-  // the card is offered, and not in the default dashboard
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Customize' }).click();
-  await page.getByRole('button', { name: 'Add widget', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Add Who is in', exact: true })).toBeVisible();
 });

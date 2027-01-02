@@ -155,11 +155,6 @@
       "note_one": "{{count}} überfällig",
       "note_other": "{{count}} überfällig"
     },
-    "stat_team_week": {
-      "title": "Wer ist da",
-      "note_one": "von {{total}} Person heute im Büro",
-      "note_other": "von {{total}} Personen heute im Büro"
-    },
     "attendance": {
       "title": "Anwesenheit",
       "in": "Eingecheckt seit {{time}}",

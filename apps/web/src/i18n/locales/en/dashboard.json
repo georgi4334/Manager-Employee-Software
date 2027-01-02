@@ -155,11 +155,6 @@
       "note_one": "{{count}} overdue",
       "note_other": "{{count}} overdue"
     },
-    "stat_team_week": {
-      "title": "Who is in",
-      "note_one": "of {{total}} person in the office today",
-      "note_other": "of {{total}} people in the office today"
-    },
     "attendance": {
       "title": "Attendance",
       "in": "Checked in since {{time}}",
