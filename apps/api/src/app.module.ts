@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -8,7 +7,7 @@ import { OriginGuard } from './common/auth/origin.guard.js';
 import { PermissionGuard } from './common/auth/permission.guard.js';
 import { LoggerModule } from 'nestjs-pino';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
-import { redactUrl } from './common/logging/redact-url.js';
+import { requestLogOptions } from './common/logging/request-log.js';
 import { APP_CONFIG, AppConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { ActivityModule } from './infrastructure/activity/activity.module.js';
@@ -49,8 +48,6 @@ import { TenantsModule } from './modules/tenants/tenants.module.js';
 import { RolesAdminModule } from './modules/roles/roles-admin.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
-const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
-
 @Module({
   imports: [
     AppConfigModule,
@@ -58,45 +55,7 @@ const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
     LoggerModule.forRootAsync({
       inject: [APP_CONFIG, Alerts],
       useFactory: (env: Env, alerts: Alerts) => ({
-        pinoHttp: {
-          level: env.LOG_LEVEL,
-          // Every logged error becomes an alert, in one place (docs/adr/0048-backups-and-error-alerts.md).
-          hooks: {
-            logMethod(args, method, level) {
-              alerts.fromLog(args, level);
-              method.apply(this, args);
-            },
-          },
-          transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
-          // Accept a well-formed id from a proxy/client, otherwise generate one; always echo it back.
-          genReqId: (req, res) => {
-            const incoming = req.headers['x-request-id'];
-            const id =
-              typeof incoming === 'string' && REQUEST_ID_PATTERN.test(incoming)
-                ? incoming
-                : randomUUID();
-            res.setHeader('x-request-id', id);
-            return id;
-          },
-          // One-time links and OAuth codes travel in query strings; mask them in logged URLs.
-          serializers: {
-            // The parsed query would repeat the URL's values unredacted, so it is left out.
-            req: ({ query, ...req }: { url?: string; query?: unknown }) => ({
-              ...req,
-              url: req.url ? redactUrl(req.url) : req.url,
-            }),
-          },
-          // GDPR: never log credentials or cookies.
-          redact: {
-            paths: [
-              'req.headers.authorization',
-              'req.headers.cookie',
-              'res.headers["set-cookie"]',
-              'req.body.password',
-            ],
-            censor: '[redacted]',
-          },
-        },
+        pinoHttp: requestLogOptions(env, (args, level) => alerts.fromLog(args, level)),
       }),
     }),
     PrismaModule,
